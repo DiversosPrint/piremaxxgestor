@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Pneu">
+  <defs>
+    <radialGradient id="tire" cx="50%" cy="42%" r="58%">
+      <stop offset="0" stop-color="#475569"/>
+      <stop offset="0.58" stop-color="#1f2937"/>
+      <stop offset="0.82" stop-color="#111827"/>
+      <stop offset="1" stop-color="#020617"/>
+    </radialGradient>
+    <radialGradient id="rim" cx="45%" cy="38%" r="62%">
+      <stop offset="0" stop-color="#f8fafc"/>
+      <stop offset="0.55" stop-color="#94a3b8"/>
+      <stop offset="1" stop-color="#475569"/>
+    </radialGradient>
+  </defs>
+  <circle cx="32" cy="32" r="30" fill="url(#tire)" stroke="#0f172a" stroke-width="2"/>
+  <circle cx="32" cy="32" r="19" fill="url(#rim)" stroke="#cbd5e1" stroke-width="1.5"/>
+  <g fill="#64748b" stroke="#e2e8f0" stroke-width="1">
+    <path d="M29.5 30 22 16.5a17 17 0 0 1 6-2.2l5.2 15.2z"/>
+    <path d="m34.5 30 5.2-15.2a17 17 0 0 1 6 2.2L38 30z"/>
+    <path d="m35 34.5 15.2 5.2a17 17 0 0 1-2.2 6L33 38z"/>
+    <path d="m29 34.5-15.2 5.2a17 17 0 0 0 2.2 6L31 38z"/>
+  </g>
+  <circle cx="32" cy="32" r="6" fill="#334155" stroke="#e2e8f0" stroke-width="1.5"/>
+  <circle cx="32" cy="32" r="2" fill="#f8fafc"/>
+</svg>
