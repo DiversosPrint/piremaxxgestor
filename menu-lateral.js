@@ -2406,8 +2406,11 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
       body:has(> .page), body:has(> .product-sheet) {
         padding: 0 15mm !important;
       }
-      .page, .product-sheet, .visit-page {
+      .page, .product-sheet {
         padding: 0 !important;
+      }
+      .visit-page, .purchase-print-sheet {
+        padding: 0 15mm !important;
         box-sizing: border-box !important;
         min-height: 0 !important;
         position: relative !important;

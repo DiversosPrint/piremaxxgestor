@@ -272,7 +272,7 @@ document.addEventListener('DOMContentLoaded',function(){
     }
 
     var docTitle = list.length === 1 ? ('Compra #' + list[0].code + ' - ' + (list[0].supplier || 'Piremaxx')) : ('Relatório de Compras (' + list.length + ')');
-    w.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>' + esc(docTitle) + '</title><style>@page{size:A4 portrait;margin:0}body{font:12px Arial,Helvetica,sans-serif;color:#243746;margin:0;padding:0}.doc-header-banner{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1b2886;padding-bottom:10px;margin-bottom:14px}table{width:100%;border-collapse:collapse}th{background:#1b2886;color:#fff;text-align:left;padding:8px;font-size:11px}td{padding:8px;border-bottom:1px solid #d8dee1;font-size:12px}tr{page-break-inside:avoid;break-inside:avoid}</style></head><body>' + contentHtml + '<script>window.onload=function(){window.print()}<\/script></body></html>');
+    w.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>' + esc(docTitle) + '</title><style>@page{size:A4 portrait;margin:0}body{font:12px Arial,Helvetica,sans-serif;color:#243746;margin:0;padding:0}.doc-header-banner{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1b2886;padding-bottom:10px;margin-bottom:14px}.purchase-print-sheet{padding:0 15mm !important;box-sizing:border-box !important}table{width:100%;border-collapse:collapse}th{background:#1b2886;color:#fff;text-align:left;padding:8px;font-size:11px}td{padding:8px;border-bottom:1px solid #d8dee1;font-size:12px}tr{page-break-inside:avoid;break-inside:avoid}</style></head><body>' + contentHtml + '<script>window.onload=function(){window.print()}<\/script></body></html>');
     w.document.close();
   }
   function wire(){var toolbar=document.querySelector('#purchases-panel .purchase-toolbar');if(!toolbar||toolbar.dataset.actionsReady)return;toolbar.dataset.actionsReady='1';var clone=toolbar.querySelector('button[title="Clonar"]'),remove=toolbar.querySelector('button[title="Excluir"]'),print=toolbar.querySelector('button[title="Imprimir"]');if(remove&&!toolbar.querySelector('button[title="Editar"]')){var editBtn=document.createElement('button');editBtn.type='button';editBtn.title='Editar';editBtn.innerHTML='<img class="purchase-action-icon" src="public/icons/icons8-edit-pencil.gif" alt="Editar">';toolbar.insertBefore(editBtn,remove.nextSibling);editBtn.onclick=function(){var checked=document.querySelectorAll('#purchases-panel .purchase-select:checked');if(checked.length!==1){message('Selecione uma única compra para editar.');return}var row=checked[0].closest('tr');if(row)row.click()}}if(clone)clone.onclick=function(){var items=selectedPurchases();if(items.length!==1){message('Selecione uma única compra para clonar.');return}var list=read(),copy=JSON.parse(JSON.stringify(items[0]));copy.code=String(Date.now()).slice(-6);list.unshift(copy);save(list);location.reload()};if(remove)remove.onclick=function(){var items=selectedPurchases();if(!items.length){message('Selecione ao menos uma compra para excluir.');return}var confirmFn=typeof window.piremaxxConfirm==='function'?window.piremaxxConfirm:function(m){return Promise.resolve(window.confirm(m))};confirmFn('Deseja realmente excluir '+items.length+' compra(s) selecionada(s)?',{title:'Gestão Piremaxx — Excluir Compras'}).then(function(ok){if(!ok)return;var codes=new Set(items.map(function(x){return String(x.code)}));save(read().filter(function(x){return !codes.has(String(x.code))}));location.reload()})};if(print)print.onclick=function(){var items=selectedPurchases();var all=read();var target=items.length?items:all;if(!target.length){message('Nenhuma compra encontrada para imprimir.');return}printPurchases(target)}}
@@ -2343,7 +2343,7 @@ html body:has(.purchase-content) .new-purchase { inset:0 0 0 143px!important; }
         '  .screen-bar { background: #1b2886; color: #fff; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; margin: 0 0 16px 0; font-weight: bold; }' +
         '  .screen-bar button { height: 32px; padding: 0 16px; border: 0; background: #209c99; color: #fff; font-weight: bold; border-radius: 4px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }' +
         '  .screen-bar button:hover { background: #166b69; }' +
-        '  .visit-page { page-break-inside: auto; break-inside: auto; }' +
+        '  .visit-page { page-break-inside: auto; break-inside: auto; padding: 0 15mm !important; box-sizing: border-box !important; }' +
         '  .visit-page + .visit-page { page-break-before: always; break-before: page; }' +
         '  .print-header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #1b2886; padding-bottom: 10px; margin-bottom: 14px; }' +
         '  .doc-title { font-size: 19px; font-weight: bold; color: #1b2886; text-transform: uppercase; margin: 0; letter-spacing: 0.3px; }' +
@@ -2357,7 +2357,7 @@ html body:has(.purchase-content) .new-purchase { inset:0 0 0 143px!important; }
         '  .section-box.table-section { page-break-inside: auto; break-inside: auto; }' +
         '  .section-box:not(.table-section) { page-break-inside: avoid; break-inside: avoid; }' +
         '  .section-title { font-size: 11px; font-weight: bold; text-transform: uppercase; color: #1b2886; margin-bottom: 8px; border-bottom: 1px solid #1b2886; padding-bottom: 4px; letter-spacing: 0.2px; }' +
-        '  .grid-info { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 16px; font-size: 12px; }' +
+        '  .grid-info { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 10px 16px; font-size: 12px; }' +
         '  .grid-info div { display: flex; flex-direction: column; }' +
         '  .grid-info b { font-size: 10px; font-weight: 600; text-transform: uppercase; color: #587383; margin-bottom: 2px; }' +
         '  .grid-info span { color: #0f172a; font-weight: 500; }' +
@@ -2378,7 +2378,7 @@ html body:has(.purchase-content) .new-purchase { inset:0 0 0 143px!important; }
         '  .signature-box { text-align: center; width: 40%; font-size: 11px; color: #475569; }' +
         '  .signature-line { border-top: 1px solid #475569; margin-bottom: 6px; }' +
         '  .footer-note { margin-top: 24px; padding-top: 10px; border-top: 1px solid #e2e8f0; font-size: 10px; color: #94a3b8; text-align: center; }' +
-        '  @media print { .screen-bar { display: none !important; } body { padding: 0 !important; font-size: 10.5px; } .visit-page + .visit-page { page-break-before: always; break-before: page; } }' +
+        '  @media print { .screen-bar { display: none !important; } body { font-size: 10.5px; } .visit-page { padding: 0 15mm !important; box-sizing: border-box !important; } .visit-page + .visit-page { page-break-before: always; break-before: page; } }' +
         '</style>' +
         '</head>' +
         '<body>' +
