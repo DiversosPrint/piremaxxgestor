@@ -1633,17 +1633,9 @@ html body:has(.purchase-content) .new-purchase { inset:0 0 0 143px!important; }
         };
       }
 
-      function renderStepMeasures(stepKey, resetRim){
-        viewState.screen='measures';
-        viewState.stepKey=stepKey;
-        var titles={'1o':'Pneu de 1º','a6':'Pneu A6','vendaB':'Pneus venda B','descarte':'Descarte'};
-        titleEl.textContent=titles[stepKey]||'Medidas';
-        subEl.textContent=stepKey==='descarte'?'Informe apenas a quantidade descartada':'Toque para lançar quantidade ou ajustar valor';
-        backBtn.onclick=renderHub;
-
-        var rimTabs=[];
+      function getStepRimTabs(stepKey){
         if(stepKey==='1o'||stepKey==='a6'){
-          rimTabs=[
+          return [
             {id:'R13',label:'R13'},
             {id:'R14',label:'R14'},
             {id:'R15',label:'R15'},
@@ -1652,12 +1644,8 @@ html body:has(.purchase-content) .new-purchase { inset:0 0 0 143px!important; }
             {id:'17,5',label:'17,5'},
             {id:'TODOS',label:'TODOS'}
           ];
-          if(resetRim){
-            viewState.rim=stepKey==='1o'?'R14':'R14';
-            viewState.search='';
-          }
         }else if(stepKey==='vendaB'){
-          rimTabs=[
+          return [
             {id:'BORRACHEIRO',label:'Borracheiro'},
             {id:'R13',label:'R13 T'},
             {id:'R14',label:'R14 T'},
@@ -1666,21 +1654,39 @@ html body:has(.purchase-content) .new-purchase { inset:0 0 0 143px!important; }
             {id:'R17',label:'R17 T'},
             {id:'TODOS',label:'TODOS'}
           ];
+        }
+        return [
+          {id:'LIXO',label:'Lixo'},
+          {id:'BORRACHEIRO',label:'Borracheiro'},
+          {id:'R13',label:'R13'},
+          {id:'R14',label:'R14'},
+          {id:'R15',label:'R15'},
+          {id:'R16',label:'R16'},
+          {id:'R17',label:'R17'},
+          {id:'TODOS',label:'TODOS'}
+        ];
+      }
+
+      function renderStepMeasures(stepKey, resetRim){
+        viewState.screen='measures';
+        viewState.stepKey=stepKey;
+        var titles={'1o':'Pneu de 1º','a6':'Pneu A6','vendaB':'Pneus venda B','descarte':'Descarte'};
+        titleEl.textContent=titles[stepKey]||'Medidas';
+        subEl.textContent=stepKey==='descarte'?'Informe apenas a quantidade descartada':'Toque para lançar quantidade ou ajustar valor';
+        backBtn.onclick=renderHub;
+
+        var rimTabs=getStepRimTabs(stepKey);
+        if(stepKey==='1o'||stepKey==='a6'){
+          if(resetRim){
+            viewState.rim=stepKey==='1o'?'R14':'R14';
+            viewState.search='';
+          }
+        }else if(stepKey==='vendaB'){
           if(resetRim){
             viewState.rim='BORRACHEIRO';
             viewState.search='';
           }
         }else{
-          rimTabs=[
-            {id:'LIXO',label:'Lixo'},
-            {id:'BORRACHEIRO',label:'Borracheiro'},
-            {id:'R13',label:'R13'},
-            {id:'R14',label:'R14'},
-            {id:'R15',label:'R15'},
-            {id:'R16',label:'R16'},
-            {id:'R17',label:'R17'},
-            {id:'TODOS',label:'TODOS'}
-          ];
           if(resetRim){
             viewState.rim='LIXO';
             viewState.search='';
@@ -1976,7 +1982,8 @@ html body:has(.purchase-content) .new-purchase { inset:0 0 0 143px!important; }
           viewState.search='';
           if(info.isNew){
             var targetRim=detectedRim||'TODOS';
-            var hasRim=rimTabs.some(function(rt){return rt.id===targetRim});
+            var tabs=getStepRimTabs(stepKey);
+            var hasRim=tabs.some(function(rt){return rt.id===targetRim});
             viewState.rim=hasRim?targetRim:'TODOS';
           }
           renderStepMeasures(stepKey,false);
