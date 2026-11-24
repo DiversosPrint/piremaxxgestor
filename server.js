@@ -1,4 +1,5 @@
 const http = require('http');
+const https = require('https');
 const fs = require('fs');
 const path = require('path');
 
@@ -75,6 +76,95 @@ function writeServerDB(data) {
 
 const server = http.createServer((req, res) => {
   const requested = decodeURIComponent((req.url || '/').split('?')[0]);
+
+  if (requested.startsWith('/api/gcr/')) {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-GCR-Base-Url');
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
+    const subPath = requested.slice('/api/gcr'.length); // e.g. /recuperarToken or /Rastreamento/Posicao
+    const queryIndex = (req.url || '').indexOf('?');
+    const queryString = queryIndex >= 0 ? req.url.slice(queryIndex) : '';
+    const customBase = String(req.headers['x-gcr-base-url'] || 'https://gcr.dwith.click/web/apigcr').trim().replace(/\/+$/, '');
+
+    let targetUrl;
+    try {
+      targetUrl = new URL(customBase + subPath + queryString);
+    } catch (err) {
+      res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ Erro: true, Descricao: 'URL base da API GCR inválida: ' + err.message }));
+      return;
+    }
+
+    let bodyChunks = [];
+    req.on('data', chunk => {
+      bodyChunks.push(chunk);
+    });
+    req.on('end', () => {
+      const bodyBuffer = Buffer.concat(bodyChunks);
+      const isHttps = targetUrl.protocol === 'https:';
+      const transport = isHttps ? https : http;
+      const forwardHeaders = {
+        'Accept': 'application/json',
+        'User-Agent': 'Piremaxx-Gestor-GCR/1.0'
+      };
+      if (req.headers['content-type']) {
+        forwardHeaders['Content-Type'] = req.headers['content-type'];
+      } else if (req.method === 'POST') {
+        forwardHeaders['Content-Type'] = 'application/json';
+      }
+      if (req.headers['authorization']) {
+        forwardHeaders['Authorization'] = req.headers['authorization'];
+      }
+      if (bodyBuffer.length > 0) {
+        forwardHeaders['Content-Length'] = bodyBuffer.length;
+      }
+
+      const proxyReq = transport.request(
+        targetUrl,
+        {
+          method: req.method,
+          headers: forwardHeaders,
+          timeout: 15000
+        },
+        proxyRes => {
+          let respChunks = [];
+          proxyRes.on('data', c => respChunks.push(c));
+          proxyRes.on('end', () => {
+            const rawText = Buffer.concat(respChunks).toString('utf8');
+            res.writeHead(proxyRes.statusCode || 200, {
+              'Content-Type': proxyRes.headers['content-type'] || 'application/json; charset=utf-8',
+              'Cache-Control': 'no-store'
+            });
+            res.end(rawText);
+          });
+        }
+      );
+
+      proxyReq.on('timeout', () => {
+        proxyReq.destroy(new Error('Tempo limite excedido ao conectar na API GCR (15s).'));
+      });
+
+      proxyReq.on('error', err => {
+        res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({
+          Erro: true,
+          Descricao: 'Falha de comunicação com o servidor GCR (' + targetUrl.hostname + '): ' + err.message
+        }));
+      });
+
+      if (bodyBuffer.length > 0) {
+        proxyReq.write(bodyBuffer);
+      }
+      proxyReq.end();
+    });
+    return;
+  }
 
   if (requested === '/api/next-protocol') {
     res.setHeader('Access-Control-Allow-Origin', '*');

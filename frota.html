@@ -1,51 +1,1212 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gestão Piremaxx - Frota</title><link rel="stylesheet" href="styles.css"><style>
-.fleet-page{min-height:100vh;background:#f2f3f4}.fleet-title{height:49px;background:#5e7d89;color:#fff;padding:11px;font-size:16px;display:flex;justify-content:space-between;align-items:center}.fleet-content{padding:18px 22px 36px}.fleet-tabs{display:flex;border-bottom:1px solid #299c9a;height:38px}.fleet-tabs button{border:0;border-radius:4px 4px 0 0;background:#5e7d89;color:#fff;font-weight:bold;font-size:12px;padding:0 18px;margin-right:4px;cursor:pointer}.fleet-tabs button.active{background:#299c9a}.fleet-toolbar{height:68px;background:#fff;border:1px solid #dfe3e5;border-top:0;display:flex;align-items:center;padding:0 14px;gap:6px}.fleet-toolbar button{height:31px;border:1px solid #cbd4d8;border-radius:3px;background:#fff;color:#587383;cursor:pointer;padding:0 11px}.fleet-toolbar .fleet-new{background:#299c9a;border-color:#299c9a;color:#fff;font-weight:bold}.fleet-search{margin-left:auto;height:31px;width:250px;border:1px solid #cbd4d8;padding:0 10px;color:#587383}.fleet-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:18px 0}.fleet-metric{background:#fff;border:1px solid #dfe3e5;padding:13px 15px}.fleet-metric strong{font-size:23px;color:#299c9a;margin-right:8px}.fleet-metric.warn strong{color:#f0a72e}.fleet-metric.alert strong{color:#e95757}.fleet-metric span{color:#587383}.fleet-panel{background:#fff;border:1px solid #dfe3e5}.fleet-panel h3{margin:0;background:#587783;color:#fff;padding:10px;font-size:13px}.fleet-table{width:100%;border-collapse:collapse}.fleet-table th{height:40px;text-align:left;color:#587383;font-weight:bold;padding:0 11px}.fleet-table td{height:43px;padding:0 11px;border-top:1px solid #e5e8e9;color:#46677a}.fleet-table tr:nth-child(even){background:#f4f4f4}.fleet-table tr:hover{background:#e4f5f3;cursor:pointer}.fleet-table th:first-child,.fleet-table td:first-child{width:38px;text-align:center}.fleet-table input{cursor:pointer;accent-color:#299c9a}.fleet-status{display:inline-block;border-radius:12px;padding:4px 9px;font-size:11px}.fleet-status.operacao{background:#d8f3e5;color:#16834d}.fleet-status.parado{background:#fff1c9;color:#9b6b00}.fleet-status.manutencao{background:#fde0e0;color:#b53636}.fleet-empty{text-align:center!important;padding:30px!important;color:#839198!important}.fleet-modal{display:none;position:fixed;inset:0;background:#0006;z-index:120;align-items:flex-start;justify-content:center;padding-top:75px}.fleet-modal.open{display:flex}.fleet-dialog{width:620px;background:#fff;box-shadow:0 4px 16px #0005;border-radius:4px;overflow:hidden}.fleet-dialog header{height:42px;background:#299c9a;color:#fff;padding:0 14px;display:flex;align-items:center;justify-content:space-between;font-weight:bold}.fleet-dialog header button{border:0;background:transparent;color:#fff;font-size:20px;cursor:pointer}.fleet-form{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px;padding:24px}.fleet-form label{display:flex;flex-direction:column;gap:5px;color:#587383;font-size:11px}.fleet-form label.wide{grid-column:1/-1}.fleet-form input,.fleet-form select{height:30px;border:1px solid #cbd4d8;border-radius:3px;padding:5px 8px;color:#46677a}.fleet-dialog footer{border-top:1px solid #e1e5e6;padding:14px 24px;display:flex;justify-content:flex-end;gap:6px}.fleet-dialog footer button{height:31px;border:0;border-radius:3px;padding:0 14px;cursor:pointer}.fleet-dialog .fleet-save{background:#299c9a;color:#fff}.fleet-dialog .fleet-cancel{background:#e4e7e8;color:#587383}@media(max-width:850px){.fleet-metrics{grid-template-columns:repeat(2,1fr)}.fleet-table{font-size:11px}.fleet-table th:nth-child(5),.fleet-table td:nth-child(5),.fleet-table th:nth-child(7),.fleet-table td:nth-child(7){display:none}}
-</style><link rel="stylesheet" href="mobile.css">
-<link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#5e7d89">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="apple-touch-icon" href="public/apple-touch-icon.png">
-<script src="pwa.js" defer></script>
-</head><body class="standard-layout fleet-page"><aside class="sidebar"><div class="brand"></div><nav></nav></aside><main><header class="topbar"><div class="brand-mini"><strong>egestor<span>+</span></strong><small>Plano profissional</small></div><div class="search">em:frota <button>⌕</button></div><div class="user">ODIMAN COSTA<br><small>DNFX - COMERCIO DE PNEUS ◉</small></div></header><div class="fleet-title"><span>Frota</span><span>Monitoramento de veículos</span></div><section class="fleet-content"><nav class="fleet-tabs"><button class="active" data-fleet-tab="todos">TODOS</button><button data-fleet-tab="caminhoes">CAMINHÕES</button><button data-fleet-tab="vans">VANS</button><button data-fleet-tab="manutencao">MANUTENÇÃO</button></nav><div class="fleet-toolbar"><button class="fleet-new">⊞ Novo veículo</button><button class="fleet-refresh">↻ Atualizar</button><input class="fleet-search" placeholder="Buscar placa, veículo ou motorista"></div><div class="fleet-metrics"><div class="fleet-metric"><strong data-metric="total">0</strong><span>Veículos cadastrados</span></div><div class="fleet-metric"><strong data-metric="operacao">0</strong><span>Em operação</span></div><div class="fleet-metric warn"><strong data-metric="parado">0</strong><span>Parados</span></div><div class="fleet-metric alert"><strong data-metric="manutencao">0</strong><span>Em manutenção</span></div></div><section class="fleet-panel"><h3>Veículos da empresa</h3><table class="fleet-table"><thead><tr><th>□</th><th>Veículo</th><th>Placa</th><th>Tipo</th><th>Motorista</th><th>Localização</th><th>Status</th><th>KM</th><th>Próxima manutenção</th></tr></thead><tbody></tbody></table></section></section></main><div class="fleet-modal" id="fleet-modal"><div class="fleet-dialog"><header><span id="fleet-modal-title">Novo veículo</span><button type="button" data-fleet-close>×</button></header><form class="fleet-form"><label>Veículo *<input name="vehicle" required placeholder="Ex.: Iveco Daily"></label><label>Placa *<input name="plate" required placeholder="ABC-1D23"></label><label>Tipo<select name="type"><option>Caminhão</option><option>Van</option></select></label><label>Motorista<input name="driver" placeholder="Motorista responsável"></label><label>Localização<input name="location" placeholder="Local ou cidade"></label><label>Status<select name="status"><option value="operacao">Em operação</option><option value="parado">Parado</option><option value="manutencao">Manutenção</option></select></label><label>Quilometragem<input name="km" type="number" min="0" placeholder="0"></label><label>Próxima manutenção<input name="maintenance" type="date"></label><label class="wide">Observações<input name="notes" placeholder="Observações do veículo"></label></form><footer><button type="button" class="fleet-cancel" data-fleet-close>Voltar</button><button type="button" class="fleet-save">Salvar veículo</button></footer></div></div><script src="menu-lateral.js?v=frota-1"></script><script>
-(function(){var key='piremaxx_frota',demo=[{id:'demo-1',vehicle:'Iveco Daily 35-150',plate:'RJP-4A21',type:'Van',driver:'Diego Miranda',location:'Pátio principal',status:'operacao',km:128430,maintenance:'2026-11-12'},{id:'demo-2',vehicle:'Master 2.3',plate:'LKU-8B73',type:'Van',driver:'Claudemir Nogueira',location:'Em rota - Niterói',status:'operacao',km:87320,maintenance:'2026-12-04'},{id:'demo-3',vehicle:'Caminhão Truck',plate:'KJS-6C87',type:'Caminhão',driver:'Felipe Piremaxx',location:'São Gonçalo',status:'parado',km:245110,maintenance:'2026-10-28'},{id:'demo-4',vehicle:'Iveco Tector',plate:'LLD-8573',type:'Caminhão',driver:'Galpão Piremaxx',location:'Oficina',status:'manutencao',km:198740,maintenance:'2026-10-22'}],load=function(){try{var x=JSON.parse(localStorage.getItem(key)||'null');return Array.isArray(x)&&x.length?x:demo.slice()}catch(e){return demo.slice()}},save=function(x){localStorage.setItem(key,JSON.stringify(x))},rows=document.querySelector('.fleet-table tbody'),search=document.querySelector('.fleet-search'),tabs=document.querySelectorAll('[data-fleet-tab]'),modal=document.getElementById('fleet-modal'),form=modal.querySelector('form'),editing=null;var data=load(),active='todos';function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}function statusLabel(s){return s==='operacao'?'Em operação':s==='parado'?'Parado':'Manutenção'}function render(){var q=(search.value||'').toLowerCase(),list=data.filter(function(x){var matches=active==='todos'||(active==='caminhoes'&&x.type==='Caminhão')||(active==='vans'&&x.type==='Van')||(active==='manutencao'&&x.status==='manutencao');return matches&&(q===''||[x.vehicle,x.plate,x.driver,x.location].join(' ').toLowerCase().indexOf(q)>=0)});document.querySelector('[data-metric="total"]').textContent=data.length;document.querySelector('[data-metric="operacao"]').textContent=data.filter(function(x){return x.status==='operacao'}).length;document.querySelector('[data-metric="parado"]').textContent=data.filter(function(x){return x.status==='parado'}).length;document.querySelector('[data-metric="manutencao"]').textContent=data.filter(function(x){return x.status==='manutencao'}).length;rows.innerHTML=list.length?list.map(function(x){return '<tr data-id="'+esc(x.id)+'"><td><input type="checkbox" aria-label="Selecionar '+esc(x.vehicle)+'"></td><td><b>'+esc(x.vehicle)+'</b></td><td>'+esc(x.plate)+'</td><td>'+esc(x.type)+'</td><td>'+esc(x.driver)+'</td><td>'+esc(x.location)+'</td><td><span class="fleet-status '+esc(x.status)+'">'+statusLabel(x.status)+'</span></td><td>'+Number(x.km||0).toLocaleString('pt-BR')+'</td><td>'+esc(x.maintenance?new Date(x.maintenance+'T12:00:00').toLocaleDateString('pt-BR'):'—')+'</td></tr>'}).join(''):'<tr><td colspan="9" class="fleet-empty">Nenhum veículo encontrado.</td></tr>'}function open(item){editing=item||null;document.getElementById('fleet-modal-title').textContent=item?'Editar veículo':'Novo veículo';form.reset();if(item)Object.keys(item).forEach(function(k){var field=form.elements[k];if(field)field.value=item[k]||''});modal.classList.add('open')}function close(){modal.classList.remove('open');editing=null}tabs.forEach(function(t){t.onclick=function(){tabs.forEach(function(x){x.classList.remove('active')});t.classList.add('active');active=t.dataset.fleetTab;render()}});search.oninput=render;document.querySelector('.fleet-refresh').onclick=render;document.querySelector('.fleet-new').onclick=function(){open()};rows.onclick=function(e){if(e.target.closest('input'))return;var tr=e.target.closest('tr[data-id]');if(tr){var item=data.find(function(x){return String(x.id)===tr.dataset.id});if(item)open(item)}};document.querySelectorAll('[data-fleet-close]').forEach(function(b){b.onclick=close});document.querySelector('.fleet-save').onclick=function(){if(!form.reportValidity())return;var item={id:editing?editing.id:'fleet-'+Date.now(),vehicle:form.elements.vehicle.value.trim(),plate:form.elements.plate.value.trim(),type:form.elements.type.value,driver:form.elements.driver.value.trim(),location:form.elements.location.value.trim(),status:form.elements.status.value,km:Number(form.elements.km.value)||0,maintenance:form.elements.maintenance.value,notes:form.elements.notes.value.trim()};if(editing)data=data.map(function(x){return x.id===editing.id?item:x});else data.unshift(item);editing=item;document.getElementById('fleet-modal-title').textContent='Editar veículo';save(data);render();if(typeof window.appMessage==='function')window.appMessage('Veículo salvo com sucesso.');};render()})();</script><style id="fleet-satellite-style">
-.satellite-panel{margin:18px 22px 36px;background:#fff;border:1px solid #dfe3e5}.satellite-header{height:44px;background:#374649;color:#fff;padding:0 14px;display:flex;align-items:center;justify-content:space-between;font-weight:bold}.satellite-header small{font-weight:normal;color:#cce0e2;margin-left:8px}.satellite-controls{display:flex;align-items:center;gap:6px;padding:10px;border-bottom:1px solid #dfe3e5;background:#f4f4f4}.satellite-controls button{height:29px;border:1px solid #cbd4d8;border-radius:3px;background:#fff;color:#587383;padding:0 10px;cursor:pointer}.satellite-controls .satellite-live{background:#299c9a;border-color:#299c9a;color:#fff;font-weight:bold}.satellite-status{margin-left:auto;font-size:11px;color:#299c9a}.satellite-layout{display:grid;grid-template-columns:1fr 250px;min-height:380px}.satellite-map{position:relative;overflow:hidden;background-color:#91a7a4;background-image:linear-gradient(28deg,transparent 46%,#cbd4cf 47%,#cbd4cf 51%,transparent 52%),linear-gradient(125deg,transparent 44%,#d7ded8 45%,#d7ded8 48%,transparent 49%),linear-gradient(90deg,transparent 48%,#718884 49%,#718884 51%,transparent 52%),linear-gradient(#a8b8b1 1px,transparent 1px),linear-gradient(90deg,#a8b8b1 1px,transparent 1px);background-size:260px 190px,330px 230px,100% 100%,35px 35px,35px 35px;min-height:380px}.satellite-map:after{content:'SIMULAÇÃO SATELITAL • ÁREA OPERACIONAL';position:absolute;left:14px;bottom:12px;background:#263b3dce;color:#fff;padding:6px 8px;font-size:9px;letter-spacing:.4px}.satellite-marker{position:absolute;width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#299c9a;border:3px solid #fff;box-shadow:0 2px 5px #263b3d88;transition:left .8s ease,top .8s ease;z-index:2}.satellite-marker:after{content:'🚚';position:absolute;transform:rotate(45deg);font-size:13px;left:4px;top:4px}.satellite-marker.van{background:#377fb9}.satellite-marker.parado{background:#d49a35}.satellite-marker.manutencao{background:#e95757}.satellite-label{position:absolute;transform:translate(21px,-7px);white-space:nowrap;background:#263b3d;color:#fff;padding:4px 6px;border-radius:3px;font-size:10px;z-index:3}.satellite-list{background:#fff;border-left:1px solid #dfe3e5}.satellite-list h4{margin:0;padding:11px;background:#f4f4f4;color:#587383;font-size:12px}.satellite-vehicle{display:flex;align-items:center;gap:8px;padding:11px;border-bottom:1px solid #e6e9ea;color:#46677a;font-size:11px}.satellite-vehicle i{width:9px;height:9px;border-radius:50%;background:#299c9a}.satellite-vehicle i.parado{background:#d49a35}.satellite-vehicle i.manutencao{background:#e95757}.satellite-vehicle b{display:block;color:#374649;margin-bottom:3px}.satellite-vehicle small{display:block;color:#7a898e}.satellite-legend{padding:10px;font-size:10px;color:#718086}.satellite-legend span{margin-right:10px}.satellite-legend i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#299c9a;margin-right:3px}.satellite-legend i.parado{background:#d49a35}.satellite-legend i.manutencao{background:#e95757}@media(max-width:800px){.satellite-layout{grid-template-columns:1fr}.satellite-list{border-left:0;border-top:1px solid #dfe3e5}.satellite-map{min-height:300px}}
-</style>
-<style id="fleet-real-map-style">
-.satellite-map{background-color:#b8c8bd;background-image:linear-gradient(12deg,transparent 0 31%,#78938b 32% 35%,#dce3d9 36% 39%,#78938b 40% 43%,transparent 44%),linear-gradient(76deg,transparent 0 47%,#8da79e 48% 50%,#e8ece3 51% 54%,#8da79e 55% 57%,transparent 58%),linear-gradient(31deg,transparent 0 62%,#7f9991 63% 65%,#e5eae1 66% 68%,#7f9991 69% 71%,transparent 72%),linear-gradient(90deg,transparent 0 12%,#dbe3d8 13% 16%,transparent 17% 30%,#dbe3d8 31% 34%,transparent 35% 52%,#dbe3d8 53% 56%,transparent 57% 76%,#dbe3d8 77% 80%,transparent 81%),linear-gradient(#a5b9ad 1px,transparent 1px),linear-gradient(90deg,#a5b9ad 1px,transparent 1px);background-size:100% 100%,100% 100%,100% 100%,100% 100%,35px 35px,35px 35px}.satellite-map:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 20% 22%,#d5e2c8 0 12%,transparent 13%),radial-gradient(ellipse at 73% 68%,#d3dfc5 0 16%,transparent 17%),radial-gradient(ellipse at 48% 48%,#9bb69b 0 8%,transparent 9%);opacity:.8}.satellite-road-label{position:absolute;color:#496b6c;background:#ffffffb8;border:1px solid #b3c7bf;padding:2px 5px;border-radius:2px;font-size:9px;z-index:1;transform:rotate(-12deg)}.satellite-route{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}.satellite-map-tools{position:absolute;right:12px;top:12px;z-index:4;display:flex;flex-direction:column;box-shadow:0 1px 4px #263b3d66}.satellite-map-tools button{width:28px;height:28px;border:1px solid #c8d1cb;background:#fff;color:#496b6c;font-size:16px;cursor:pointer}
-</style>
-<script id="fleet-satellite-script">
-(function(){
-  function read(){try{var x=JSON.parse(localStorage.getItem('piremaxx_frota')||'[]');return Array.isArray(x)&&x.length?x:[{id:'demo-1',vehicle:'Iveco Daily 35-150',plate:'RJP-4A21',type:'Van',driver:'Diego Miranda',location:'Pátio principal',status:'operacao'},{id:'demo-2',vehicle:'Master 2.3',plate:'LKU-8B73',type:'Van',driver:'Claudemir Nogueira',location:'Em rota - Niterói',status:'operacao'},{id:'demo-3',vehicle:'Caminhão Truck',plate:'KJS-6C87',type:'Caminhão',driver:'Felipe Piremaxx',location:'São Gonçalo',status:'parado'},{id:'demo-4',vehicle:'Iveco Tector',plate:'LLD-8573',type:'Caminhão',driver:'Galpão Piremaxx',location:'Oficina',status:'manutencao'}]}catch(e){return []}}
-  function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-  function setup(){
-    if(document.querySelector('.satellite-panel'))return;
-    var vehicles=read(),panel=document.createElement('section');
-    panel.className='satellite-panel';
-    panel.innerHTML=`<div class="satellite-header"><span>◉ Monitoramento via satélite <small>tempo real simulado</small></span><span data-satellite-time>Atualizando...</span></div><div class="satellite-controls"><button type="button" class="satellite-live" data-satellite-toggle>▮▮ Pausar simulação</button><button type="button" data-satellite-update>↻ Atualizar agora</button><button type="button" data-satellite-center>⌖ Centralizar veículos</button><span class="satellite-status">● Conexão simulada ativa</span></div><div class="satellite-layout"><div class="satellite-map" data-satellite-map><div class="satellite-map-tools"><button type="button" data-map-zoom="in" aria-label="Aumentar zoom">+</button><button type="button" data-map-zoom="out" aria-label="Reduzir zoom">−</button></div><span class="satellite-road-label" style="left:13%;top:34%">Rod. BR-101</span><span class="satellite-road-label" style="left:58%;top:23%;transform:rotate(18deg)">Av. Brasil</span><span class="satellite-road-label" style="left:40%;top:75%;transform:rotate(-3deg)">Niterói • São Gonçalo</span><svg class="satellite-route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M4 82 C22 72,24 27,43 40 S63 75,94 18" fill="none" stroke="#fff" stroke-width="1.8" stroke-dasharray="3 2"/><path d="M4 82 C22 72,24 27,43 40 S63 75,94 18" fill="none" stroke="#299c9a" stroke-width=".8" stroke-dasharray="3 2"/></svg></div><aside class="satellite-list"><h4>Veículos monitorados</h4><div data-satellite-list></div><div class="satellite-legend"><span><i></i>Em operação</span><span><i class="parado"></i>Parado</span><span><i class="manutencao"></i>Manutenção</span></div></aside></div>`;
-    var content=document.querySelector('.fleet-content');(content||document.querySelector('main')).appendChild(panel);
-    var map=panel.querySelector('[data-satellite-map]'),list=panel.querySelector('[data-satellite-list]'),time=panel.querySelector('[data-satellite-time]'),toggle=panel.querySelector('[data-satellite-toggle]'),tick=0,running=true,interval;
-    function label(s){return s==='operacao'?'Em operação':s==='parado'?'Parado':'Manutenção'}
-    function draw(){
-      map.innerHTML='';list.innerHTML='';
-      vehicles.forEach(function(v,i){
-        var x=18+((i*23+tick*3)%64),y=22+((i*17+tick*2)%55),marker=document.createElement('span');
-        marker.className='satellite-marker '+(v.type==='Van'?'van ':'')+v.status;marker.style.left=x+'%';marker.style.top=y+'%';marker.title=v.vehicle+' • '+label(v.status);map.appendChild(marker);
-        var name=document.createElement('span');name.className='satellite-label';name.style.left=x+'%';name.style.top=y+'%';name.textContent=v.plate||v.vehicle;map.appendChild(name);
-        var item=document.createElement('div');item.className='satellite-vehicle';item.innerHTML=`<i class="${esc(v.status)}"></i><span><b>${esc(v.vehicle)}</b><small>${esc(v.plate||'Sem placa')} · ${label(v.status)}</small></span>`;list.appendChild(item);
-      });
-      time.textContent='Atualizado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Gestão Piremaxx - Frota</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <style>
+    .fleet-page{min-height:100vh;background:#f2f3f4}
+    .fleet-title{height:49px;background:#5e7d89;color:#fff;padding:11px;font-size:16px;display:flex;justify-content:space-between;align-items:center}
+    .fleet-content{padding:18px 22px 36px}
+    .fleet-tabs{display:flex;border-bottom:1px solid #299c9a;height:38px}
+    .fleet-tabs button{border:0;border-radius:4px 4px 0 0;background:#5e7d89;color:#fff;font-weight:bold;font-size:12px;padding:0 18px;margin-right:4px;cursor:pointer}
+    .fleet-tabs button.active{background:#299c9a}
+    .fleet-toolbar{min-height:68px;background:#fff;border:1px solid #dfe3e5;border-top:0;display:flex;flex-wrap:wrap;align-items:center;padding:10px 14px;gap:8px}
+    .fleet-toolbar button{height:31px;border:1px solid #cbd4d8;border-radius:3px;background:#fff;color:#587383;cursor:pointer;padding:0 11px;font-size:12px;display:inline-flex;align-items:center;gap:5px}
+    .fleet-toolbar button:hover{background:#f4f8f9}
+    .fleet-toolbar .fleet-new{background:#299c9a;border-color:#299c9a;color:#fff;font-weight:bold}
+    .fleet-toolbar .fleet-new:hover{background:#238785}
+    .fleet-toolbar .fleet-api-btn{background:#163e6c;border-color:#163e6c;color:#fff;font-weight:bold}
+    .fleet-toolbar .fleet-api-btn:hover{background:#0f294a}
+    .fleet-api-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:12px;font-size:11px;font-weight:bold;background:#eef2f6;color:#475569;border:1px solid #cbd5e1}
+    .fleet-api-badge.online{background:#dcfce7;color:#166534;border-color:#86efac}
+    .fleet-api-badge.error{background:#fee2e2;color:#991b1b;border-color:#fca5a5}
+    .fleet-search{margin-left:auto;height:31px;width:250px;border:1px solid #cbd4d8;padding:0 10px;color:#587383;border-radius:3px}
+    .fleet-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:18px 0}
+    .fleet-metric{background:#fff;border:1px solid #dfe3e5;padding:13px 15px}
+    .fleet-metric strong{font-size:23px;color:#299c9a;margin-right:8px}
+    .fleet-metric.warn strong{color:#f0a72e}
+    .fleet-metric.alert strong{color:#e95757}
+    .fleet-metric span{color:#587383}
+    .fleet-panel{background:#fff;border:1px solid #dfe3e5}
+    .fleet-panel h3{margin:0;background:#587783;color:#fff;padding:10px 14px;font-size:13px;display:flex;justify-content:space-between;align-items:center}
+    .fleet-panel h3 small{font-weight:normal;font-size:11px;color:#d8e6ea}
+    .fleet-table{width:100%;border-collapse:collapse}
+    .fleet-table th{height:40px;text-align:left;color:#587383;font-weight:bold;padding:0 11px;font-size:12px}
+    .fleet-table td{height:45px;padding:6px 11px;border-top:1px solid #e5e8e9;color:#46677a;font-size:12px}
+    .fleet-table tr:nth-child(even){background:#f9fbfb}
+    .fleet-table tr:hover{background:#e4f5f3;cursor:pointer}
+    .fleet-table th:first-child,.fleet-table td:first-child{width:38px;text-align:center}
+    .fleet-table input{cursor:pointer;accent-color:#299c9a}
+    .fleet-status{display:inline-block;border-radius:12px;padding:4px 9px;font-size:11px;font-weight:600}
+    .fleet-status.operacao{background:#d8f3e5;color:#16834d}
+    .fleet-status.parado{background:#fff1c9;color:#9b6b00}
+    .fleet-status.manutencao{background:#fde0e0;color:#b53636}
+    .fleet-telemetry-sub{display:block;font-size:10px;color:#7a898e;margin-top:2px}
+    .fleet-ign-badge{display:inline-block;font-size:10px;padding:1px 6px;border-radius:9px;margin-left:4px;font-weight:600}
+    .fleet-ign-on{background:#dcfce7;color:#15803d}
+    .fleet-ign-off{background:#f1f5f9;color:#64748b}
+    .fleet-row-actions{display:flex;gap:5px}
+    .fleet-row-btn{border:1px solid #cbd4d8;background:#fff;color:#46677a;border-radius:3px;padding:3px 7px;font-size:11px;cursor:pointer}
+    .fleet-row-btn:hover{background:#299c9a;color:#fff;border-color:#299c9a}
+    .fleet-empty{text-align:center!important;padding:30px!important;color:#839198!important}
+    .fleet-modal{display:none;position:fixed;inset:0;background:#0006;z-index:120;align-items:flex-start;justify-content:center;padding:55px 14px 20px;overflow-y:auto}
+    .fleet-modal.open{display:flex}
+    .fleet-dialog{width:680px;max-width:100%;background:#fff;box-shadow:0 4px 20px #0005;border-radius:5px;overflow:hidden}
+    .fleet-dialog header{height:44px;background:#299c9a;color:#fff;padding:0 16px;display:flex;align-items:center;justify-content:space-between;font-weight:bold}
+    .fleet-dialog.api-dialog header{background:#163e6c}
+    .fleet-dialog header button{border:0;background:transparent;color:#fff;font-size:20px;cursor:pointer}
+    .fleet-form{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;padding:20px 24px}
+    .fleet-form label{display:flex;flex-direction:column;gap:5px;color:#587383;font-size:11px;font-weight:600}
+    .fleet-form label.wide{grid-column:1/-1}
+    .fleet-form-section{grid-column:1/-1;margin-top:6px;padding-top:10px;border-top:1px dashed #cbd4d8;color:#163e6c;font-size:12px;font-weight:bold;display:flex;justify-content:space-between;align-items:center}
+    .fleet-form-section small{font-weight:normal;color:#64748b;font-size:11px}
+    .fleet-form input,.fleet-form select{height:32px;border:1px solid #cbd4d8;border-radius:3px;padding:5px 8px;color:#334155;font-size:12px}
+    .fleet-input-group{display:flex;gap:6px}
+    .fleet-input-group input{flex:1}
+    .fleet-input-group button{height:32px;border:1px solid #163e6c;background:#163e6c;color:#fff;border-radius:3px;padding:0 10px;font-size:11px;cursor:pointer;white-space:nowrap}
+    .fleet-input-group button:hover{background:#0f294a}
+    .fleet-device-list{grid-column:1/-1;background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;padding:8px 12px;font-size:11px;color:#334155;display:none}
+    .fleet-device-list.visible{display:block}
+    .fleet-dialog footer{border-top:1px solid #e1e5e6;padding:14px 24px;display:flex;justify-content:flex-end;gap:8px;background:#f8fafc}
+    .fleet-dialog footer button{height:32px;border:0;border-radius:3px;padding:0 14px;cursor:pointer;font-size:12px;font-weight:600}
+    .fleet-dialog .fleet-save{background:#299c9a;color:#fff}
+    .fleet-dialog.api-dialog .fleet-save{background:#163e6c}
+    .fleet-dialog .fleet-test-btn{background:#0d9488;color:#fff;margin-right:auto}
+    .fleet-dialog .fleet-cancel{background:#e4e7e8;color:#587383}
+
+    /* Painel de Mapa Real (Leaflet + GCR) */
+    .satellite-panel{margin:18px 0 0;background:#fff;border:1px solid #dfe3e5;border-radius:3px;overflow:hidden}
+    .satellite-header{min-height:44px;background:#374649;color:#fff;padding:8px 14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;font-weight:bold;gap:8px}
+    .satellite-header small{font-weight:normal;color:#cce0e2;margin-left:8px}
+    .satellite-controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid #dfe3e5;background:#f4f4f4}
+    .satellite-controls button,.satellite-controls select{height:30px;border:1px solid #cbd4d8;border-radius:3px;background:#fff;color:#46677a;padding:0 10px;cursor:pointer;font-size:11.5px}
+    .satellite-controls .satellite-live{background:#299c9a;border-color:#299c9a;color:#fff;font-weight:bold}
+    .satellite-controls .satellite-history-btn{background:#163e6c;border-color:#163e6c;color:#fff;font-weight:bold}
+    .satellite-status{margin-left:auto;font-size:11px;color:#299c9a;font-weight:600}
+    .satellite-status.warn{color:#d97706}
+    .satellite-status.err{color:#dc2626}
+    .satellite-layout{display:grid;grid-template-columns:1fr 290px;min-height:440px}
+    .satellite-map-wrap{position:relative;min-height:440px;background:#e2e8f0}
+    #fleet-leaflet-map{width:100%;height:100%;min-height:440px;z-index:1}
+    .gcr-map-pin{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#299c9a;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+    .gcr-map-pin span{transform:rotate(45deg);font-size:14px}
+    .gcr-map-pin.van{background:#2563eb}
+    .gcr-map-pin.parado{background:#d97706}
+    .gcr-map-pin.manutencao{background:#dc2626}
+    .satellite-list{background:#fff;border-left:1px solid #dfe3e5;display:flex;flex-direction:column;max-height:480px}
+    .satellite-list h4{margin:0;padding:11px 12px;background:#f4f4f4;color:#587383;font-size:12px;border-bottom:1px solid #e6e9ea;display:flex;justify-content:space-between}
+    .satellite-vehicles-scroll{overflow-y:auto;flex:1}
+    .satellite-vehicle{display:flex;align-items:flex-start;gap:9px;padding:10px 12px;border-bottom:1px solid #e6e9ea;color:#46677a;font-size:11px;cursor:pointer;transition:background .15s}
+    .satellite-vehicle:hover,.satellite-vehicle.selected{background:#e4f5f3}
+    .satellite-vehicle i{width:10px;height:10px;border-radius:50%;background:#299c9a;margin-top:4px;flex-shrink:0}
+    .satellite-vehicle i.parado{background:#d49a35}
+    .satellite-vehicle i.manutencao{background:#e95757}
+    .satellite-vehicle b{display:block;color:#1e293b;margin-bottom:2px;font-size:11.5px}
+    .satellite-vehicle small{display:block;color:#64748b;line-height:1.35}
+    .satellite-legend{padding:10px 12px;font-size:10px;color:#718086;background:#fafafa;border-top:1px solid #e6e9ea}
+    .satellite-legend span{margin-right:10px}
+    .satellite-legend i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#299c9a;margin-right:3px}
+    .satellite-legend i.parado{background:#d49a35}
+    .satellite-legend i.manutencao{background:#e95757}
+    .api-log-box{grid-column:1/-1;background:#0f172a;color:#e2e8f0;padding:10px 12px;border-radius:4px;font-family:Consolas,monospace;font-size:11px;max-height:130px;overflow-y:auto;line-height:1.45}
+
+    @media(max-width:850px){
+      .fleet-metrics{grid-template-columns:repeat(2,1fr)}
+      .fleet-table{font-size:11px}
+      .fleet-table th:nth-child(5),.fleet-table td:nth-child(5),.fleet-table th:nth-child(8),.fleet-table td:nth-child(8){display:none}
+      .satellite-layout{grid-template-columns:1fr}
+      .satellite-list{border-left:0;border-top:1px solid #dfe3e5}
     }
-    function start(){clearInterval(interval);interval=setInterval(function(){if(running){tick++;draw()}},3000)}
-    panel.querySelectorAll('[data-map-zoom]').forEach(function(button){button.onclick=function(){var scale=button.dataset.mapZoom==='in'?1.14:.88;map.style.backgroundSize=(35*scale)+'px '+(35*scale)+'px';map.style.backgroundPosition='center'}});
-    toggle.onclick=function(){running=!running;toggle.textContent=running?'▮▮ Pausar simulação':'▶ Retomar simulação';toggle.classList.toggle('satellite-live',running)};
-    panel.querySelector('[data-satellite-update]').onclick=function(){draw()};
-    panel.querySelector('[data-satellite-center]').onclick=function(){tick=0;draw()};
-    draw();start();
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();
-})();
-</script>
-</body></html>
+  </style>
+  <link rel="stylesheet" href="mobile.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#5e7d89">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="apple-touch-icon" href="public/apple-touch-icon.png">
+  <script src="pwa.js" defer></script>
+</head>
+<body class="standard-layout fleet-page">
+  <aside class="sidebar"><div class="brand"></div><nav></nav></aside>
+  <main>
+    <header class="topbar">
+      <div class="brand-mini"><strong>egestor<span>+</span></strong><small>Plano profissional</small></div>
+      <div class="search">em:frota <button>⌕</button></div>
+      <div class="user">ODIMAN COSTA<br><small>DNFX - COMERCIO DE PNEUS ◉</small></div>
+    </header>
+    <div class="fleet-title">
+      <span>Frota</span>
+      <span>Monitoramento de veículos · Integração API GCR (Dwith Tecnologia)</span>
+    </div>
+
+    <section class="fleet-content">
+      <nav class="fleet-tabs">
+        <button class="active" data-fleet-tab="todos">TODOS</button>
+        <button data-fleet-tab="caminhoes">CAMINHÕES</button>
+        <button data-fleet-tab="vans">VANS</button>
+        <button data-fleet-tab="manutencao">MANUTENÇÃO</button>
+      </nav>
+
+      <div class="fleet-toolbar">
+        <button class="fleet-new" type="button">⊞ Novo veículo</button>
+        <button class="fleet-refresh" type="button" title="Consultar posições na API GCR agora">↻ Sincronizar GPS</button>
+        <button class="fleet-api-btn" type="button" data-open-api-config>⚙ Configurar API GCR</button>
+        <span class="fleet-api-badge" id="gcr-connection-badge">● API GCR: Aguardando configuração</span>
+        <input class="fleet-search" placeholder="Buscar placa, chassi, veículo ou motorista">
+      </div>
+
+      <div class="fleet-metrics">
+        <div class="fleet-metric"><strong data-metric="total">0</strong><span>Veículos cadastrados</span></div>
+        <div class="fleet-metric"><strong data-metric="operacao">0</strong><span>Em operação</span></div>
+        <div class="fleet-metric warn"><strong data-metric="parado">0</strong><span>Parados</span></div>
+        <div class="fleet-metric alert"><strong data-metric="manutencao">0</strong><span>Em manutenção</span></div>
+      </div>
+
+      <section class="fleet-panel">
+        <h3>
+          <span>Veículos da empresa</span>
+          <small id="fleet-last-sync-label">Clique em um veículo para editar ou localizar no mapa</small>
+        </h3>
+        <table class="fleet-table">
+          <thead>
+            <tr>
+              <th>□</th>
+              <th>Veículo / Chassi</th>
+              <th>Placa</th>
+              <th>Tipo</th>
+              <th>Motorista</th>
+              <th>Localização GPS / Endereço</th>
+              <th>Status / Ignição</th>
+              <th>Veloc. / KM</th>
+              <th>Próxima manutenção</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </section>
+
+      <!-- Painel de Monitoramento GPS Real (Leaflet + API GCR Dwith) -->
+      <section class="satellite-panel">
+        <div class="satellite-header">
+          <span>◉ Monitoramento GPS em Tempo Real <small>API GCR (Dwith Tecnologia) · OpenStreetMap</small></span>
+          <span data-satellite-time>Iniciando mapa...</span>
+        </div>
+        <div class="satellite-controls">
+          <button type="button" class="satellite-live" data-satellite-toggle>▮▮ Pausar atualização automática</button>
+          <button type="button" data-satellite-update>↻ Consultar Posições (API)</button>
+          <button type="button" data-satellite-center>⌖ Enquadrar frota</button>
+          <select id="gcr-history-vehicle" title="Selecione o veículo para consultar o histórico de rota">
+            <option value="">Selecione veículo p/ histórico...</option>
+          </select>
+          <select id="gcr-history-duration" title="Duração em minutos (parâmetro Duracao da API GCR)">
+            <option value="30">Últimos 30 min</option>
+            <option value="60">Última 1 hora (60m)</option>
+            <option value="120" selected>Últimas 2 horas (120m)</option>
+            <option value="180">Últimas 3 horas (180m)</option>
+            <option value="360">Últimas 6 horas (360m)</option>
+            <option value="480">Últimas 8 horas (480m)</option>
+            <option value="600">Últimas 10 horas (600m)</option>
+            <option value="720">Últimas 12 horas (720m)</option>
+          </select>
+          <button type="button" class="satellite-history-btn" id="gcr-btn-load-history">📈 Traçar Histórico</button>
+          <button type="button" id="gcr-btn-clear-history" style="display:none">✕ Limpar Rota</button>
+          <span class="satellite-status" data-satellite-status>● Mapa GPS ativo</span>
+        </div>
+        <div class="satellite-layout">
+          <div class="satellite-map-wrap">
+            <div id="fleet-leaflet-map"></div>
+          </div>
+          <aside class="satellite-list">
+            <h4>
+              <span>Veículos monitorados</span>
+              <small id="gcr-active-count">0 ativos</small>
+            </h4>
+            <div class="satellite-vehicles-scroll" data-satellite-list></div>
+            <div class="satellite-legend">
+              <span><i></i>Em operação</span>
+              <span><i class="parado"></i>Parado</span>
+              <span><i class="manutencao"></i>Manutenção</span>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <!-- Modal Cadastro / Edição de Veículo (com campos da API GCR Dwith) -->
+  <div class="fleet-modal" id="fleet-modal">
+    <div class="fleet-dialog">
+      <header>
+        <span id="fleet-modal-title">Novo veículo</span>
+        <button type="button" data-fleet-close>×</button>
+      </header>
+      <form class="fleet-form" id="fleet-vehicle-form">
+        <label>Veículo *
+          <input name="vehicle" required placeholder="Ex.: Iveco Daily 35-150">
+        </label>
+        <label>Placa *
+          <input name="plate" required placeholder="ABC-1D23">
+        </label>
+        <label>Tipo
+          <select name="type">
+            <option>Caminhão</option>
+            <option>Van</option>
+          </select>
+        </label>
+        <label>Motorista
+          <input name="driver" placeholder="Motorista responsável">
+        </label>
+        <label>Localização / Endereço Atual
+          <input name="location" placeholder="Atualizado pela API GCR ou manual">
+        </label>
+        <label>Status
+          <select name="status">
+            <option value="operacao">Em operação</option>
+            <option value="parado">Parado</option>
+            <option value="manutencao">Manutenção</option>
+          </select>
+        </label>
+        <label>Quilometragem (KM)
+          <input name="km" type="number" min="0" placeholder="0">
+        </label>
+        <label>Próxima manutenção
+          <input name="maintenance" type="date">
+        </label>
+
+        <div class="fleet-form-section">
+          <span>🛰️ Parâmetros de Rastreamento — API GCR (Dwith Tecnologia)</span>
+          <small>Usados em /Rastreamento/Posicao, /Historico e /Dispositivos</small>
+        </div>
+
+        <label>Chassi do Veículo (Chassis) *
+          <input name="chassis" placeholder="Ex.: 9BWAA99U7DT999999">
+        </label>
+        <label>CPF / CNPJ do Titular (CPFCNPJ)
+          <input name="cpfcnpj" placeholder="Ex.: 39290148000143 (Padrão da empresa)">
+        </label>
+        <label class="wide">Serial do Rastreador (Serial — opcional)
+          <div class="fleet-input-group">
+            <input name="serial" placeholder="Ex.: 01010101010101 (ou clique em Buscar Dispositivos)">
+            <button type="button" id="gcr-btn-lookup-devices">🔍 Buscar Dispositivos na API</button>
+          </div>
+        </label>
+        <div class="fleet-device-list" id="gcr-device-lookup-result"></div>
+
+        <label>Latitude / Longitude (latlong)
+          <input name="latlong" placeholder="Ex.: -22.8432, -43.2831">
+        </label>
+        <label>Observações
+          <input name="notes" placeholder="Observações do veículo">
+        </label>
+      </form>
+      <footer>
+        <button type="button" class="fleet-cancel" data-fleet-close>Voltar</button>
+        <button type="button" class="fleet-save" id="fleet-btn-save-vehicle">Salvar veículo</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Modal Configuração da API GCR (Dwith Tecnologia) -->
+  <div class="fleet-modal" id="fleet-api-modal">
+    <div class="fleet-dialog api-dialog">
+      <header>
+        <span>⚙ Configuração da API de Rastreamento — Dwith GCR</span>
+        <button type="button" data-api-close>×</button>
+      </header>
+      <form class="fleet-form" id="fleet-api-form">
+        <label class="wide">URL Base da API ({{baseUrl}})
+          <input name="baseUrl" required placeholder="https://gcr.dwith.click/web/apigcr">
+        </label>
+        <label>Usuário da API (Usuario)
+          <input name="usuario" placeholder="Informe seu usuário Dwith GCR">
+        </label>
+        <label>Senha da API (Senha)
+          <input name="senha" type="password" placeholder="Informe sua senha Dwith GCR">
+        </label>
+        <label>CPF / CNPJ Padrão dos Veículos (CPFCNPJ)
+          <input name="defaultCpfCnpj" placeholder="39290148000143">
+        </label>
+        <label>Intervalo de Sincronização Automática
+          <select name="pollSeconds">
+            <option value="15">A cada 15 segundos</option>
+            <option value="30" selected>A cada 30 segundos</option>
+            <option value="60">A cada 60 segundos</option>
+            <option value="120">A cada 2 minutos</option>
+          </select>
+        </label>
+        <label class="wide">Bearer Token de Acesso (gerado via POST /recuperarToken ou colado manualmente)
+          <input name="bearerToken" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
+        </label>
+        <div class="api-log-box" id="gcr-api-test-log">
+          Pronto para autenticar em POST /recuperarToken e consultar GET /Rastreamento/Posicao.
+        </div>
+      </form>
+      <footer>
+        <button type="button" class="fleet-test-btn" id="gcr-btn-test-token">🔑 Testar Login / Gerar Token</button>
+        <button type="button" class="fleet-cancel" data-api-close>Fechar</button>
+        <button type="button" class="fleet-save" id="gcr-btn-save-config">Salvar e Sincronizar</button>
+      </footer>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="menu-lateral.js?v=frota-2"></script>
+  <script>
+  (function(){
+    var STORAGE_KEY = 'piremaxx_frota';
+    var API_CONFIG_KEY = 'piremaxx_gcr_api_config';
+
+    var defaultConfig = {
+      baseUrl: 'https://gcr.dwith.click/web/apigcr',
+      usuario: '',
+      senha: '',
+      defaultCpfCnpj: '39290148000143',
+      pollSeconds: 30,
+      bearerToken: ''
+    };
+
+    var demoVehicles = [
+      {
+        id: 'demo-1',
+        vehicle: 'Iveco Daily 35-150',
+        plate: 'RJP-4A21',
+        type: 'Van',
+        driver: 'Diego Miranda',
+        location: 'Rua Ourique, 261 - Penha Circular, Rio de Janeiro - RJ',
+        status: 'operacao',
+        km: 128430,
+        maintenance: '2026-11-12',
+        chassis: '9BWAA99U7DT999999',
+        cpfcnpj: '39290148000143',
+        serial: '01010101010101',
+        latlong: '-22.8365, -43.2842',
+        velocidade: 42,
+        ignicao: true,
+        datahora: new Date().toISOString(),
+        precisaoSinal: 'Alta'
+      },
+      {
+        id: 'demo-2',
+        vehicle: 'Master 2.3',
+        plate: 'LKU-8B73',
+        type: 'Van',
+        driver: 'Claudemir Nogueira',
+        location: 'Ponte Rio-Niterói - Sentido Niterói - RJ',
+        status: 'operacao',
+        km: 87320,
+        maintenance: '2026-12-04',
+        chassis: '93YMAF4XEGJ204811',
+        cpfcnpj: '39290148000143',
+        serial: '01010101010102',
+        latlong: '-22.8714, -43.1538',
+        velocidade: 64,
+        ignicao: true,
+        datahora: new Date().toISOString(),
+        precisaoSinal: 'Alta'
+      },
+      {
+        id: 'demo-3',
+        vehicle: 'Caminhão Truck',
+        plate: 'KJS-6C87',
+        type: 'Caminhão',
+        driver: 'Felipe Piremaxx',
+        location: 'Rod. BR-101, Alcântara - São Gonçalo - RJ',
+        status: 'parado',
+        km: 245110,
+        maintenance: '2026-10-28',
+        chassis: '953658240NR401928',
+        cpfcnpj: '39290148000143',
+        serial: '01010101010103',
+        latlong: '-22.8168, -43.0049',
+        velocidade: 0,
+        ignicao: false,
+        datahora: new Date().toISOString(),
+        precisaoSinal: 'Alta'
+      },
+      {
+        id: 'demo-4',
+        vehicle: 'Iveco Tector',
+        plate: 'LLD-8573',
+        type: 'Caminhão',
+        driver: 'Galpão Piremaxx',
+        location: 'Av. Brasil, Bonsucesso - Rio de Janeiro - RJ',
+        status: 'manutencao',
+        km: 198740,
+        maintenance: '2026-10-22',
+        chassis: '93ZA1RGH0K8912345',
+        cpfcnpj: '39290148000143',
+        serial: '01010101010104',
+        latlong: '-22.8589, -43.2491',
+        velocidade: 0,
+        ignicao: false,
+        datahora: new Date().toISOString(),
+        precisaoSinal: 'Média'
+      }
+    ];
+
+    function loadConfig() {
+      try {
+        var raw = JSON.parse(localStorage.getItem(API_CONFIG_KEY) || 'null');
+        return Object.assign({}, defaultConfig, raw || {});
+      } catch (e) {
+        return Object.assign({}, defaultConfig);
+      }
+    }
+
+    function saveConfig(cfg) {
+      localStorage.setItem(API_CONFIG_KEY, JSON.stringify(cfg));
+    }
+
+    function normalizeVehicle(v, idx) {
+      var fallback = demoVehicles[idx % demoVehicles.length];
+      return Object.assign({
+        chassis: fallback.chassis,
+        cpfcnpj: '39290148000143',
+        serial: '',
+        latlong: fallback.latlong,
+        velocidade: v.status === 'operacao' ? 38 : 0,
+        ignicao: v.status === 'operacao',
+        datahora: '',
+        precisaoSinal: ''
+      }, v);
+    }
+
+    function loadVehicles() {
+      try {
+        var x = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (Array.isArray(x) && x.length) {
+          return x.map(normalizeVehicle);
+        }
+        return demoVehicles.slice();
+      } catch (e) {
+        return demoVehicles.slice();
+      }
+    }
+
+    function saveVehicles(list) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      try {
+        fetch('/api/storage', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ piremaxx_frota: JSON.stringify(list) })
+        }).catch(function(){});
+      } catch (e) {}
+    }
+
+    var apiConfig = loadConfig();
+    var data = loadVehicles();
+    var activeTab = 'todos';
+    var editingVehicle = null;
+    var selectedVehicleId = null;
+    var autoPolling = true;
+    var pollTimer = null;
+
+    var rowsEl = document.querySelector('.fleet-table tbody');
+    var searchEl = document.querySelector('.fleet-search');
+    var tabsEls = document.querySelectorAll('[data-fleet-tab]');
+    var modalEl = document.getElementById('fleet-modal');
+    var formEl = document.getElementById('fleet-vehicle-form');
+    var apiModalEl = document.getElementById('fleet-api-modal');
+    var apiFormEl = document.getElementById('fleet-api-form');
+    var apiLogEl = document.getElementById('gcr-api-test-log');
+    var badgeEl = document.getElementById('gcr-connection-badge');
+    var satListEl = document.querySelector('[data-satellite-list]');
+    var satTimeEl = document.querySelector('[data-satellite-time]');
+    var satStatusEl = document.querySelector('[data-satellite-status]');
+    var historyVehicleSelect = document.getElementById('gcr-history-vehicle');
+    var historyDurationSelect = document.getElementById('gcr-history-duration');
+    var clearHistoryBtn = document.getElementById('gcr-btn-clear-history');
+
+    function esc(x) {
+      return String(x == null ? '' : x).replace(/[&<>"']/g, function(c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+
+    function statusLabel(s) {
+      return s === 'operacao' ? 'Em operação' : s === 'parado' ? 'Parado' : 'Manutenção';
+    }
+
+    function parseLatLong(str, idx) {
+      if (str && typeof str === 'string') {
+        var nums = str.match(/-?\d+(?:\.\d+)?/g);
+        if (nums && nums.length >= 2) {
+          var lat = parseFloat(nums[0]);
+          var lng = parseFloat(nums[1]);
+          if (!isNaN(lat) && !isNaN(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+            return [lat, lng];
+          }
+        }
+      }
+      var fallbackCoords = [
+        [-22.8365, -43.2842],
+        [-22.8714, -43.1538],
+        [-22.8168, -43.0049],
+        [-22.8589, -43.2491]
+      ];
+      return fallbackCoords[(idx || 0) % fallbackCoords.length];
+    }
+
+    function formatDateTime(iso) {
+      if (!iso) return '';
+      var d = new Date(iso);
+      if (isNaN(d.getTime())) return String(iso);
+      return d.toLocaleString('pt-BR', {
+        day: '2-digit', month: '2-digit', year: 'numeric',
+        hour: '2-digit', minute: '2-digit', second: '2-digit'
+      });
+    }
+
+    function updateBadge(state, text) {
+      badgeEl.className = 'fleet-api-badge' + (state ? ' ' + state : '');
+      badgeEl.textContent = text;
+    }
+
+    // --- Cliente HTTP para a API GCR (usa Proxy /api/gcr com fallback direto) ---
+    async function gcrRequest(subPath, options) {
+      options = options || {};
+      var method = options.method || 'GET';
+      var headers = {
+        'Accept': 'application/json',
+        'X-GCR-Base-Url': (apiConfig.baseUrl || defaultConfig.baseUrl).trim()
+      };
+      if (method === 'POST') {
+        headers['Content-Type'] = 'application/json';
+      }
+      if (options.token) {
+        headers['Authorization'] = 'Bearer ' + options.token;
+      }
+
+      var proxyUrl = '/api/gcr' + subPath;
+      var directUrl = (apiConfig.baseUrl || defaultConfig.baseUrl).replace(/\/+$/, '') + subPath;
+
+      try {
+        var resp = await fetch(proxyUrl, {
+          method: method,
+          headers: headers,
+          body: options.body ? JSON.stringify(options.body) : undefined
+        });
+        if (resp.status === 404 && window.location.hostname.indexOf('hostingersite.com') >= 0) {
+          throw new Error('StaticHostFallback');
+        }
+        var text = await resp.text();
+        var json = null;
+        try { json = JSON.parse(text); } catch (e) {}
+        if (!resp.ok) {
+          var msg = (json && (json.Descricao || json.error || json.message)) || ('HTTP ' + resp.status);
+          throw new Error(msg);
+        }
+        return json || {};
+      } catch (err) {
+        // Fallback direto para a URL da API GCR caso esteja sem o proxy Node
+        var directHeaders = { 'Accept': 'application/json' };
+        if (method === 'POST') directHeaders['Content-Type'] = 'application/json';
+        if (options.token) directHeaders['Authorization'] = 'Bearer ' + options.token;
+        var resp2 = await fetch(directUrl, {
+          method: method,
+          headers: directHeaders,
+          body: options.body ? JSON.stringify(options.body) : undefined
+        });
+        var text2 = await resp2.text();
+        var json2 = null;
+        try { json2 = JSON.parse(text2); } catch (e) {}
+        if (!resp2.ok) {
+          var msg2 = (json2 && (json2.Descricao || json2.error || json2.message)) || ('HTTP ' + resp2.status);
+          throw new Error(msg2);
+        }
+        return json2 || {};
+      }
+    }
+
+    async function ensureBearerToken(forceRefresh) {
+      if (!forceRefresh && apiConfig.bearerToken && apiConfig.bearerToken.trim()) {
+        return apiConfig.bearerToken.trim();
+      }
+      if (!apiConfig.usuario || !apiConfig.senha) {
+        throw new Error('Configure o Usuário e Senha (ou Bearer Token) da API GCR.');
+      }
+      var res = await gcrRequest('/recuperarToken', {
+        method: 'POST',
+        body: {
+          Usuario: apiConfig.usuario.trim(),
+          Senha: apiConfig.senha
+        }
+      });
+      var token = res && (res.access_token || res.token || res.Token);
+      if (!token) {
+        throw new Error((res && res.Descricao) || 'A API não retornou access_token.');
+      }
+      apiConfig.bearerToken = token;
+      saveConfig(apiConfig);
+      return token;
+    }
+
+    // --- Mapa Real Interativo (Leaflet + OpenStreetMap) ---
+    var leafletMap = null;
+    var markersLayer = null;
+    var historyLayer = null;
+    var markerById = {};
+
+    function initMap() {
+      if (leafletMap || typeof L === 'undefined') return;
+      leafletMap = L.map('fleet-leaflet-map', {
+        center: [-22.8450, -43.2100],
+        zoom: 11
+      });
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap · API GCR Dwith'
+      }).addTo(leafletMap);
+      markersLayer = L.layerGroup().addTo(leafletMap);
+      historyLayer = L.layerGroup().addTo(leafletMap);
+    }
+
+    function buildMarkerIcon(v) {
+      var cls = 'gcr-map-pin ' + (v.type === 'Van' ? 'van ' : '') + (v.status || 'operacao');
+      var emoji = v.type === 'Van' ? '🚐' : '🚚';
+      return L.divIcon({
+        className: 'gcr-custom-div-icon',
+        html: '<div class="' + cls + '"><span>' + emoji + '</span></div>',
+        iconSize: [32, 32],
+        iconAnchor: [16, 32],
+        popupAnchor: [0, -30]
+      });
+    }
+
+    function buildPopupHtml(v) {
+      var ignHtml = v.ignicao
+        ? '<span class="fleet-ign-badge fleet-ign-on">Ignição Ligada</span>'
+        : '<span class="fleet-ign-badge fleet-ign-off">Ignição Desligada</span>';
+      return (
+        '<div style="font-size:12px;line-height:1.45;min-width:210px">' +
+          '<b style="font-size:13px;color:#0f294a">' + esc(v.vehicle) + ' (' + esc(v.plate) + ')</b><br>' +
+          '<span style="color:#475569">Motorista: ' + esc(v.driver || '—') + '</span><br>' +
+          '<hr style="border:0;border-top:1px solid #e2e8f0;margin:6px 0">' +
+          '<b>Status:</b> ' + statusLabel(v.status) + ' ' + ignHtml + '<br>' +
+          '<b>Velocidade:</b> ' + Number(v.velocidade || 0) + ' km/h<br>' +
+          '<b>Endereço:</b> ' + esc(v.location || '—') + '<br>' +
+          '<b>Chassi:</b> <code>' + esc(v.chassis || '—') + '</code><br>' +
+          (v.serial ? '<b>Serial:</b> <code>' + esc(v.serial) + '</code><br>' : '') +
+          (v.precisaoSinal ? '<b>Precisão:</b> ' + esc(v.precisaoSinal) + '<br>' : '') +
+          (v.datahora ? '<small style="color:#64748b">Sinal: ' + esc(formatDateTime(v.datahora)) + '</small>' : '') +
+        '</div>'
+      );
+    }
+
+    function renderMapAndSidebar() {
+      initMap();
+      satListEl.innerHTML = '';
+      markerById = {};
+      if (markersLayer) markersLayer.clearLayers();
+
+      var currentHistVal = historyVehicleSelect.value;
+      historyVehicleSelect.innerHTML = '<option value="">Selecione veículo p/ histórico...</option>' +
+        data.map(function(v) {
+          var sel = String(v.id) === String(currentHistVal) ? ' selected' : '';
+          return '<option value="' + esc(v.id) + '"' + sel + '>' + esc(v.plate) + ' — ' + esc(v.vehicle) + '</option>';
+        }).join('');
+
+      var activeCount = 0;
+      data.forEach(function(v, idx) {
+        if (v.status === 'operacao') activeCount++;
+        var coords = parseLatLong(v.latlong, idx);
+
+        if (leafletMap && markersLayer) {
+          var m = L.marker(coords, { icon: buildMarkerIcon(v) });
+          m.bindPopup(buildPopupHtml(v));
+          m.addTo(markersLayer);
+          markerById[v.id] = { marker: m, coords: coords };
+        }
+
+        var item = document.createElement('div');
+        item.className = 'satellite-vehicle' + (selectedVehicleId === v.id ? ' selected' : '');
+        var ignText = v.ignicao ? '🟢 Ignição ON' : '⚪ Ignição OFF';
+        item.innerHTML =
+          '<i class="' + esc(v.status) + '"></i>' +
+          '<div style="flex:1">' +
+            '<b>' + esc(v.vehicle) + ' · ' + esc(v.plate || 'Sem placa') + '</b>' +
+            '<small>' + esc(v.location || 'Sem endereço') + '</small>' +
+            '<small style="color:#0d9488;font-weight:600">' + ignText + ' · ' + Number(v.velocidade || 0) + ' km/h' +
+              (v.chassis ? ' · Chassi: ' + esc(v.chassis.slice(-6)) : '') +
+            '</small>' +
+          '</div>';
+        item.onclick = function() {
+          focusVehicleOnMap(v.id);
+        };
+        satListEl.appendChild(item);
+      });
+
+      document.getElementById('gcr-active-count').textContent = activeCount + ' em operação';
+      satTimeEl.textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR', {
+        hour: '2-digit', minute: '2-digit', second: '2-digit'
+      });
+    }
+
+    function focusVehicleOnMap(id) {
+      selectedVehicleId = id;
+      historyVehicleSelect.value = id;
+      renderMapAndSidebar();
+      var entry = markerById[id];
+      if (leafletMap && entry) {
+        leafletMap.setView(entry.coords, 15, { animate: true });
+        entry.marker.openPopup();
+      }
+    }
+
+    function fitAllMarkers() {
+      if (!leafletMap) return;
+      var pts = Object.keys(markerById).map(function(k) { return markerById[k].coords; });
+      if (pts.length > 0) {
+        leafletMap.fitBounds(L.latLngBounds(pts), { padding: [36, 36], maxZoom: 15 });
+      }
+    }
+
+    // --- Sincronização de Posições com GET /Rastreamento/Posicao ---
+    async function syncAllPositionsFromGCR(isManual) {
+      var hasCreds = Boolean((apiConfig.bearerToken && apiConfig.bearerToken.trim()) || (apiConfig.usuario && apiConfig.senha));
+      if (!hasCreds) {
+        updateBadge('', '● API GCR: Modo Demonstração (Configure Usuário/Token)');
+        satStatusEl.className = 'satellite-status warn';
+        satStatusEl.textContent = '● Exibindo posições locais (configure a API GCR para tempo real)';
+        render();
+        return;
+      }
+
+      satStatusEl.className = 'satellite-status';
+      satStatusEl.textContent = '↻ Consultando GET /Rastreamento/Posicao...';
+
+      var token;
+      try {
+        token = await ensureBearerToken(false);
+      } catch (authErr) {
+        updateBadge('error', '● API GCR: Erro de Autenticação');
+        satStatusEl.className = 'satellite-status err';
+        satStatusEl.textContent = '✕ Falha no Token: ' + authErr.message;
+        return;
+      }
+
+      var updatedCount = 0;
+      var lastError = null;
+
+      for (var i = 0; i < data.length; i++) {
+        var v = data[i];
+        if (!v.chassis) continue;
+        var cpfCnpj = (v.cpfcnpj || apiConfig.defaultCpfCnpj || '').replace(/\D+/g, '');
+        var qs = '?Chassis=' + encodeURIComponent(v.chassis.trim()) +
+                 '&CPFCNPJ=' + encodeURIComponent(cpfCnpj);
+        if (v.serial && v.serial.trim()) {
+          qs += '&Serial=' + encodeURIComponent(v.serial.trim());
+        }
+
+        try {
+          var res = await gcrRequest('/Rastreamento/Posicao' + qs, {
+            method: 'GET',
+            token: token
+          });
+          if (res && res.Erro === false && res.Posicao) {
+            var pos = res.Posicao;
+            if (pos.latlong && pos.latlong !== 'string') {
+              v.latlong = pos.latlong;
+            }
+            if (typeof pos.velocidade === 'number') {
+              v.velocidade = pos.velocidade;
+            }
+            if (typeof pos.ignicao === 'boolean') {
+              v.ignicao = pos.ignicao;
+              if (v.status !== 'manutencao') {
+                v.status = (pos.ignicao || Number(pos.velocidade) > 0) ? 'operacao' : 'parado';
+              }
+            }
+            if (pos.enderecoCompleto && pos.enderecoCompleto !== 'string') {
+              v.location = pos.enderecoCompleto;
+            }
+            if (pos.datahora) v.datahora = pos.datahora;
+            if (pos.precisaoSinal && pos.precisaoSinal !== 'string') v.precisaoSinal = pos.precisaoSinal;
+            updatedCount++;
+          } else if (res && res.Erro) {
+            lastError = res.Descricao || 'Erro retornado pela API GCR';
+          }
+        } catch (err) {
+          lastError = err.message;
+        }
+      }
+
+      saveVehicles(data);
+      render();
+
+      if (updatedCount > 0) {
+        updateBadge('online', '● API GCR Conectada (' + updatedCount + ' veículo(s) sincronizado(s))');
+        satStatusEl.className = 'satellite-status';
+        satStatusEl.textContent = '● Sincronizado via API GCR (' + updatedCount + ' veículos)';
+        document.getElementById('fleet-last-sync-label').textContent =
+          'Última sincronização GCR: ' + new Date().toLocaleTimeString('pt-BR');
+      } else if (lastError) {
+        updateBadge('error', '● API GCR: ' + lastError);
+        satStatusEl.className = 'satellite-status err';
+        satStatusEl.textContent = '⚠ ' + lastError;
+      }
+    }
+
+    // --- Histórico de Rota: GET /Rastreamento/Historico ---
+    async function loadVehicleHistory() {
+      var vId = historyVehicleSelect.value;
+      if (!vId) {
+        alert('Selecione um veículo no seletor ao lado do botão "Traçar Histórico".');
+        return;
+      }
+      var v = data.find(function(x) { return String(x.id) === String(vId); });
+      if (!v || !v.chassis) {
+        alert('Este veículo não possui Chassi cadastrado para consulta na API GCR.');
+        return;
+      }
+
+      var duracao = Number(historyDurationSelect.value) || 120;
+      var dtInicio = new Date(Date.now() - duracao * 60 * 1000).toISOString();
+      var cpfCnpj = (v.cpfcnpj || apiConfig.defaultCpfCnpj || '').replace(/\D+/g, '');
+
+      satStatusEl.className = 'satellite-status';
+      satStatusEl.textContent = '↻ Consultando GET /Rastreamento/Historico (' + v.plate + ')...';
+
+      try {
+        var token = await ensureBearerToken(false);
+        var qs = '?Chassis=' + encodeURIComponent(v.chassis.trim()) +
+                 '&CPFCNPJ=' + encodeURIComponent(cpfCnpj) +
+                 '&Datainicio=' + encodeURIComponent(dtInicio) +
+                 '&Duracao=' + encodeURIComponent(String(duracao));
+        if (v.serial && v.serial.trim()) {
+          qs += '&Serial=' + encodeURIComponent(v.serial.trim());
+        }
+
+        var res = await gcrRequest('/Rastreamento/Historico' + qs, {
+          method: 'GET',
+          token: token
+        });
+
+        var posicoes = (res && Array.isArray(res.Posicoes)) ? res.Posicoes : [];
+        var coordsList = [];
+        posicoes.forEach(function(p) {
+          if (p && p.latlong && p.latlong !== 'string') {
+            var nums = String(p.latlong).match(/-?\d+(?:\.\d+)?/g);
+            if (nums && nums.length >= 2) {
+              var lat = parseFloat(nums[0]);
+              var lng = parseFloat(nums[1]);
+              if (!isNaN(lat) && !isNaN(lng)) {
+                coordsList.push({ coords: [lat, lng], info: p });
+              }
+            }
+          }
+        });
+
+        if (!coordsList.length) {
+          satStatusEl.className = 'satellite-status warn';
+          satStatusEl.textContent = '⚠ Nenhuma posição retornada pela API no período de ' + duracao + ' min.';
+          return;
+        }
+
+        if (historyLayer) historyLayer.clearLayers();
+        var latlngs = coordsList.map(function(c) { return c.coords; });
+        var poly = L.polyline(latlngs, {
+          color: '#163e6c',
+          weight: 4,
+          opacity: 0.85,
+          dashArray: '8, 6'
+        }).addTo(historyLayer);
+
+        coordsList.forEach(function(pt, idx) {
+          var circle = L.circleMarker(pt.coords, {
+            radius: idx === 0 || idx === coordsList.length - 1 ? 6 : 4,
+            color: '#fff',
+            weight: 1.5,
+            fillColor: idx === coordsList.length - 1 ? '#16a34a' : '#2563eb',
+            fillOpacity: 0.9
+          });
+          circle.bindPopup(
+            '<b>' + esc(v.plate) + ' · Ponto #' + (idx + 1) + '</b><br>' +
+            'Velocidade: ' + Number(pt.info.velocidade || 0) + ' km/h<br>' +
+            'Ignição: ' + (pt.info.ignicao ? 'Ligada' : 'Desligada') + '<br>' +
+            'Endereço: ' + esc(pt.info.enderecoCompleto || '—') + '<br>' +
+            '<small>' + esc(formatDateTime(pt.info.datahora)) + '</small>'
+          );
+          circle.addTo(historyLayer);
+        });
+
+        leafletMap.fitBounds(poly.getBounds(), { padding: [40, 40] });
+        clearHistoryBtn.style.display = 'inline-flex';
+        satStatusEl.className = 'satellite-status';
+        satStatusEl.textContent = '● Rota histórica traçada (' + coordsList.length + ' pontos em ' + duracao + ' min)';
+      } catch (err) {
+        satStatusEl.className = 'satellite-status err';
+        satStatusEl.textContent = '✕ Erro ao consultar histórico: ' + err.message;
+      }
+    }
+
+    // --- Busca de Dispositivos: GET /Rastreamento/Dispositivos ---
+    async function lookupVehicleDevices() {
+      var chassis = formEl.elements.chassis.value.trim();
+      var cpfCnpj = (formEl.elements.cpfcnpj.value.trim() || apiConfig.defaultCpfCnpj || '').replace(/\D+/g, '');
+      var box = document.getElementById('gcr-device-lookup-result');
+      box.classList.add('visible');
+
+      if (!chassis) {
+        box.innerHTML = '<span style="color:#dc2626">Informe o campo <b>Chassi do Veículo</b> antes de consultar os dispositivos.</span>';
+        return;
+      }
+
+      box.innerHTML = 'Consultando <code>GET /Rastreamento/Dispositivos?Chassis=' + esc(chassis) + '&CPFCNPJ=' + esc(cpfCnpj) + '</code>...';
+      try {
+        var token = await ensureBearerToken(false);
+        var qs = '?Chassis=' + encodeURIComponent(chassis) + '&CPFCNPJ=' + encodeURIComponent(cpfCnpj);
+        var res = await gcrRequest('/Rastreamento/Dispositivos' + qs, {
+          method: 'GET',
+          token: token
+        });
+        var list = (res && Array.isArray(res.Dispositivos)) ? res.Dispositivos : [];
+        if (!list.length) {
+          box.innerHTML = 'Nenhum dispositivo retornado para este Chassi/CPF-CNPJ. (' + esc((res && res.Descricao) || 'Lista vazia') + ')';
+          return;
+        }
+        var activeDev = list.find(function(d) { return d.Ativo; }) || list[0];
+        if (activeDev && activeDev.Serial && activeDev.Serial !== 'string') {
+          formEl.elements.serial.value = activeDev.Serial;
+        }
+        box.innerHTML = '<b>Dispositivos encontrados (' + list.length + '):</b><br>' +
+          list.map(function(d) {
+            return '• Serial: <code>' + esc(d.Serial) + '</code> — ' +
+              (d.Ativo ? '<b style="color:#16a34a">Ativo</b>' : '<span style="color:#64748b">Inativo</span>') +
+              ' (Instalação: ' + esc(d.DataInstalacao || '—') + ')';
+          }).join('<br>');
+      } catch (err) {
+        box.innerHTML = '<span style="color:#dc2626">Erro ao consultar dispositivos: ' + esc(err.message) + '</span>';
+      }
+    }
+
+    // --- Renderização da Tabela e KPIs ---
+    function render() {
+      var q = (searchEl.value || '').toLowerCase();
+      var list = data.filter(function(x) {
+        var matches = activeTab === 'todos' ||
+          (activeTab === 'caminhoes' && x.type === 'Caminhão') ||
+          (activeTab === 'vans' && x.type === 'Van') ||
+          (activeTab === 'manutencao' && x.status === 'manutencao');
+        var haystack = [x.vehicle, x.plate, x.driver, x.location, x.chassis, x.serial].join(' ').toLowerCase();
+        return matches && (q === '' || haystack.indexOf(q) >= 0);
+      });
+
+      document.querySelector('[data-metric="total"]').textContent = data.length;
+      document.querySelector('[data-metric="operacao"]').textContent = data.filter(function(x) { return x.status === 'operacao'; }).length;
+      document.querySelector('[data-metric="parado"]').textContent = data.filter(function(x) { return x.status === 'parado'; }).length;
+      document.querySelector('[data-metric="manutencao"]').textContent = data.filter(function(x) { return x.status === 'manutencao'; }).length;
+
+      rowsEl.innerHTML = list.length ? list.map(function(x) {
+        var ignBadge = x.ignicao
+          ? '<span class="fleet-ign-badge fleet-ign-on">IGN ON</span>'
+          : '<span class="fleet-ign-badge fleet-ign-off">IGN OFF</span>';
+        return (
+          '<tr data-id="' + esc(x.id) + '">' +
+            '<td><input type="checkbox" aria-label="Selecionar ' + esc(x.vehicle) + '"></td>' +
+            '<td><b>' + esc(x.vehicle) + '</b><span class="fleet-telemetry-sub">Chassi: ' + esc(x.chassis || 'Não informado') + '</span></td>' +
+            '<td><b>' + esc(x.plate) + '</b></td>' +
+            '<td>' + esc(x.type) + '</td>' +
+            '<td>' + esc(x.driver || '—') + '</td>' +
+            '<td>' + esc(x.location || '—') +
+              (x.latlong ? '<span class="fleet-telemetry-sub">GPS: ' + esc(x.latlong) + (x.datahora ? ' · ' + esc(formatDateTime(x.datahora)) : '') + '</span>' : '') +
+            '</td>' +
+            '<td><span class="fleet-status ' + esc(x.status) + '">' + statusLabel(x.status) + '</span>' + ignBadge + '</td>' +
+            '<td><b>' + Number(x.velocidade || 0) + ' km/h</b><span class="fleet-telemetry-sub">' + Number(x.km || 0).toLocaleString('pt-BR') + ' km</span></td>' +
+            '<td>' + esc(x.maintenance ? new Date(x.maintenance + 'T12:00:00').toLocaleDateString('pt-BR') : '—') + '</td>' +
+            '<td>' +
+              '<div class="fleet-row-actions">' +
+                '<button type="button" class="fleet-row-btn" data-action="locate" title="Centralizar no mapa GPS">⌖ Mapa</button>' +
+                '<button type="button" class="fleet-row-btn" data-action="edit" title="Editar veículo e Chassi GCR">✎</button>' +
+              '</div>' +
+            '</td>' +
+          '</tr>'
+        );
+      }).join('') : '<tr><td colspan="10" class="fleet-empty">Nenhum veículo encontrado.</td></tr>';
+
+      renderMapAndSidebar();
+    }
+
+    function openVehicleModal(item) {
+      editingVehicle = item || null;
+      document.getElementById('fleet-modal-title').textContent = item ? 'Editar veículo (' + item.plate + ')' : 'Novo veículo';
+      document.getElementById('gcr-device-lookup-result').classList.remove('visible');
+      formEl.reset();
+      formEl.elements.cpfcnpj.value = apiConfig.defaultCpfCnpj || '39290148000143';
+      if (item) {
+        Object.keys(item).forEach(function(k) {
+          var field = formEl.elements[k];
+          if (field) field.value = item[k] != null ? item[k] : '';
+        });
+      }
+      modalEl.classList.add('open');
+    }
+
+    function closeVehicleModal() {
+      modalEl.classList.remove('open');
+      editingVehicle = null;
+    }
+
+    function openApiModal() {
+      apiConfig = loadConfig();
+      apiFormEl.elements.baseUrl.value = apiConfig.baseUrl || defaultConfig.baseUrl;
+      apiFormEl.elements.usuario.value = apiConfig.usuario || '';
+      apiFormEl.elements.senha.value = apiConfig.senha || '';
+      apiFormEl.elements.defaultCpfCnpj.value = apiConfig.defaultCpfCnpj || '39290148000143';
+      apiFormEl.elements.pollSeconds.value = String(apiConfig.pollSeconds || 30);
+      apiFormEl.elements.bearerToken.value = apiConfig.bearerToken || '';
+      apiModalEl.classList.add('open');
+    }
+
+    function closeApiModal() {
+      apiModalEl.classList.remove('open');
+    }
+
+    function restartAutoPoll() {
+      clearInterval(pollTimer);
+      var sec = Math.max(10, Number(apiConfig.pollSeconds) || 30);
+      pollTimer = setInterval(function() {
+        if (autoPolling) {
+          syncAllPositionsFromGCR(false);
+        }
+      }, sec * 1000);
+    }
+
+    // --- Eventos de Interface ---
+    tabsEls.forEach(function(t) {
+      t.onclick = function() {
+        tabsEls.forEach(function(x) { x.classList.remove('active'); });
+        t.classList.add('active');
+        activeTab = t.dataset.fleetTab;
+        render();
+      };
+    });
+
+    searchEl.oninput = render;
+    document.querySelector('.fleet-refresh').onclick = function() { syncAllPositionsFromGCR(true); };
+    document.querySelector('.fleet-new').onclick = function() { openVehicleModal(null); };
+    document.querySelector('[data-open-api-config]').onclick = openApiModal;
+
+    rowsEl.onclick = function(e) {
+      if (e.target.closest('input')) return;
+      var tr = e.target.closest('tr[data-id]');
+      if (!tr) return;
+      var item = data.find(function(x) { return String(x.id) === String(tr.dataset.id); });
+      if (!item) return;
+
+      var actionBtn = e.target.closest('[data-action]');
+      if (actionBtn && actionBtn.dataset.action === 'locate') {
+        focusVehicleOnMap(item.id);
+        return;
+      }
+      openVehicleModal(item);
+    };
+
+    document.querySelectorAll('[data-fleet-close]').forEach(function(b) { b.onclick = closeVehicleModal; });
+    document.querySelectorAll('[data-api-close]').forEach(function(b) { b.onclick = closeApiModal; });
+
+    document.getElementById('gcr-btn-lookup-devices').onclick = lookupVehicleDevices;
+
+    document.getElementById('fleet-btn-save-vehicle').onclick = function() {
+      if (!formEl.reportValidity()) return;
+      var prev = editingVehicle || {};
+      var item = {
+        id: editingVehicle ? editingVehicle.id : 'fleet-' + Date.now(),
+        vehicle: formEl.elements.vehicle.value.trim(),
+        plate: formEl.elements.plate.value.trim().toUpperCase(),
+        type: formEl.elements.type.value,
+        driver: formEl.elements.driver.value.trim(),
+        location: formEl.elements.location.value.trim(),
+        status: formEl.elements.status.value,
+        km: Number(formEl.elements.km.value) || 0,
+        maintenance: formEl.elements.maintenance.value,
+        chassis: formEl.elements.chassis.value.trim(),
+        cpfcnpj: formEl.elements.cpfcnpj.value.trim() || apiConfig.defaultCpfCnpj || '39290148000143',
+        serial: formEl.elements.serial.value.trim(),
+        latlong: formEl.elements.latlong.value.trim() || prev.latlong || '-22.8365, -43.2842',
+        velocidade: prev.velocidade || 0,
+        ignicao: prev.ignicao != null ? prev.ignicao : (formEl.elements.status.value === 'operacao'),
+        datahora: prev.datahora || new Date().toISOString(),
+        precisaoSinal: prev.precisaoSinal || '',
+        notes: formEl.elements.notes.value.trim()
+      };
+      if (editingVehicle) {
+        data = data.map(function(x) { return x.id === editingVehicle.id ? item : x; });
+      } else {
+        data.unshift(item);
+      }
+      saveVehicles(data);
+      closeVehicleModal();
+      render();
+      syncAllPositionsFromGCR(false);
+    };
+
+    document.getElementById('gcr-btn-test-token').onclick = async function() {
+      apiConfig.baseUrl = apiFormEl.elements.baseUrl.value.trim() || defaultConfig.baseUrl;
+      apiConfig.usuario = apiFormEl.elements.usuario.value.trim();
+      apiConfig.senha = apiFormEl.elements.senha.value;
+      apiConfig.defaultCpfCnpj = apiFormEl.elements.defaultCpfCnpj.value.trim() || '39290148000143';
+      apiConfig.pollSeconds = Number(apiFormEl.elements.pollSeconds.value) || 30;
+
+      apiLogEl.textContent = 'Enviando POST ' + apiConfig.baseUrl + '/recuperarToken ...';
+      try {
+        var token = await ensureBearerToken(true);
+        apiFormEl.elements.bearerToken.value = token;
+        apiLogEl.textContent = '✓ Token gerado com sucesso!\nBearer: ' + token.slice(0, 48) + '...';
+        updateBadge('online', '● API GCR Autenticada');
+      } catch (err) {
+        apiLogEl.textContent = '✕ Falha ao gerar token em /recuperarToken:\n' + err.message;
+        updateBadge('error', '● API GCR: Falha no Login');
+      }
+    };
+
+    document.getElementById('gcr-btn-save-config').onclick = function() {
+      apiConfig = {
+        baseUrl: apiFormEl.elements.baseUrl.value.trim() || defaultConfig.baseUrl,
+        usuario: apiFormEl.elements.usuario.value.trim(),
+        senha: apiFormEl.elements.senha.value,
+        defaultCpfCnpj: apiFormEl.elements.defaultCpfCnpj.value.trim() || '39290148000143',
+        pollSeconds: Number(apiFormEl.elements.pollSeconds.value) || 30,
+        bearerToken: apiFormEl.elements.bearerToken.value.trim()
+      };
+      saveConfig(apiConfig);
+      closeApiModal();
+      restartAutoPoll();
+      syncAllPositionsFromGCR(true);
+    };
+
+    var toggleBtn = document.querySelector('[data-satellite-toggle]');
+    toggleBtn.onclick = function() {
+      autoPolling = !autoPolling;
+      toggleBtn.textContent = autoPolling ? '▮▮ Pausar atualização automática' : '▶ Retomar atualização automática';
+      toggleBtn.classList.toggle('satellite-live', autoPolling);
+    };
+
+    document.querySelector('[data-satellite-update]').onclick = function() {
+      syncAllPositionsFromGCR(true);
+    };
+    document.querySelector('[data-satellite-center]').onclick = function() {
+      fitAllMarkers();
+    };
+    document.getElementById('gcr-btn-load-history').onclick = loadVehicleHistory;
+    clearHistoryBtn.onclick = function() {
+      if (historyLayer) historyLayer.clearLayers();
+      clearHistoryBtn.style.display = 'none';
+      fitAllMarkers();
+    };
+
+    // Inicialização
+    render();
+    setTimeout(fitAllMarkers, 350);
+    syncAllPositionsFromGCR(false);
+    restartAutoPoll();
+  })();
+  </script>
+</body>
 </html>
