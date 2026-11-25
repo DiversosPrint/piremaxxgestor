@@ -429,9 +429,12 @@ const server = http.createServer((req, res) => {
     }
 
     const isCacheableAsset = ['.png', '.webp', '.gif', '.svg', '.jpg', '.jpeg', '.ico'].includes(ext) || baseName === 'vendas-importadas.js';
+    const isServiceWorker = baseName === 'sw.js';
     res.writeHead(200, {
       'Content-Type': types[ext] || 'application/octet-stream',
-      'Cache-Control': isCacheableAsset ? 'public, max-age=86400' : 'no-cache'
+      'Cache-Control': isServiceWorker
+        ? 'no-cache, no-store, must-revalidate, max-age=0'
+        : (isCacheableAsset ? 'public, max-age=86400' : 'no-cache, must-revalidate')
     });
     fs.createReadStream(file).pipe(res);
   });
