@@ -50,7 +50,7 @@
     if(!topbar){
       topbar=document.createElement('header');
       topbar.className='topbar';
-      topbar.innerHTML='<div class="brand-mini"><strong>egestor<span>+</span></strong><small>Plano profissional</small></div><div class="search">Digite sua busca <button>⌕</button></div><div class="user">ODIMAN COSTA<br><small>DNFX - COMERCIO DE PNEUS ◉</small></div>';
+      topbar.innerHTML='<div class="brand-mini"><strong>Piremaxx Gestor</strong><small>Plano profissional</small></div><div class="search">Digite sua busca <button>⌕</button></div><div class="user">ODIMAN COSTA<br><small>DNFX - COMERCIO DE PNEUS ◉</small></div>';
       main.insertBefore(topbar,main.firstChild);
     }
     topbar.classList.add('topbar');
@@ -551,7 +551,7 @@
   }
   function render(){
     if(sidebar.dataset.rendered!=='1'||!sidebar.querySelector('[data-menu-key="frota"]')){
-      sidebar.innerHTML='<div class="brand"><strong>egestor<span>+</span></strong><small>Plano profissional</small></div><nav>'+items.map(x=>'<a class="'+x[4]+' '+(x[0]===active?'active':'')+'" href="'+x[2]+'" data-menu-key="'+x[0]+'"'+(x[0]===active?' aria-current="page"':'')+'><img src="public/icons/'+x[3]+'" alt=""><b>'+x[1]+'</b></a>').join('')+'<a href="#" data-menu-key="suporte"><span>❔</span><b>Suporte online</b></a></nav>';
+      sidebar.innerHTML='<div class="brand"><strong>Piremaxx Gestor</strong><small>Plano profissional</small></div><nav>'+items.map(x=>'<a class="'+x[4]+' '+(x[0]===active?'active':'')+'" href="'+x[2]+'" data-menu-key="'+x[0]+'"'+(x[0]===active?' aria-current="page"':'')+'><img src="public/icons/'+x[3]+'" alt=""><b>'+x[1]+'</b></a>').join('')+'<a href="#" data-menu-key="suporte"><span>❔</span><b>Suporte online</b></a></nav>';
       sidebar.dataset.rendered='1';
     }else{
       sidebar.querySelectorAll('nav a[data-menu-key]').forEach(function(a){

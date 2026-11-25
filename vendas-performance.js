@@ -2,7 +2,8 @@
    Mantém os dados completos, mas deixa no DOM somente a página visível. */
 (function(){
   const PAGE_SIZE=100;
-  let cachedRows=[], currentPage=1, currentMode=localStorage.getItem('activeSalesTab')==='quotes'?'quotes':'sales', tbody=null, isRendering=false;
+  function normalizeMode(m){return m==='quotes'?'quotes':(m==='used_tires'?'used_tires':'sales')}
+  let cachedRows=[], currentPage=1, currentMode=normalizeMode(localStorage.getItem('activeSalesTab')), tbody=null, isRendering=false;
   const original=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');
   if(!original||!original.set)return;
   const rowParts=value=>String(value).split('</tr>').filter(x=>x.includes('<tr')).map(x=>x+'</tr>');
@@ -10,7 +11,7 @@
   const rowType=html=>{const cells=[...String(html).matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(x=>textFromCell(x[1]));return String(cells[5]||'').toLowerCase()};
   function syncModeFromStorage(){
     const stored=localStorage.getItem('activeSalesTab');
-    if(stored==='quotes'||stored==='sales')currentMode=stored;
+    if(stored==='quotes'||stored==='sales'||stored==='used_tires')currentMode=stored;
     return currentMode;
   }
   function scrollToListTop(){
@@ -20,7 +21,12 @@
   }
   const filtered=()=>{
     const mode=syncModeFromStorage();
-    return cachedRows.filter(row=>mode==='quotes'?rowType(row).includes('orçamento'):!rowType(row).includes('orçamento'));
+    return cachedRows.filter(row=>{
+      const t=rowType(row);
+      if(mode==='quotes')return t.includes('orçamento')||t.includes('orcamento');
+      if(mode==='used_tires')return t.includes('pneus usados')||t.includes('pneu usado');
+      return !t.includes('orçamento')&&!t.includes('orcamento')&&!t.includes('pneus usados')&&!t.includes('pneu usado');
+    });
   };
   function render(){
     if(!tbody||isRendering)return;
@@ -42,7 +48,7 @@
     }
   }
   window.setSalesPaginationMode=function(mode,resetPage){
-    if(mode==='quotes'||mode==='sales'){
+    if(mode==='quotes'||mode==='sales'||mode==='used_tires'){
       const changed=currentMode!==mode;
       currentMode=mode;
       if(changed||resetPage)currentPage=1;
@@ -68,9 +74,9 @@
     document.addEventListener('click',function(e){
       const page=e.target.closest('[data-sales-page]');
       if(page){currentPage=Math.max(1,currentPage+(page.dataset.salesPage==='next'?1:-1));render();scrollToListTop();return}
-      const tab=e.target.closest('#salesTab,#quotesTab');
+      const tab=e.target.closest('#salesTab,#usedTiresTab,#quotesTab');
       if(tab){
-        const nextMode=tab.id==='quotesTab'?'quotes':'sales';
+        const nextMode=tab.id==='quotesTab'?'quotes':(tab.id==='usedTiresTab'?'used_tires':'sales');
         localStorage.setItem('activeSalesTab',nextMode);
         window.setSalesPaginationMode(nextMode,true);
       }

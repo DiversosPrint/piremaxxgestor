@@ -34,11 +34,37 @@
 <body>
   <aside class="sidebar"></aside>
   <main class="products-page">
-    <header class="products-topbar"><div class="brand-mini"><strong>egestor<span>+</span></strong><small>Plano profissional</small></div><div class="products-search">em:produtos<button>⌕</button></div><div class="products-user">ODIMAN COSTA<br><small>DNFX - COMERCIO DE PNEUS ◉</small></div></header>
+    <header class="products-topbar"><div class="brand-mini"><strong>Piremaxx Gestor</strong><small>Plano profissional</small></div><div class="products-search">em:produtos<button>⌕</button></div><div class="products-user">ODIMAN COSTA<br><small>DNFX - COMERCIO DE PNEUS ◉</small></div></header>
     <div class="products-title">Produtos e serviços</div>
     <section class="products-content">
-      <div class="product-tabs"><button class="active" data-tab="products">♣ PRODUTOS</button><button data-tab="services">⚒ SERVIÇOS</button><button data-tab="stock">☷ AJUSTE DE ESTOQUE</button></div>
-      <div class="product-panel" id="products-panel"><div class="product-toolbar"><button class="toolbar-button primary" id="newProduct">⊞ Novo</button><button class="toolbar-button" title="Clonar">♧</button><button class="toolbar-button" title="Arquivar">▣</button><button class="toolbar-button" title="Arquivados" id="toggleArchived">▣</button><button class="toolbar-button" title="Editar">✎⌄</button><button class="toolbar-button" title="Excluir">♜</button><button class="toolbar-button" title="Imprimir">▤</button><div class="product-filter"><input id="productSearch" placeholder="Buscar produtos"><button>⌕</button></div></div><table class="product-table"><thead><tr><th>□</th><th>Cód</th><th>Produto ↕</th><th>Categoria</th><th>Preço Venda</th><th>Estoque</th></tr></thead><tbody id="productRows"></tbody></table></div>
+      <div class="product-tabs"><button class="active" data-tab="products">♣ PRODUTOS (EST. PRINCIPAL)</button><button data-tab="used_stock">♻ ESTOQUE PNEUS USADOS</button><button data-tab="services">⚒ SERVIÇOS</button><button data-tab="stock">☷ AJUSTE DE ESTOQUE</button></div>
+      <div class="product-panel" id="products-panel"><div class="product-toolbar"><button class="toolbar-button primary" id="newProduct">⊞ Novo</button><button class="toolbar-button" title="Clonar">♧</button><button class="toolbar-button" title="Arquivar">▣</button><button class="toolbar-button" title="Arquivados" id="toggleArchived">▣</button><button class="toolbar-button" title="Editar">✎⌄</button><button class="toolbar-button" title="Excluir">♜</button><button class="toolbar-button" title="Imprimir">▤</button><div class="product-filter"><input id="productSearch" placeholder="Buscar produtos"><button>⌕</button></div></div><table class="product-table"><thead><tr><th>□</th><th>Cód</th><th>Produto ↕</th><th>Categoria</th><th>Preço Venda</th><th>Estoque Principal</th></tr></thead><tbody id="productRows"></tbody></table></div>
+      <div class="product-panel" id="used-stock-panel" hidden>
+        <div class="product-toolbar" style="gap:8px;flex-wrap:wrap;height:auto;min-height:72px;padding:12px 32px">
+          <button class="toolbar-button primary" id="newUsedTireProduct" style="background:#0d7a73;border-color:#0d7a73;display:inline-flex;align-items:center;gap:5px"><img src="public/icons/icons8-add-48.png" alt="" style="width:16px;height:16px"> Novo Produto</button>
+          <button class="toolbar-button primary" id="adjustUsedStockBtn" style="background:#0b4f93;border-color:#0b4f93;display:inline-flex;align-items:center;gap:5px">☷ Ajuste em Lote (Usados)</button>
+          <button class="toolbar-button" id="printUsedStockBtn" title="Imprimir estoque de usados" style="display:inline-flex;align-items:center;justify-content:center"><img src="public/icons/icons8-print.gif" alt="Imprimir" style="width:16px;height:16px"></button>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#496a79;margin-left:8px;cursor:pointer;user-select:none">
+            <input type="checkbox" id="filterOnlyWithUsedStock" style="accent-color:#0d7a73;cursor:pointer"> Mostrar apenas com saldo em usados
+          </label>
+          <div id="usedStockSummaryBadge" style="margin-left:12px;background:#e7f6f5;border:1px solid #88cfc9;color:#0d7a73;padding:6px 12px;border-radius:4px;font-weight:bold;font-size:12px">Total em Estoque Usados: 0 un.</div>
+          <div class="product-filter"><input id="usedProductSearch" placeholder="Buscar medida ou pneu usado"><button>⌕</button></div>
+        </div>
+        <table class="product-table" id="usedStockTable">
+          <thead>
+            <tr>
+              <th style="width:50px;text-align:center">□</th>
+              <th style="width:80px">Cód</th>
+              <th style="width:32%">Produto / Medida ↕</th>
+              <th style="width:18%">Categoria</th>
+              <th style="width:14%;text-align:right">Preço Venda</th>
+              <th style="width:13%;text-align:right;color:#7a8f99">Est. Principal</th>
+              <th style="width:18%;text-align:right;color:#0d7a73">Estoque Usados</th>
+            </tr>
+          </thead>
+          <tbody id="usedProductRows"></tbody>
+        </table>
+      </div>
       <div class="product-panel" id="services-panel" hidden><div class="product-toolbar"><button class="toolbar-button primary" id="serviceNew">⊞ Novo</button><button class="toolbar-button" title="Clonar">♧</button><button class="toolbar-button" title="Editar">✎⌄</button><button class="toolbar-button" title="Excluir serviço">♜</button><button class="toolbar-button" title="Imprimir serviços">▤</button><div class="product-filter"><input id="serviceSearch" placeholder="Buscar serviços"><button>⌕</button></div></div><table class="product-table service-table"><thead><tr><th>□</th><th>Cód</th><th>Serviço ↕</th><th>Palavras-chave</th><th>Preço Venda</th></tr></thead><tbody id="serviceRows"></tbody></table><div class="service-footer"><button type="button">100 linhas por página⌃</button><span id="serviceCount">0 registros encontrados</span><span>⏮　‹　 1/1　›　⏭</span></div></div>
       <div class="product-panel stock-panel" id="stock-panel" hidden><div class="product-toolbar stock-toolbar"><button class="toolbar-button primary" id="newStockAdjustment">⊞ Novo</button><button class="toolbar-button" id="deleteStockAdjustments" title="Excluir ajustes"><img src="public/icons/icons8-trash.gif" alt="Excluir"></button><button class="toolbar-button" id="printStockAdjustments" title="Imprimir ajustes"><img src="public/icons/icons8-print.gif" alt="Imprimir"></button><div class="stock-period"><button type="button">Mês Atual</button><span>‹</span><b>Outubro 2026</b><span>›</span></div></div><table class="product-table stock-table"><thead><tr><th>□</th><th>Cód ↕</th><th>Motivo</th><th>Contato</th><th>Palavras-chave</th><th>Observações</th><th>Data</th></tr></thead><tbody id="stockRows"><tr><td colspan="7" class="empty-panel">Nenhum registro encontrado.<br><a href="#">Veja no mês anterior</a></td></tr></tbody></table></div>
     </section>
@@ -66,11 +92,100 @@
         });
         return combined;
       }
+      function getUsedStockValue(x, usedMap){
+        const map=usedMap||(function(){try{return JSON.parse(localStorage.getItem('piremaxx_estoque_usados')||'{}')||{}}catch(e){return{}}})();
+        const cKey=String(x.code||'').trim().toLowerCase();
+        const nKey=String(x.name||x.sku||'').trim().toLowerCase();
+        const raw=(x.usedStock!==undefined&&x.usedStock!==null)?x.usedStock:((x.estoqueUsado!==undefined&&x.estoqueUsado!==null)?x.estoqueUsado:(map[cKey]!==undefined?map[cKey]:(map[nKey]!==undefined?map[nKey]:0)));
+        return Number(raw)||0;
+      }
+      window.getUsedStockValue=getUsedStockValue;
+      window.setProductUsedStock=function(code,name,newVal){
+        const qty=Number(newVal)||0;
+        const cKey=String(code||'').trim().toLowerCase();
+        const nKey=String(name||'').trim().toLowerCase();
+        let usedMap={};
+        try{usedMap=JSON.parse(localStorage.getItem('piremaxx_estoque_usados')||'{}')||{}}catch(e){}
+        if(cKey)usedMap[cKey]=qty;
+        if(nKey)usedMap[nKey]=qty;
+        localStorage.setItem('piremaxx_estoque_usados',JSON.stringify(usedMap));
+        let local=[];
+        try{local=JSON.parse(localStorage.getItem('localProducts')||'[]')}catch(e){}
+        let idx=local.findIndex(p=>String(p.code||'').trim().toLowerCase()===cKey||(nKey&&String(p.name||'').trim().toLowerCase()===nKey));
+        if(idx>=0){
+          local[idx].usedStock=qty;
+        }else{
+          const all=getMergedProducts();
+          const base=all.find(p=>String(p.code||'').trim().toLowerCase()===cKey||(nKey&&String(p.name||'').trim().toLowerCase()===nKey));
+          if(base)local.unshift(Object.assign({},base,{usedStock:qty}));
+        }
+        localStorage.setItem('localProducts',JSON.stringify(local));
+        renderUsedStock();
+      };
       function render(){const products=getMergedProducts();const q=(search.value||'').toLowerCase();const hidden=JSON.parse(localStorage.getItem('archivedProductCodes')||'[]'),deleted=JSON.parse(localStorage.getItem('deletedProductCodes')||'[]');rows.innerHTML=products.filter(x=>{const archived=Boolean(x.archived)||hidden.includes(String(x.code));const visible=showArchived?archived:!archived;return visible&&!deleted.includes(String(x.code))&&(String(x.name||'').toLowerCase().includes(q)||String(x.code||'').includes(q)||String(x.sku||'').toLowerCase().includes(q))}).map(x=>'<tr><td>□</td><td>'+String(x.code||'')+'</td><td>'+String(x.name||'')+'</td><td>'+String(x.category||'-')+'</td><td>'+money(x.price)+'</td><td class="'+(Number(x.stock)<0?'stock-negative':'')+'">'+String(x.stock??0)+'</td></tr>').join('')||'<tr><td colspan="6" class="empty-panel">Nenhum produto encontrado.</td></tr>'};
-      window.renderProductsTable=render;
-      render();search.addEventListener('input',render);
+      function renderUsedStock(){
+        const usedRows=document.getElementById('usedProductRows');
+        const usedSearch=document.getElementById('usedProductSearch');
+        const onlyWithStock=document.getElementById('filterOnlyWithUsedStock')?.checked;
+        const badge=document.getElementById('usedStockSummaryBadge');
+        if(!usedRows)return;
+        const products=getMergedProducts();
+        let usedMap={};
+        try{usedMap=JSON.parse(localStorage.getItem('piremaxx_estoque_usados')||'{}')||{}}catch(e){}
+        const q=(usedSearch?.value||'').toLowerCase();
+        const hidden=JSON.parse(localStorage.getItem('archivedProductCodes')||'[]'),deleted=JSON.parse(localStorage.getItem('deletedProductCodes')||'[]');
+        let totalUsedUnits=0;
+        const filtered=products.filter(x=>{
+          const archived=Boolean(x.archived)||hidden.includes(String(x.code));
+          if(archived||deleted.includes(String(x.code)))return false;
+          const uStock=getUsedStockValue(x,usedMap);
+          totalUsedUnits+=Math.max(0,uStock);
+          if(onlyWithStock&&uStock<=0)return false;
+          return !q||String(x.name||'').toLowerCase().includes(q)||String(x.code||'').toLowerCase().includes(q)||String(x.sku||'').toLowerCase().includes(q)||String(x.category||'').toLowerCase().includes(q);
+        });
+        if(badge)badge.textContent='Total em Estoque Usados: '+totalUsedUnits+' un.';
+        usedRows.innerHTML=filtered.map(x=>{
+          const uStock=getUsedStockValue(x,usedMap);
+          const safeCode=String(x.code||'').replace(/'/g,"\\'");
+          const safeName=String(x.name||'').replace(/'/g,"\\'");
+          return '<tr data-code="'+String(x.code||'')+'">'+
+            '<td><input type="checkbox" class="product-select" data-code="'+String(x.code||'')+'" style="width:14px;height:14px;accent-color:#0d7a73;cursor:pointer"></td>'+
+            '<td>'+String(x.code||'')+'</td>'+
+            '<td><a href="novo-produto.html?edit='+encodeURIComponent(x.code||'')+'&v=17" class="product-open-link">'+String(x.name||'')+'</a></td>'+
+            '<td>'+String(x.category||'-')+'</td>'+
+            '<td style="text-align:right">'+money(x.price)+'</td>'+
+            '<td style="text-align:right;color:#8899a2">'+String(x.stock??0)+'</td>'+
+            '<td style="text-align:right" onclick="event.stopPropagation()">'+
+              '<div style="display:inline-flex;align-items:center;gap:4px;justify-content:flex-end">'+
+                '<button type="button" title="Diminuir 1" onclick="window.setProductUsedStock(\''+safeCode+'\',\''+safeName+'\','+(uStock-1)+')" style="width:24px;height:24px;border:1px solid #cbd4d8;background:#f8f9fa;border-radius:3px;cursor:pointer;font-weight:bold;color:#496a79">−</button>'+
+                '<input type="number" value="'+uStock+'" onchange="window.setProductUsedStock(\''+safeCode+'\',\''+safeName+'\',this.value)" style="width:58px;height:24px;text-align:center;border:1px solid #88cfc9;border-radius:3px;font-weight:bold;color:'+(uStock<=0?'#e64955':'#0d7a73')+';background:#f7fcfb">'+
+                '<button type="button" title="Adicionar 1" onclick="window.setProductUsedStock(\''+safeCode+'\',\''+safeName+'\','+(uStock+1)+')" style="width:24px;height:24px;border:1px solid #88cfc9;background:#e7f6f5;border-radius:3px;cursor:pointer;font-weight:bold;color:#0d7a73">+</button>'+
+              '</div>'+
+            '</td>'+
+          '</tr>';
+        }).join('')||'<tr><td colspan="7" class="empty-panel">Nenhum pneu encontrado para o filtro selecionado.</td></tr>';
+      }
+      window.renderProductsTable=function(){render();renderUsedStock()};
+      window.renderUsedStockTable=renderUsedStock;
+      render();renderUsedStock();
+      search.addEventListener('input',render);
+      document.getElementById('usedProductSearch')?.addEventListener('input',renderUsedStock);
+      document.getElementById('filterOnlyWithUsedStock')?.addEventListener('change',renderUsedStock);
+      document.getElementById('newUsedTireProduct')?.addEventListener('click',function(){window.location.href='novo-produto.html?used=1&v=17'});
+      document.getElementById('printUsedStockBtn')?.addEventListener('click',function(){
+        const products=getMergedProducts();
+        let usedMap={};try{usedMap=JSON.parse(localStorage.getItem('piremaxx_estoque_usados')||'{}')||{}}catch(e){}
+        const deleted=JSON.parse(localStorage.getItem('deletedProductCodes')||'[]');
+        const list=products.filter(x=>!deleted.includes(String(x.code)));
+        let totalU=0;
+        const trs=list.map(x=>{const u=getUsedStockValue(x,usedMap);totalU+=Math.max(0,u);return '<tr><td>'+String(x.code||'')+'</td><td>'+String(x.name||'')+'</td><td>'+String(x.category||'-')+'</td><td style="text-align:right">'+money(x.price)+'</td><td style="text-align:right;font-weight:bold">'+u+'</td></tr>'}).join('');
+        const w=window.open('','_blank','width=900,height=800');
+        if(!w)return;
+        w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Estoque de Pneus Usados</title><style>body{font:12px Arial;color:#243746}h1{color:#0d7a73;border-bottom:2px solid #0d7a73;padding-bottom:10px;text-transform:uppercase;font-size:18px}table{width:100%;border-collapse:collapse}th{background:#0d7a73;color:#fff;text-align:left;padding:8px}td{padding:8px;border-bottom:1px solid #d8dee1}</style></head><body><h1>Relatório de Estoque de Pneus Usados ('+totalU+' un.)</h1><table><thead><tr><th>Cód</th><th>Produto / Medida</th><th>Categoria</th><th style="text-align:right">Preço Venda</th><th style="text-align:right">Estoque Usados</th></tr></thead><tbody>'+trs+'</tbody></table><script>window.onload=function(){window.print()}<\/script></body></html>');
+        w.document.close();
+      });
       const archivedButton=document.getElementById('toggleArchived');if(archivedButton)archivedButton.addEventListener('click',function(){showArchived=!showArchived;this.classList.toggle('active',showArchived);this.title=showArchived?'Voltar aos produtos ativos':'Mostrar arquivados';render()});
-      document.querySelectorAll('.product-tabs button').forEach(btn=>btn.addEventListener('click',function(){document.querySelectorAll('.product-tabs button').forEach(x=>x.classList.remove('active'));this.classList.add('active');const tab=this.dataset.tab;document.getElementById('products-panel').hidden=tab!=='products';document.getElementById('services-panel').hidden=tab!=='services';document.getElementById('stock-panel').hidden=tab!=='stock'}));
+      document.querySelectorAll('.product-tabs button').forEach(btn=>btn.addEventListener('click',function(){document.querySelectorAll('.product-tabs button').forEach(x=>x.classList.remove('active'));this.classList.add('active');const tab=this.dataset.tab;document.getElementById('products-panel').hidden=tab!=='products';const usedPanel=document.getElementById('used-stock-panel');if(usedPanel)usedPanel.hidden=tab!=='used_stock';document.getElementById('services-panel').hidden=tab!=='services';document.getElementById('stock-panel').hidden=tab!=='stock';if(tab==='used_stock')renderUsedStock()}));
       function openNewProduct(){window.location.href='novo-produto.html?v=17'}
       var serviceNew=document.getElementById('serviceNew');if(serviceNew)serviceNew.addEventListener('click',function(){window.location.href='novo-servico.html'});
       document.getElementById('newProduct').addEventListener('click',openNewProduct);
@@ -98,7 +213,7 @@
     img.style.flex='0 0 16px';
     return img;
   }
-  var tabs={products:['icons8-product-48.png','PRODUTOS'],services:['icons8-shipped-48.png','SERVIÇOS'],stock:['icons8-buy-48.png','AJUSTE DE ESTOQUE']};
+  var tabs={products:['icons8-product-48.png','PRODUTOS (EST. PRINCIPAL)'],used_stock:['pneureciclado.png','ESTOQUE PNEUS USADOS'],services:['icons8-shipped-48.png','SERVIÇOS'],stock:['icons8-buy-48.png','AJUSTE DE ESTOQUE']};
   document.querySelectorAll('.product-tabs button').forEach(function(button){
     var item=tabs[button.dataset.tab];
     if(!item)return;
@@ -275,12 +390,39 @@
     });
     return combined;
   }
-  function open(){
+  function getItemPoolStock(product, pool, usedMap){
+    if(pool==='used'){
+      var map=usedMap||(function(){try{return JSON.parse(localStorage.getItem('piremaxx_estoque_usados')||'{}')||{}}catch(e){return{}}})();
+      var cKey=String(product&&product.code||'').trim().toLowerCase();
+      var nKey=String(product&&(product.name||product.sku)||'').trim().toLowerCase();
+      var raw=(product&&product.usedStock!==undefined&&product.usedStock!==null)?product.usedStock:((product&&product.estoqueUsado!==undefined&&product.estoqueUsado!==null)?product.estoqueUsado:(map[cKey]!==undefined?map[cKey]:(map[nKey]!==undefined?map[nKey]:0)));
+      return Number(raw)||0;
+    }
+    return Number(product&&product.stock||0);
+  }
+  function open(defaultPool){
+    var pool=(defaultPool==='used')?'used':'main';
     var products=catalog(),modal=document.createElement('section');modal.className='stock-adjust-modal';
     var currentPage=1,pageSize=10,editedStocks={};
-    modal.innerHTML='<header class="stock-adjust-head">Novo ajuste de estoque <button type="button" class="stock-adjust-close">×</button></header><div class="stock-adjust-body"><p class="stock-adjust-help">Para criar o ajuste, informe a quantidade que deverá permanecer no estoque em cada um dos produtos da lista abaixo.</p><div class="stock-adjust-filter"><span>⌕</span><input id="stockAdjustSearch" placeholder="Digite para filtrar"></div><table class="stock-adjust-table"><thead><tr><th>Cód</th><th>Nome</th><th>Categoria</th><th>Un</th><th>Palavras-chave</th><th>Estoque atual</th><th>Novo estoque</th></tr></thead><tbody id="stockAdjustRows"></tbody></table><div class="stock-adjust-foot"><div class="stock-adjust-lines-wrap"><select id="stockAdjustPageSize" class="stock-adjust-lines" aria-label="Quantidade de itens por página"><option value="10" selected>10 linhas por página</option><option value="20">20 linhas por página</option><option value="50">50 linhas por página</option><option value="100">100 linhas por página</option><option value="99999">Todos os itens</option></select><span id="stockAdjustCount" class="stock-adjust-count"></span></div><span class="stock-adjust-pages" id="stockAdjustPages"></span></div><div class="stock-adjust-actions"><button type="button" class="stock-adjust-next">Próximo passo »</button><button type="button" class="stock-adjust-back">Voltar</button></div></div>';
+    var usedMap={};try{usedMap=JSON.parse(localStorage.getItem('piremaxx_estoque_usados')||'{}')||{}}catch(e){}
+    modal.innerHTML='<header class="stock-adjust-head" style="background:'+(pool==='used'?'#0d7a73':'#0b4f93')+'"><span id="stockAdjustModalTitle">Novo ajuste de '+(pool==='used'?'Estoque de Pneus Usados':'Estoque Principal')+'</span> <button type="button" class="stock-adjust-close">×</button></header><div class="stock-adjust-body"><div style="display:flex;align-items:center;gap:12px;margin:0 0 12px 12px;flex-wrap:wrap"><label style="font-weight:bold;color:#334d5b">Qual estoque deseja ajustar?</label><select id="stockAdjustPoolSelect" style="height:30px;border:1px solid #88cfc9;border-radius:4px;padding:0 10px;font-weight:bold;color:#0b4f93;background:#fff"><option value="main"'+(pool==='main'?' selected':'')+'>📦 Estoque Principal (Produtos)</option><option value="used"'+(pool==='used'?' selected':'')+'>♻ Estoque de Pneus Usados</option></select></div><p class="stock-adjust-help">Para criar o ajuste, informe a quantidade que deverá permanecer no estoque selecionado em cada um dos produtos da lista abaixo.</p><div class="stock-adjust-filter"><span>⌕</span><input id="stockAdjustSearch" placeholder="Digite para filtrar"></div><table class="stock-adjust-table"><thead><tr><th>Cód</th><th>Nome</th><th>Categoria</th><th>Un</th><th>Palavras-chave</th><th id="stockAdjustColCur">'+(pool==='used'?'Est. Usados atual':'Estoque atual')+'</th><th id="stockAdjustColNew">'+(pool==='used'?'Novo Est. Usados':'Novo estoque')+'</th></tr></thead><tbody id="stockAdjustRows"></tbody></table><div class="stock-adjust-foot"><div class="stock-adjust-lines-wrap"><select id="stockAdjustPageSize" class="stock-adjust-lines" aria-label="Quantidade de itens por página"><option value="10" selected>10 linhas por página</option><option value="20">20 linhas por página</option><option value="50">50 linhas por página</option><option value="100">100 linhas por página</option><option value="99999">Todos os itens</option></select><span id="stockAdjustCount" class="stock-adjust-count"></span></div><span class="stock-adjust-pages" id="stockAdjustPages"></span></div><div class="stock-adjust-actions"><button type="button" class="stock-adjust-next">Próximo passo »</button><button type="button" class="stock-adjust-back">Voltar</button></div></div>';
     document.body.appendChild(modal);
-    var rows=modal.querySelector('#stockAdjustRows'),search=modal.querySelector('#stockAdjustSearch'),pageSizeSelect=modal.querySelector('#stockAdjustPageSize'),pagesWrap=modal.querySelector('#stockAdjustPages'),countSpan=modal.querySelector('#stockAdjustCount');
+    var rows=modal.querySelector('#stockAdjustRows'),search=modal.querySelector('#stockAdjustSearch'),pageSizeSelect=modal.querySelector('#stockAdjustPageSize'),pagesWrap=modal.querySelector('#stockAdjustPages'),countSpan=modal.querySelector('#stockAdjustCount'),poolSelect=modal.querySelector('#stockAdjustPoolSelect');
+    if(poolSelect){
+      poolSelect.addEventListener('change',function(){
+        pool=this.value==='used'?'used':'main';
+        editedStocks={};
+        var headEl=modal.querySelector('.stock-adjust-head');
+        var titleEl=modal.querySelector('#stockAdjustModalTitle');
+        var colCur=modal.querySelector('#stockAdjustColCur');
+        var colNew=modal.querySelector('#stockAdjustColNew');
+        if(headEl)headEl.style.background=pool==='used'?'#0d7a73':'#0b4f93';
+        if(titleEl)titleEl.textContent='Novo ajuste de '+(pool==='used'?'Estoque de Pneus Usados':'Estoque Principal');
+        if(colCur)colCur.textContent=pool==='used'?'Est. Usados atual':'Estoque atual';
+        if(colNew)colNew.textContent=pool==='used'?'Novo Est. Usados':'Novo estoque';
+        draw();
+      });
+    }
     function getFiltered(){
       var q=(search.value||'').toLowerCase().trim();
       return products.filter(function(x){return !q||String(x.name||'').toLowerCase().includes(q)||String(x.code||'').toLowerCase().includes(q)||String(x.category||'').toLowerCase().includes(q)||String(x.keywords||'').toLowerCase().includes(q)});
@@ -304,7 +446,7 @@
       var pageItems=list.slice(startIdx,startIdx+pageSize);
       rows.innerHTML=pageItems.map(function(x){
         var code=String(x.code||'');
-        var stock=Number(x.stock||0);
+        var stock=getItemPoolStock(x,pool,usedMap);
         var currentVal=editedStocks[code]!==undefined?editedStocks[code]:stock;
         return '<tr><td>'+esc(code)+'</td><td>'+esc(x.name||'')+'</td><td>'+esc(x.category||'-')+'</td><td>'+esc(x.unit||'')+'</td><td>'+esc(x.keywords||'')+'</td><td class="'+(stock<0?'negative':'')+'">'+esc(stock)+'</td><td><input type="number" value="'+esc(currentVal)+'" data-code="'+esc(code)+'" data-old="'+esc(stock)+'"></td></tr>';
       }).join('')||'<tr><td colspan="7" class="empty-panel">Nenhum produto encontrado.</td></tr>';
@@ -357,38 +499,54 @@
       syncVisibleInputs();
       var changes=Object.keys(editedStocks).map(function(code){
         var product=products.find(function(x){return String(x.code||'')===String(code)});
-        var oldStock=Number(product&&product.stock||0),newStock=Number(editedStocks[code]);
+        var oldStock=getItemPoolStock(product,pool,usedMap),newStock=Number(editedStocks[code]);
         return {code:code,name:product&&product.name||'',oldStock:oldStock,newStock:newStock,change:newStock-oldStock,product:product};
       }).filter(function(x){return !Number.isNaN(x.newStock)&&x.newStock!==x.oldStock});
       if(!changes.length){alert('Informe pelo menos uma alteração de estoque.');return}
-      modal.querySelector('.stock-adjust-body').innerHTML='<div class="stock-step-two"><div class="stock-form-grid"><label>Motivo do ajuste<select id="stockReason"><option>Ajuste geral</option><option>Entrada de mercadoria</option><option>Saída de mercadoria</option><option>Inventário</option></select></label><label>Participação no DRE<select id="stockDre"><option value="">Selecione...</option><option>Sim</option><option>Não</option></select></label><label>Contato<input id="stockContact"></label><label>Observações gerais<textarea id="stockNotes"></textarea></label><label>Palavras-chave<input id="stockKeywords"></label></div><table class="stock-summary-table"><thead><tr><th>Cód</th><th>Produto</th><th>Estoque antigo</th><th>Alteração</th><th>Estoque novo</th></tr></thead><tbody>'+changes.map(function(x){return '<tr><td>'+esc(x.code)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.oldStock)+'</td><td class="'+(x.change<0?'negative':'positive')+'">'+(x.change>0?'+':'')+esc(x.change)+'</td><td>'+esc(x.newStock)+'</td></tr>'}).join('')+'</tbody></table></div><div class="stock-adjust-actions"><button type="button" class="stock-adjust-save">Salvar</button><button type="button" class="stock-adjust-back">Voltar</button></div>';
+      var poolLabel=pool==='used'?'Estoque de Pneus Usados':'Estoque Principal';
+      modal.querySelector('.stock-adjust-body').innerHTML='<div class="stock-step-two"><div style="margin-bottom:12px;font-weight:bold;color:'+(pool==='used'?'#0d7a73':'#0b4f93')+'">Tipo de Estoque: '+poolLabel+'</div><div class="stock-form-grid"><label>Motivo do ajuste<select id="stockReason"><option>Ajuste geral ('+poolLabel+')</option><option>Entrada de mercadoria ('+poolLabel+')</option><option>Saída de mercadoria ('+poolLabel+')</option><option>Inventário ('+poolLabel+')</option></select></label><label>Participação no DRE<select id="stockDre"><option value="">Selecione...</option><option>Sim</option><option>Não</option></select></label><label>Contato<input id="stockContact"></label><label>Observações gerais<textarea id="stockNotes"></textarea></label><label>Palavras-chave<input id="stockKeywords" value="'+(pool==='used'?'Pneus Usados':'')+'"></label></div><table class="stock-summary-table"><thead><tr><th>Cód</th><th>Produto</th><th>Estoque antigo</th><th>Alteração</th><th>Estoque novo</th></tr></thead><tbody>'+changes.map(function(x){return '<tr><td>'+esc(x.code)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.oldStock)+'</td><td class="'+(x.change<0?'negative':'positive')+'">'+(x.change>0?'+':'')+esc(x.change)+'</td><td>'+esc(x.newStock)+'</td></tr>'}).join('')+'</tbody></table></div><div class="stock-adjust-actions"><button type="button" class="stock-adjust-save">Salvar</button><button type="button" class="stock-adjust-back">Voltar</button></div>';
       modal.querySelector('.stock-adjust-head').querySelector('.stock-adjust-close').onclick=close;
       modal.querySelector('.stock-adjust-back').onclick=close;
       modal.querySelector('.stock-adjust-save').onclick=function(){
-        var cleanChanges=changes.map(function(c){return{code:c.code,name:c.name,oldStock:c.oldStock,newStock:c.newStock,change:c.change}});
+        var cleanChanges=changes.map(function(c){return{code:c.code,name:c.name,oldStock:c.oldStock,newStock:c.newStock,change:c.change,pool:pool}});
         var adjId=modal.dataset.savedAdjustmentId||String(Date.now());
-        var record={id:adjId,date:new Date().toISOString().slice(0,10),reason:modal.querySelector('#stockReason').value,dre:modal.querySelector('#stockDre').value,contact:modal.querySelector('#stockContact').value,notes:modal.querySelector('#stockNotes').value,keywords:modal.querySelector('#stockKeywords').value,changes:cleanChanges};
+        var record={id:adjId,pool:pool,date:new Date().toISOString().slice(0,10),reason:modal.querySelector('#stockReason').value,dre:modal.querySelector('#stockDre').value,contact:modal.querySelector('#stockContact').value,notes:modal.querySelector('#stockNotes').value,keywords:modal.querySelector('#stockKeywords').value,changes:cleanChanges};
         var saved=[];try{saved=JSON.parse(localStorage.getItem('piremaxx_ajustes_estoque')||'[]')}catch(e){}
         var idx=saved.findIndex(function(x){return String(x.id)===String(adjId)});
         if(idx>=0)saved[idx]=record;else saved.unshift(record);
         modal.dataset.savedAdjustmentId=adjId;
         localStorage.setItem('piremaxx_ajustes_estoque',JSON.stringify(saved));
         var local=[];try{local=JSON.parse(localStorage.getItem('localProducts')||'[]')}catch(e){}
+        var uMap={};try{uMap=JSON.parse(localStorage.getItem('piremaxx_estoque_usados')||'{}')||{}}catch(e){}
         changes.forEach(function(change){
           var item=local.find(function(x){return String(x.code)===String(change.code)});
-          if(item){
-            item.stock=change.newStock;
-          }else if(change.product){
-            local.unshift(Object.assign({},change.product,{stock:change.newStock}));
+          if(pool==='used'){
+            var cKey=String(change.code||'').trim().toLowerCase();
+            var nKey=String(change.name||'').trim().toLowerCase();
+            if(cKey)uMap[cKey]=change.newStock;
+            if(nKey)uMap[nKey]=change.newStock;
+            if(item){
+              item.usedStock=change.newStock;
+            }else if(change.product){
+              local.unshift(Object.assign({},change.product,{usedStock:change.newStock}));
+            }
+          }else{
+            if(item){
+              item.stock=change.newStock;
+            }else if(change.product){
+              local.unshift(Object.assign({},change.product,{stock:change.newStock}));
+            }
           }
         });
+        if(pool==='used')localStorage.setItem('piremaxx_estoque_usados',JSON.stringify(uMap));
         localStorage.setItem('localProducts',JSON.stringify(local));
         if(typeof window.renderProductsTable==='function')window.renderProductsTable();
-        var toast=document.createElement('div');toast.className='stock-success-toast';toast.textContent='Ajuste de estoque salvo com sucesso.';document.body.appendChild(toast);setTimeout(function(){toast.remove()},2800);
+        var toast=document.createElement('div');toast.className='stock-success-toast';toast.textContent='Ajuste de '+(pool==='used'?'Estoque de Pneus Usados':'Estoque Principal')+' salvo com sucesso.';document.body.appendChild(toast);setTimeout(function(){toast.remove()},2800);
       };
     };
   }
-  button.addEventListener('click',open);
+  button.addEventListener('click',function(){open('main')});
+  document.getElementById('adjustUsedStockBtn')?.addEventListener('click',function(){open('used')});
   function renderStockAdjustments(){
     var stockTable=document.querySelector('#stock-panel .stock-table'),stockRows=document.getElementById('stockRows');
     if(!stockTable||!stockRows)return;

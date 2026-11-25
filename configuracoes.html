@@ -715,10 +715,10 @@
 <script src="pwa.js" defer></script>
 </head>
 <body>
-  <aside class="sidebar shared-sidebar" data-rendered="1"><div class="brand"><strong>egestor<span>+</span></strong><small>Plano profissional</small></div><nav><a class="dashboard-link " href="index.html" data-menu-key="home"><img src="public/icons/icons8-home-48.png" alt=""><b>Indicadores</b></a><a class="finance-link " href="financeiro.html" data-menu-key="financeiro"><img src="public/icons/icons8-financial-64.png" alt=""><b>Financeiro</b></a><a class=" " href="vendas.html" data-menu-key="vendas"><img src="public/icons/icons8-buy-for-cash-48.png" alt=""><b>Vendas</b></a><a class=" " href="compras.html" data-menu-key="compras"><img src="public/icons/icons8-buy-48.png" alt=""><b>Compras</b></a><a class=" " href="frota.html" data-menu-key="frota"><img src="public/icons/icons8-shipped-48.png" alt=""><b>Frota</b></a><a class=" " href="clientes.html" data-menu-key="clientes"><img src="public/icons/icons8-budget-48.png" alt=""><b>Contatos</b></a><a class=" " href="produtos.html" data-menu-key="produtos"><img src="public/icons/icons8-product-48.png" alt=""><b>Produtos</b></a><a class=" " href="#" data-menu-key="boletos"><img src="public/icons/icons8-boleto-bancário-48.png" alt=""><b>Boletos</b></a><a class=" " href="#" data-menu-key="cobrancas"><img src="public/icons/icons8-billing-32.png" alt=""><b>Cobranças</b></a><a class=" " href="#" data-menu-key="pix"><img src="public/icons/icons8-pix-48.png" alt=""><b>Pix</b></a><a class=" " href="#" data-menu-key="fiscal"><img src="public/icons/icons8-fiscal-50.png" alt=""><b>NF-e / Fiscal</b></a><a class=" " href="relatorios.html" data-menu-key="relatorios"><img src="public/icons/icons8-business-report-94.png" alt=""><b>Relatórios</b></a><a class="active" href="configuracoes.html" data-menu-key="configuracoes"><img src="public/icons/icons8-settings-48.png" alt=""><b>Configurações</b></a><a href="#" data-menu-key="suporte"><span>❔</span><b>Suporte online</b></a></nav></aside>
+  <aside class="sidebar shared-sidebar" data-rendered="1"><div class="brand"><strong>Piremaxx Gestor</strong><small>Plano profissional</small></div><nav><a class="dashboard-link " href="index.html" data-menu-key="home"><img src="public/icons/icons8-home-48.png" alt=""><b>Indicadores</b></a><a class="finance-link " href="financeiro.html" data-menu-key="financeiro"><img src="public/icons/icons8-financial-64.png" alt=""><b>Financeiro</b></a><a class=" " href="vendas.html" data-menu-key="vendas"><img src="public/icons/icons8-buy-for-cash-48.png" alt=""><b>Vendas</b></a><a class=" " href="compras.html" data-menu-key="compras"><img src="public/icons/icons8-buy-48.png" alt=""><b>Compras</b></a><a class=" " href="frota.html" data-menu-key="frota"><img src="public/icons/icons8-shipped-48.png" alt=""><b>Frota</b></a><a class=" " href="clientes.html" data-menu-key="clientes"><img src="public/icons/icons8-budget-48.png" alt=""><b>Contatos</b></a><a class=" " href="produtos.html" data-menu-key="produtos"><img src="public/icons/icons8-product-48.png" alt=""><b>Produtos</b></a><a class=" " href="#" data-menu-key="boletos"><img src="public/icons/icons8-boleto-bancário-48.png" alt=""><b>Boletos</b></a><a class=" " href="#" data-menu-key="cobrancas"><img src="public/icons/icons8-billing-32.png" alt=""><b>Cobranças</b></a><a class=" " href="#" data-menu-key="pix"><img src="public/icons/icons8-pix-48.png" alt=""><b>Pix</b></a><a class=" " href="#" data-menu-key="fiscal"><img src="public/icons/icons8-fiscal-50.png" alt=""><b>NF-e / Fiscal</b></a><a class=" " href="relatorios.html" data-menu-key="relatorios"><img src="public/icons/icons8-business-report-94.png" alt=""><b>Relatórios</b></a><a class="active" href="configuracoes.html" data-menu-key="configuracoes"><img src="public/icons/icons8-settings-48.png" alt=""><b>Configurações</b></a><a href="#" data-menu-key="suporte"><span>❔</span><b>Suporte online</b></a></nav></aside>
   <main>
     <header class="topbar">
-      <div class="brand-mini"><strong>egestor<span>+</span></strong><small>Plano profissional</small></div>
+      <div class="brand-mini"><strong>Piremaxx Gestor</strong><small>Plano profissional</small></div>
       <div class="search">Digite sua busca <button>⌕</button></div>
       <div class="user">ODIMAN COSTA<br><small>DNFX - COMERCIO DE PNEUS ◉</small></div>
     </header>
@@ -968,27 +968,161 @@
           </div>
         </div>
 
-        <!-- Card 3: Dados para impressão (Sem modificação de logomarca, apenas edição do cabeçalho) -->
+        <!-- Card 3: Dados para impressão (Com envio de logomarca e escolha de layout de impressão) -->
         <div class="config-card">
           <div class="config-card-head">Dados para impressão</div>
           <div class="config-card-body">
-            <div class="form-row">
-              <div class="form-group" style="flex: 1 1 100%;">
+            <div class="form-row" style="align-items: flex-start; gap: 32px;">
+              <!-- Coluna Esquerda: Logomarca -->
+              <div class="form-group" style="flex: 0 0 230px; max-width: 240px;">
+                <label>Logomarca</label>
+                <label for="cfgLogoFileInput" id="cfgLogoPreviewBox" title="Clique para enviar uma nova logomarca" style="width: 190px; height: 114px; border: 1px solid #d5dfe4; border-radius: 3px; background: #fff; display: flex; align-items: center; justify-content: center; overflow: hidden; margin-bottom: 10px; box-shadow: inset 0 1px 2px rgba(0,0,0,0.04); cursor: pointer;">
+                  <img id="cfgLogoPreviewImg" src="public/logo-impressao-egestor.png" alt="Logomarca de impressão" style="max-width: 100%; max-height: 100%; object-fit: contain; display: block;">
+                </label>
+                <input type="file" id="cfgLogoFileInput" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;">
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                  <label for="cfgLogoFileInput" id="btnEnviarLogomarca" style="height: 33px; padding: 0 14px; border: 1px solid #cfd8dc; border-radius: 3px; background: #e0e4e7; color: #496572; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; margin: 0;">Enviar logomarca</label>
+                  <button type="button" id="btnResetLogomarca" title="Restaurar logomarca padrão" style="height: 33px; padding: 0 10px; border: 1px solid #cfd8dc; border-radius: 3px; background: #f5f7f8; color: #607d8b; font-size: 11px; cursor: pointer;">Padrão</button>
+                </div>
+              </div>
+
+              <!-- Coluna Direita: Cabeçalho e Modelo de Impressão -->
+              <div class="form-group" style="flex: 1 1 360px;">
                 <label>Cabeçalho</label>
-                <textarea id="cfgCabecalho" rows="4">PIREMAXX PNEUS
+                <textarea id="cfgCabecalho" rows="4" style="font-family: Arial, Helvetica, sans-serif; font-size: 12.5px; line-height: 1.45;">PIREMAXX PNEUS
 Rua Ourique 261 - Penha Circular
-Telefones: (21) 3881-1891 / (21) 97015-0852 / (21) 99103-4591
-E-mail: contato@piremaxx.com.br</textarea>
+Contato: (21) 38811891
+CEP: 21011-130</textarea>
+
+                <div style="margin-top: 14px; padding: 12px 14px; background: #f8fafb; border: 1px solid #dfe5e8; border-radius: 4px;">
+                  <label style="margin-bottom: 6px; color: #37505d; font-size: 12px;">Como exibir a logomarca e o cabeçalho ao imprimir pedidos / PDF:</label>
+                  <select id="cfgModoImpressao" style="width: 100%; height: 34px; border: 1px solid #cbd4d8; border-radius: 3px; padding: 0 10px; font-size: 12px; color: #344955; background: #fff;">
+                    <option value="egestor">Layout PDF Piremaxx Gestor (Fundo branco + Logomarca enviada à esquerda + Cabeçalho + Tabelas verde-turquesa)</option>
+                    <option value="padronizado_com_logo">Papel Timbrado Padronizado Piremaxx (Topo azul + Logomarca enviada encaixada no pedido)</option>
+                    <option value="padronizado">Papel Timbrado Padronizado Piremaxx (Apenas topo azul oficial sem repetir logomarca)</option>
+                  </select>
+                  <small style="display: block; margin-top: 6px; font-size: 11px; color: #6c8490; line-height: 1.35;">
+                    Você também poderá alternar entre o <b>Layout PDF Piremaxx Gestor</b> e o <b>Papel Timbrado Padronizado</b> diretamente na barra superior de visualização do PDF da venda.
+                  </small>
+                </div>
               </div>
             </div>
 
-            <div class="form-row" style="margin-top: 10px;">
+            <div class="form-row" style="margin-top: 12px;">
               <label style="display:flex; align-items:center; gap:8px; font-size:12.5px; color:#496572; cursor:pointer;">
                 <input type="checkbox" id="cfgPrefixoSufixoRelatorios" checked style="width:16px; height:16px; accent-color:#00d982;">
                 Mostrar prefixos e sufixos (R$ e %) em relatórios
               </label>
             </div>
 
+            <div class="card-footer-action">
+              <button type="button" class="btn-egestor-save" data-action="save-config">Salvar</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 4: Configurar SMTP (Padrão eGestor) -->
+        <div class="config-card">
+          <div class="config-card-head">Configurar SMTP</div>
+          <div class="config-card-body">
+            <p style="font-size: 12px; color: #607d8b; margin: 0 0 14px 0; line-height: 1.5;">
+              SMTP é o serviço de envio de e-mails a partir do sistema.<br>
+              É possível usar SMTP do sistema ou SMTP de terceiros, conforme configuração.
+            </p>
+            <div style="display: flex; gap: 36px; flex-wrap: wrap; margin-bottom: 16px; font-size: 12.5px; color: #496572;">
+              <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
+                <input type="radio" name="cfgSmtpModo" value="sistema" checked style="accent-color: #2196f3;">
+                Usar servidor do sistema
+              </label>
+              <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
+                <input type="radio" name="cfgSmtpModo" value="gmail" style="accent-color: #2196f3;">
+                Piremaxx Gestor Gmail SMTP
+              </label>
+              <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer;">
+                <input type="radio" name="cfgSmtpModo" value="proprio" style="accent-color: #2196f3;">
+                Configurar SMTP de provedor próprio
+              </label>
+            </div>
+            <div style="background: #f9fbfc; border: 1px solid #e3e8ec; border-radius: 4px; padding: 18px 20px;">
+              <p style="margin: 0 0 14px 0; font-size: 12.5px; color: #607d8b;">
+                O SMTP do sistema já está configurado e funcionando. Seus e-mails são enviados direto pelos nossos servidores sem precisar de configuração adicional.
+              </p>
+              <button type="button" class="btn-egestor-save" data-action="save-config" style="padding: 0 18px; font-size: 12px;">Salvar envio por SMTP do sistema</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 5: Bases legais (Padrão eGestor) -->
+        <div class="config-card">
+          <div class="config-card-head">Bases legais</div>
+          <div class="config-card-body">
+            <div class="form-row">
+              <div class="form-group" style="flex: 1 1 300px;">
+                <label>Contatos</label>
+                <div class="input-with-icon">
+                  <div class="input-prefix-box">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>
+                  </div>
+                  <select id="cfgBaseLegalContatos">
+                    <option value=""></option>
+                    <option value="Consentimento">Consentimento</option>
+                    <option value="Obrigação Legal">Obrigação Legal</option>
+                    <option value="Execução contratual" selected>Execução contratual</option>
+                    <option value="Legítimo Interesse">Legítimo Interesse</option>
+                    <option value="Proteção ao Crédito">Proteção ao Crédito</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group" style="flex: 1 1 300px;">
+                <label>Vendas</label>
+                <div class="input-with-icon">
+                  <div class="input-prefix-box">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>
+                  </div>
+                  <select id="cfgBaseLegalVendas">
+                    <option value=""></option>
+                    <option value="Consentimento">Consentimento</option>
+                    <option value="Obrigação Legal">Obrigação Legal</option>
+                    <option value="Execução contratual" selected>Execução contratual</option>
+                    <option value="Legítimo Interesse">Legítimo Interesse</option>
+                    <option value="Proteção ao Crédito">Proteção ao Crédito</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group" style="flex: 1 1 300px;">
+                <label>Financeiro</label>
+                <div class="input-with-icon">
+                  <div class="input-prefix-box">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>
+                  </div>
+                  <select id="cfgBaseLegalFinanceiro">
+                    <option value=""></option>
+                    <option value="Consentimento">Consentimento</option>
+                    <option value="Obrigação Legal">Obrigação Legal</option>
+                    <option value="Execução contratual" selected>Execução contratual</option>
+                    <option value="Legítimo Interesse">Legítimo Interesse</option>
+                    <option value="Proteção ao Crédito">Proteção ao Crédito</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group" style="flex: 1 1 300px;">
+                <label>Fiscal</label>
+                <div class="input-with-icon">
+                  <div class="input-prefix-box">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>
+                  </div>
+                  <select id="cfgBaseLegalFiscal">
+                    <option value=""></option>
+                    <option value="Consentimento">Consentimento</option>
+                    <option value="Obrigação Legal" selected>Obrigação Legal</option>
+                    <option value="Execução contratual">Execução contratual</option>
+                    <option value="Legítimo Interesse">Legítimo Interesse</option>
+                  </select>
+                </div>
+              </div>
+            </div>
             <div class="card-footer-action">
               <button type="button" class="btn-egestor-save" data-action="save-config">Salvar</button>
             </div>
@@ -1466,24 +1600,24 @@ E-mail: contato@piremaxx.com.br</textarea>
         });
       });
 
-      document.getElementById('btnCheckAllPerms').addEventListener('click', function(){
+      document.getElementById('btnCheckAllPerms')?.addEventListener('click', function(){
         document.querySelectorAll('#permissionsGrid input[data-perm]').forEach(function(cb){ cb.checked = true; });
         highlightPreset('admin');
       });
 
-      document.getElementById('btnUncheckAllPerms').addEventListener('click', function(){
+      document.getElementById('btnUncheckAllPerms')?.addEventListener('click', function(){
         document.querySelectorAll('#permissionsGrid input[data-perm]').forEach(function(cb){ cb.checked = false; });
         highlightPreset('personalizado');
       });
 
-      document.getElementById('permissionsGrid').addEventListener('change', function(){
+      document.getElementById('permissionsGrid')?.addEventListener('change', function(){
         var perms = getFormPermissions();
         var allChecked = Object.keys(perms).every(function(k){ return perms[k]; });
         highlightPreset(allChecked ? 'admin' : 'personalizado');
       });
 
       // Salvar Usuário e Permissões
-      document.getElementById('userForm').addEventListener('submit', function(e){
+      document.getElementById('userForm')?.addEventListener('submit', function(e){
         e.preventDefault();
         var nome = document.getElementById('ufNome').value.trim();
         var email = document.getElementById('ufEmail').value.trim();
@@ -1569,12 +1703,12 @@ E-mail: contato@piremaxx.com.br</textarea>
         return [...document.querySelectorAll('.user-row-check:checked')].map(function(c){ return Number(c.value); });
       }
 
-      document.getElementById('btnNewUser').addEventListener('click', function(){ openUserModal(null); });
-      document.getElementById('topNewUserBtn').addEventListener('click', function(){ openUserModal(null); });
-      document.getElementById('closeUserModalBtn').addEventListener('click', closeUserModal);
-      document.getElementById('cancelUserModalBtn').addEventListener('click', closeUserModal);
+      document.getElementById('btnNewUser')?.addEventListener('click', function(){ openUserModal(null); });
+      document.getElementById('topNewUserBtn')?.addEventListener('click', function(){ openUserModal(null); });
+      document.getElementById('closeUserModalBtn')?.addEventListener('click', closeUserModal);
+      document.getElementById('cancelUserModalBtn')?.addEventListener('click', closeUserModal);
 
-      document.getElementById('btnEditUser').addEventListener('click', function(){
+      document.getElementById('btnEditUser')?.addEventListener('click', function(){
         var ids = getSelectedIds();
         if (!ids.length) {
           alert('Selecione um usuário na tabela (ou clique em "Editar / Permissões" na linha desejada).');
@@ -1583,7 +1717,7 @@ E-mail: contato@piremaxx.com.br</textarea>
         openUserModal(ids[0]);
       });
 
-      document.getElementById('btnToggleAccess').addEventListener('click', function(){
+      document.getElementById('btnToggleAccess')?.addEventListener('click', function(){
         var ids = getSelectedIds();
         if (!ids.length) {
           alert('Selecione ao menos um usuário para liberar ou bloquear o acesso.');
@@ -1601,7 +1735,7 @@ E-mail: contato@piremaxx.com.br</textarea>
         showToast('Status de acesso atualizado!');
       });
 
-      document.getElementById('btnDeleteUser').addEventListener('click', function(){
+      document.getElementById('btnDeleteUser')?.addEventListener('click', function(){
         var ids = getSelectedIds();
         if (!ids.length) {
           alert('Selecione ao menos um usuário para excluir.');
@@ -1623,7 +1757,7 @@ E-mail: contato@piremaxx.com.br</textarea>
         });
       });
 
-      tbody.addEventListener('click', function(e){
+      tbody?.addEventListener('click', function(e){
         var actionBtn = e.target.closest('button[data-action]');
         if (actionBtn) {
           e.stopPropagation();
@@ -1651,7 +1785,7 @@ E-mail: contato@piremaxx.com.br</textarea>
         if (tr) openUserModal(Number(tr.dataset.userId));
       });
 
-      document.getElementById('selectAllUsers').addEventListener('change', function(){
+      document.getElementById('selectAllUsers')?.addEventListener('change', function(){
         var checked = this.checked;
         document.querySelectorAll('.user-row-check').forEach(function(c){
           c.checked = checked;
@@ -1659,7 +1793,7 @@ E-mail: contato@piremaxx.com.br</textarea>
         });
       });
 
-      searchInput.addEventListener('input', renderTable);
+      searchInput?.addEventListener('input', renderTable);
 
       // Modal Minha Conta
       window.openAccount = function(){
@@ -1684,13 +1818,13 @@ E-mail: contato@piremaxx.com.br</textarea>
           });
           window.piremaxxAvatar.applyEverywhere();
         }
-        document.getElementById('accountModal').classList.add('open');
+        document.getElementById('accountModal')?.classList.add('open');
       };
 
       var accAvatarInput = document.getElementById('accAvatarInput');
-      document.getElementById('btnAccUploadAvatar').addEventListener('click', function(){ accAvatarInput.click(); });
-      document.getElementById('accAvatar').addEventListener('click', function(){ accAvatarInput.click(); });
-      accAvatarInput.addEventListener('change', function(){
+      document.getElementById('btnAccUploadAvatar')?.addEventListener('click', function(){ accAvatarInput?.click(); });
+      document.getElementById('accAvatar')?.addEventListener('click', function(){ accAvatarInput?.click(); });
+      accAvatarInput?.addEventListener('change', function(){
         if (this.files && this.files[0] && window.piremaxxAvatar) {
           window.piremaxxAvatar.processFile(this.files[0], function(){
             showToast('Foto do perfil atualizada com sucesso!');
@@ -1698,13 +1832,13 @@ E-mail: contato@piremaxx.com.br</textarea>
           this.value = '';
         }
       });
-      document.getElementById('btnAccResetAvatar').addEventListener('click', function(){
+      document.getElementById('btnAccResetAvatar')?.addEventListener('click', function(){
         if (window.piremaxxAvatar) {
           window.piremaxxAvatar.set('');
           showToast('Avatar padrão restaurado.');
         }
       });
-      document.getElementById('accAvatarPresets').addEventListener('click', function(e){
+      document.getElementById('accAvatarPresets')?.addEventListener('click', function(e){
         var btn = e.target.closest('.avatar-preset-btn');
         if (!btn || !window.piremaxxAvatar) return;
         var key = btn.dataset.avatarPreset;
@@ -1713,11 +1847,11 @@ E-mail: contato@piremaxx.com.br</textarea>
       });
 
       window.closeAccount = function(){
-        document.getElementById('accountModal').classList.remove('open');
+        document.getElementById('accountModal')?.classList.remove('open');
         if (location.hash === '#conta') history.replaceState(null, '', location.pathname + location.search);
       };
 
-      document.getElementById('btnSaveMyAccount').addEventListener('click', function(){
+      document.getElementById('btnSaveMyAccount')?.addEventListener('click', function(){
         var login = document.getElementById('accLogin').value.trim().toLowerCase();
         var nome = document.getElementById('accNome').value.trim();
         var email = document.getElementById('accEmail').value.trim();
@@ -1790,7 +1924,13 @@ E-mail: contato@piremaxx.com.br</textarea>
         showToast('Esta opção estará ativa em breve.');
       });
 
-      // Configuração Geral (Padrão eGestor)
+      function escapeHtml(str) {
+        return String(str == null ? '' : str).replace(/[&<>"']/g, function(c) {
+          return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+        });
+      }
+
+      // Configuração Geral (Padrão Piremaxx Gestor)
       var generalConfig = {
         cnpj: '39290148000143',
         razaoSocial: 'DORACI NOGUEIRA FILHO LTDA',
@@ -1811,7 +1951,9 @@ E-mail: contato@piremaxx.com.br</textarea>
         regimeServicos: 'Microempresário e Empresa de Pequeno Porte',
         regimeProdutos: 'Simples Nacional',
         aliquotaSimples: '4,00',
-        cabecalho: 'PIREMAXX PNEUS\nRua Ourique 261 - Penha Circular\nTelefones: (21) 3881-1891 / (21) 97015-0852 / (21) 99103-4591\nE-mail: contato@piremaxx.com.br',
+        logomarca: 'public/logo-impressao-egestor.png',
+        modoImpressao: 'egestor',
+        cabecalho: 'PIREMAXX PNEUS\nRua Ourique 261 - Penha Circular\nContato: (21) 38811891\nCEP: 21011-130',
         prefixoSufixoRelatorios: true
       };
 
@@ -1862,7 +2004,15 @@ E-mail: contato@piremaxx.com.br</textarea>
           var raw = localStorage.getItem('piremaxx_config_geral');
           if (raw) {
             var parsed = JSON.parse(raw);
-            generalConfig = Object.assign({}, generalConfig, parsed);
+            if (parsed && typeof parsed === 'object') {
+              generalConfig = Object.assign({}, generalConfig, parsed);
+            }
+          }
+        } catch(e) {}
+        try {
+          var dedicatedLogo = localStorage.getItem('piremaxx_logomarca_impressao');
+          if (dedicatedLogo && (!generalConfig.logomarca || generalConfig.logomarca === 'public/logo-impressao-egestor.png')) {
+            generalConfig.logomarca = dedicatedLogo;
           }
         } catch(e) {}
 
@@ -1884,13 +2034,21 @@ E-mail: contato@piremaxx.com.br</textarea>
         if (document.getElementById('cfgRegimeProdutos')) document.getElementById('cfgRegimeProdutos').value = generalConfig.regimeProdutos || 'Simples Nacional';
         if (document.getElementById('cfgAliquotaSimples')) document.getElementById('cfgAliquotaSimples').value = generalConfig.aliquotaSimples || '4,00';
         if (document.getElementById('cfgCabecalho')) document.getElementById('cfgCabecalho').value = generalConfig.cabecalho || '';
+        if (document.getElementById('cfgModoImpressao')) document.getElementById('cfgModoImpressao').value = generalConfig.modoImpressao || 'egestor';
+        if (document.getElementById('cfgLogoPreviewImg')) document.getElementById('cfgLogoPreviewImg').src = generalConfig.logomarca || 'public/logo-impressao-egestor.png';
         if (document.getElementById('cfgPrefixoSufixoRelatorios')) document.getElementById('cfgPrefixoSufixoRelatorios').checked = generalConfig.prefixoSufixoRelatorios !== false;
 
-        renderPhoneChips();
-        renderEmailChips();
+        try { renderPhoneChips(); } catch(e) {}
+        try { renderEmailChips(); } catch(e) {}
       }
+      window.reloadGeneralConfigUI = loadGeneralConfig;
 
-      function saveGeneralConfig() {
+      function saveGeneralConfig(silentToast) {
+        var previewEl = document.getElementById('cfgLogoPreviewImg');
+        var currentDomLogo = previewEl ? (previewEl.getAttribute('src') || previewEl.src || '') : '';
+        if (currentDomLogo && currentDomLogo.startsWith('data:image/')) {
+          generalConfig.logomarca = currentDomLogo;
+        }
         generalConfig.cnpj = (document.getElementById('cfgCnpj')?.value || '').trim();
         generalConfig.razaoSocial = (document.getElementById('cfgRazaoSocial')?.value || '').trim();
         generalConfig.nomeFantasia = (document.getElementById('cfgNomeFantasia')?.value || '').trim();
@@ -1909,21 +2067,114 @@ E-mail: contato@piremaxx.com.br</textarea>
         generalConfig.regimeProdutos = (document.getElementById('cfgRegimeProdutos')?.value || 'Simples Nacional').trim();
         generalConfig.aliquotaSimples = (document.getElementById('cfgAliquotaSimples')?.value || '4,00').trim();
         generalConfig.cabecalho = (document.getElementById('cfgCabecalho')?.value || '').trim();
+        generalConfig.modoImpressao = (document.getElementById('cfgModoImpressao')?.value || 'egestor').trim();
         generalConfig.prefixoSufixoRelatorios = document.getElementById('cfgPrefixoSufixoRelatorios') ? document.getElementById('cfgPrefixoSufixoRelatorios').checked : true;
+        generalConfig.updatedAt = new Date().toISOString();
 
         var jsonStr = JSON.stringify(generalConfig);
-        localStorage.setItem('piremaxx_config_geral', jsonStr);
-
         try {
-          fetch('/api/sync', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ key: 'piremaxx_config_geral', data: jsonStr })
-          });
+          localStorage.setItem('piremaxx_config_geral', jsonStr);
+          localStorage.setItem('piremaxx_logomarca_impressao', generalConfig.logomarca || 'public/logo-impressao-egestor.png');
         } catch(e) {}
 
-        showToast('Configurações salvas com sucesso!');
+        try {
+          fetch('/api/storage', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              piremaxx_config_geral: jsonStr,
+              piremaxx_logomarca_impressao: generalConfig.logomarca || 'public/logo-impressao-egestor.png'
+            })
+          }).catch(function(){});
+        } catch(e) {}
+
+        if (!silentToast) {
+          showToast('Configurações salvas com sucesso!');
+        }
       }
+
+      // Redimensiona/otimiza a imagem da logomarca para garantir salvamento instantâneo e leve no localStorage e servidor
+      function optimizePrintLogoDataUrl(rawDataUrl, callback) {
+        var img = new Image();
+        img.onload = function() {
+          try {
+            var maxW = 520, maxH = 240;
+            var w = img.naturalWidth || img.width || 300;
+            var h = img.naturalHeight || img.height || 140;
+            var scale = Math.min(1, maxW / w, maxH / h);
+            var cw = Math.max(1, Math.round(w * scale));
+            var ch = Math.max(1, Math.round(h * scale));
+            var canvas = document.createElement('canvas');
+            canvas.width = cw;
+            canvas.height = ch;
+            var ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, cw, ch);
+            ctx.drawImage(img, 0, 0, cw, ch);
+            var outPng = canvas.toDataURL('image/png');
+            if (outPng.length > 350000) {
+              var canvasJpg = document.createElement('canvas');
+              canvasJpg.width = cw;
+              canvasJpg.height = ch;
+              var ctxJpg = canvasJpg.getContext('2d');
+              ctxJpg.fillStyle = '#ffffff';
+              ctxJpg.fillRect(0, 0, cw, ch);
+              ctxJpg.drawImage(img, 0, 0, cw, ch);
+              callback(canvasJpg.toDataURL('image/jpeg', 0.9));
+            } else {
+              callback(outPng);
+            }
+          } catch (err) {
+            callback(rawDataUrl);
+          }
+        };
+        img.onerror = function() {
+          callback(rawDataUrl);
+        };
+        img.src = rawDataUrl;
+      }
+
+      // Upload e restauração da Logomarca de impressão
+      var logoFileInput = document.getElementById('cfgLogoFileInput');
+      var logoPreviewImg = document.getElementById('cfgLogoPreviewImg');
+      var btnResetLogo = document.getElementById('btnResetLogomarca');
+      if (logoFileInput) {
+        logoFileInput.addEventListener('change', function() {
+          var file = this.files && this.files[0];
+          if (!file) return;
+          var reader = new FileReader();
+          reader.onload = function(ev) {
+            var rawDataUrl = ev.target && ev.target.result;
+            if (typeof rawDataUrl === 'string') {
+              optimizePrintLogoDataUrl(rawDataUrl, function(finalDataUrl) {
+                generalConfig.logomarca = finalDataUrl;
+                if (logoPreviewImg) {
+                  logoPreviewImg.setAttribute('src', finalDataUrl);
+                  logoPreviewImg.src = finalDataUrl;
+                }
+                saveGeneralConfig(true);
+                showToast('Logomarca enviada e salva com sucesso!');
+              });
+            }
+          };
+          reader.readAsDataURL(file);
+          this.value = '';
+        });
+      }
+      if (btnResetLogo) {
+        btnResetLogo.addEventListener('click', function() {
+          generalConfig.logomarca = 'public/logo-impressao-egestor.png';
+          if (logoPreviewImg) {
+            logoPreviewImg.setAttribute('src', generalConfig.logomarca);
+            logoPreviewImg.src = generalConfig.logomarca;
+          }
+          saveGeneralConfig(true);
+          showToast('Logomarca padrão restaurada!');
+        });
+      }
+      document.getElementById('cfgModoImpressao')?.addEventListener('change', function() {
+        saveGeneralConfig(true);
+        showToast('Modelo de impressão atualizado!');
+      });
 
       document.addEventListener('click', function(e){
         var saveBtn = e.target.closest('[data-action="save-config"]');

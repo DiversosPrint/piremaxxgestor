@@ -52,6 +52,21 @@
     gap: 8px;
     flex-wrap: wrap;
   }
+  .pdf-toolbar-actions select {
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid rgba(255,255,255,0.3);
+    border-radius: 6px;
+    background: rgba(255,255,255,0.12);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .pdf-toolbar-actions select option {
+    background: #0d315e;
+    color: #fff;
+  }
   .pdf-toolbar-actions button {
     height: 34px;
     padding: 0 14px;
@@ -86,6 +101,9 @@
     box-sizing: border-box;
     z-index: 1;
   }
+  .sheet-wrap.mode-egestor {
+    padding: 14mm 15mm 18mm 15mm;
+  }
   .piremaxx-print-bg {
     position: absolute;
     top: 0;
@@ -96,7 +114,12 @@
     z-index: -1;
     pointer-events: none;
   }
-  header {
+  .sheet-wrap.mode-egestor .piremaxx-print-bg {
+    display: none !important;
+  }
+
+  /* Layout Papel Timbrado Padronizado */
+  header.std-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -104,6 +127,17 @@
     padding-bottom: 12px;
     gap: 12px;
     flex-wrap: wrap;
+  }
+  .std-header-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .std-uploaded-logo {
+    max-width: 110px;
+    max-height: 66px;
+    object-fit: contain;
+    border-radius: 3px;
   }
   .logo {
     font-size: 20px;
@@ -118,7 +152,7 @@
     margin-top: 3px;
     letter-spacing: 0.4px;
   }
-  h2 {
+  h2.std-h2 {
     font-size: 14px;
     color: #1b2886;
     border-bottom: 2px solid #1b2886;
@@ -126,17 +160,17 @@
     margin-top: 20px;
     text-transform: uppercase;
   }
-  table {
+  table.std-table {
     width: 100%;
     border-collapse: collapse;
     background: transparent;
   }
-  th {
+  table.std-table th {
     background: #1b2886;
     color: #fff;
     text-align: left;
   }
-  td, th {
+  table.std-table td, table.std-table th {
     padding: 8px;
     border-bottom: 1px solid #d8dee1;
     background: transparent;
@@ -155,6 +189,120 @@
     background: rgba(255, 255, 255, 0.85);
     white-space: pre-wrap;
   }
+
+  /* Layout PDF Padrão eGestor (Idêntico ao PDF Venda número 3647) */
+  .eg-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid #e0e0e0;
+  }
+  .eg-brand-group {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .eg-logo-img {
+    width: 146px;
+    max-height: 92px;
+    object-fit: contain;
+    display: block;
+  }
+  .eg-company-lines {
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: #222;
+  }
+  .eg-doc-title {
+    font-size: 25px;
+    font-weight: normal;
+    color: #111;
+    white-space: nowrap;
+    margin-top: 4px;
+  }
+  .eg-section-title {
+    font-size: 15.5px;
+    font-weight: normal;
+    color: #222;
+    text-transform: uppercase;
+    margin: 14px 0 8px 0;
+  }
+  .eg-sale-info-grid {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    gap: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #e0e0e0;
+    font-size: 12px;
+    color: #111;
+    line-height: 1.48;
+  }
+  .eg-sale-info-right {
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  table.eg-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 10px;
+    font-size: 12.5px;
+  }
+  table.eg-table thead th {
+    background: #13b89a;
+    color: #fff;
+    font-weight: normal;
+    padding: 7px 10px;
+    border-right: 1px solid #fff;
+    text-align: left;
+  }
+  table.eg-table thead th:last-child {
+    border-right: 0;
+  }
+  table.eg-table tbody td {
+    padding: 8px 10px;
+    color: #111;
+    border-bottom: 1px solid #ececec;
+  }
+  table.eg-table tfoot td {
+    background: #d3d6db;
+    color: #000;
+    font-weight: bold;
+    padding: 8px 10px;
+    border-right: 2px solid #fff;
+    border-top: 2px solid #fff;
+  }
+  table.eg-table tfoot td:last-child {
+    border-right: 0;
+  }
+  .eg-text-right { text-align: right !important; }
+  .eg-text-center { text-align: center !important; }
+  .eg-divider {
+    border: 0;
+    border-top: 1px solid #e0e0e0;
+    margin: 12px 0;
+  }
+  .eg-notes-card {
+    background: #13b89a;
+    color: #fff;
+    border-radius: 4px;
+    padding: 12px 14px 16px;
+    margin-top: 16px;
+  }
+  .eg-notes-card h3 {
+    margin: 0 0 10px 0;
+    font-size: 15px;
+    font-weight: normal;
+    color: #fff;
+  }
+  .eg-notes-body {
+    font-size: 12px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    color: #eafffa;
+  }
+
   @media (max-width: 768px) {
     .sheet-wrap {
       margin: 0;
@@ -163,11 +311,8 @@
       padding: 28mm 12px 24mm 12px;
       box-shadow: none;
     }
-    table {
-      font-size: 11.5px;
-    }
-    td, th {
-      padding: 6px 5px;
+    .sheet-wrap.mode-egestor {
+      padding: 14px 12px 24px 12px;
     }
   }
   .pwa-bottom-nav,
@@ -207,6 +352,9 @@
       overflow: visible !important;
       padding: 34mm 15mm 18mm 15mm;
     }
+    .sheet-wrap.mode-egestor {
+      padding: 12mm 14mm 14mm 14mm !important;
+    }
     .piremaxx-print-bg {
       position: fixed;
     }
@@ -233,11 +381,16 @@
     <span>Piremaxx Gestor</span>
   </div>
   <div class="pdf-toolbar-actions">
+    <select id="selectPrintStyle" title="Alternar modelo de cabeçalho e logomarca">
+      <option value="egestor">📄 Layout PDF Piremaxx Gestor (Com Logomarca enviada)</option>
+      <option value="padronizado_com_logo">🏛️ Papel Timbrado Padronizado + Logomarca</option>
+      <option value="padronizado">🏛️ Papel Timbrado Padronizado (Sem repetir logo)</option>
+    </select>
     <button type="button" class="btn-download-pdf" id="btnDownloadPdf">⬇ Baixar PDF</button>
     <button type="button" class="btn-print-pdf" onclick="window.print()">🖨 Imprimir / Salvar PDF</button>
   </div>
 </div>
-<div class="sheet-wrap">
+<div class="sheet-wrap" id="sheetWrap">
   <img class="piremaxx-print-bg" id="letterheadBg" src="public/papel-timbrado.jpg" alt="" crossorigin="anonymous">
   <div id="doc">Carregando documento...</div>
 </div>
@@ -245,6 +398,7 @@
 <script>
 (function(){
   const money = n => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const numBr = n => Number(n || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const fmtDate = d => {
     if (!d) return '-';
     const s = String(d).trim();
@@ -260,6 +414,143 @@
     if (m) code = m[1];
   }
   const encodedPayload = params.get('d') || '';
+
+  function getPrintConfig() {
+    const defaults = {
+      logomarca: 'public/logo-impressao-egestor.png',
+      modoImpressao: 'egestor',
+      cabecalho: 'PIREMAXX PNEUS\nRua Ourique 261 - Penha Circular\nContato: (21) 38811891\nCEP: 21011-130'
+    };
+    let result = Object.assign({}, defaults);
+    try {
+      const cfg = JSON.parse(localStorage.getItem('piremaxx_config_geral') || 'null');
+      if (cfg && typeof cfg === 'object') result = Object.assign({}, result, cfg);
+    } catch (e) {}
+    try {
+      const dedicatedLogo = localStorage.getItem('piremaxx_logomarca_impressao');
+      if (dedicatedLogo && (!result.logomarca || result.logomarca === 'public/logo-impressao-egestor.png')) {
+        result.logomarca = dedicatedLogo;
+      }
+    } catch (e) {}
+    return result;
+  }
+
+  function extractContactRecordDetails(hit) {
+    const info = { phone: '', email: '', address: '' };
+    if (!hit || typeof hit !== 'object') return info;
+    const dados = hit.dados && typeof hit.dados === 'object' ? hit.dados : {};
+    const snapDados = hit.snap && Array.isArray(hit.snap.dados) ? hit.snap.dados : [];
+    const arrPhones = Array.isArray(hit.telefones) ? hit.telefones.filter(Boolean).join(' / ') : '';
+    const arrEmails = Array.isArray(hit.emails) ? hit.emails.filter(Boolean).join(' / ') : '';
+
+    info.phone = String(
+      hit.telefone || hit.celular || hit.fones || hit.phones || hit.phone ||
+      dados['Telefone(s)'] || dados['Telefone'] || arrPhones || snapDados[4] || ''
+    ).trim();
+
+    info.email = String(
+      hit.email || dados['E-mail(s)'] || dados['E-mail'] || arrEmails || snapDados[5] || ''
+    ).trim();
+
+    const endObj = hit.endereco && typeof hit.endereco === 'object' ? hit.endereco : null;
+    const snapEnd = hit.snap && Array.isArray(hit.snap.endereco) ? hit.snap.endereco : [];
+
+    const street = String(
+      (typeof hit.endereco === 'string' ? hit.endereco : '') ||
+      (endObj && (endObj['Endereço'] || endObj.endereco || endObj.logradouro || endObj.rua)) ||
+      hit.address || hit.logradouro || hit.rua || snapEnd[3] || ''
+    ).trim();
+    const num = String(
+      hit.numero || hit.number || (endObj && (endObj['Número'] || endObj.numero)) || snapEnd[4] || ''
+    ).trim();
+    const comp = String(
+      hit.complemento || hit.complement || (endObj && (endObj['Complemento'] || endObj.complemento)) || snapEnd[5] || ''
+    ).trim();
+    const bairro = String(
+      hit.bairro || hit.neighborhood || (endObj && (endObj['Bairro'] || endObj.bairro)) || snapEnd[6] || ''
+    ).trim();
+    const cidade = String(
+      hit.cidade || hit.city || (endObj && (endObj['Cidade'] || endObj.cidade)) || snapEnd[2] || ''
+    ).trim();
+    const uf = String(
+      hit.uf || hit.estado || hit.state || (endObj && (endObj['Estado'] || endObj.estado || endObj.uf)) || snapEnd[1] || ''
+    ).trim();
+    const cep = String(
+      hit.cep || hit.zip || (endObj && (endObj['CEP'] || endObj.cep)) || snapEnd[0] || ''
+    ).trim();
+
+    let line1 = street;
+    if (num) line1 = line1 ? (line1 + ', ' + num) : num;
+    if (comp) line1 = line1 ? (line1 + ' - ' + comp) : comp;
+
+    let line3 = '';
+    if (cidade && uf) line3 = cidade + ' - ' + uf;
+    else line3 = cidade || uf;
+    if (cep) line3 = line3 ? (line3 + ' - CEP ' + cep) : ('CEP ' + cep);
+
+    info.address = [line1, bairro, line3].filter(Boolean).join('\n');
+    return info;
+  }
+
+  function findClientDetails(clientName, saleObj) {
+    const info = { phone: '', email: '', address: '' };
+    if (saleObj && typeof saleObj === 'object') {
+      const fromSale = extractContactRecordDetails({
+        telefone: saleObj.clientPhone || saleObj.telefone || saleObj.phone || '',
+        email: saleObj.clientEmail || saleObj.email || '',
+        endereco: saleObj.clientAddress || saleObj.endereco || saleObj.address || '',
+        numero: saleObj.clientNumber || saleObj.numero || '',
+        complemento: saleObj.clientComplement || saleObj.complemento || '',
+        bairro: saleObj.clientNeighborhood || saleObj.bairro || '',
+        cidade: saleObj.clientCity || saleObj.cidade || '',
+        uf: saleObj.clientState || saleObj.uf || '',
+        cep: saleObj.clientZip || saleObj.cep || ''
+      });
+      if (fromSale.phone) info.phone = fromSale.phone;
+      if (fromSale.email) info.email = fromSale.email;
+      if (fromSale.address) info.address = fromSale.address;
+    }
+    if (!clientName) return info;
+
+    const rawStr = String(clientName).trim();
+    const norm = rawStr.toLowerCase();
+    const cleanName = norm.replace(/^\d+\s*[-–|]\s*/, '').replace(/\s*\|\s*\d+$/, '').trim();
+    const codeMatch = rawStr.match(/^(\d+)\s*[-–|]/) || rawStr.match(/\|\s*(\d+)$/);
+    const targetCode = codeMatch ? String(codeMatch[1]).trim() : '';
+
+    const pools = [];
+    ['piremaxx_contatos', 'piremaxx_fornecedores', 'piremaxx_clientes_compras'].forEach(k => {
+      try {
+        const arr = JSON.parse(localStorage.getItem(k) || '[]');
+        if (Array.isArray(arr)) pools.push(...arr);
+      } catch (e) {}
+    });
+    if (Array.isArray(window.importedContacts)) pools.push(...window.importedContacts);
+    if (window.cloneData && Array.isArray(window.cloneData.contacts)) pools.push(...window.cloneData.contacts);
+
+    const matchesRecord = (x) => {
+      if (!x || typeof x !== 'object') return false;
+      const dados = x.dados && typeof x.dados === 'object' ? x.dados : {};
+      const xCode = String(x.codigo || x.code || '').trim();
+      if (targetCode && xCode && xCode === targetCode) return true;
+      const candidates = [
+        x.nome, x.name, x.fantasia, x.fantasy,
+        dados['Nome'], dados['Nome fantasia'],
+        (x.name && x.fantasy) ? (x.name + ' - ' + x.fantasy) : '',
+        (x.nome && x.fantasia) ? (x.nome + ' - ' + x.fantasia) : ''
+      ].map(v => String(v || '').trim().toLowerCase()).filter(Boolean);
+      return candidates.some(c => c === norm || c === cleanName || (cleanName.length >= 4 && (c.includes(cleanName) || cleanName.includes(c))));
+    };
+
+    const hit = pools.find(matchesRecord);
+    if (hit) {
+      const ext = extractContactRecordDetails(hit);
+      if (!info.phone && ext.phone) info.phone = ext.phone;
+      if (!info.email && ext.email) info.email = ext.email;
+      if (!info.address && ext.address) info.address = ext.address;
+    }
+    return info;
+  }
 
   function decodeSalePayload(raw) {
     if (!raw) return null;
@@ -299,9 +590,32 @@
   }
 
   let currentRenderData = null;
+  let activePrintMode = getPrintConfig().modoImpressao || 'egestor';
+  const styleSelect = document.getElementById('selectPrintStyle');
+  if (styleSelect) {
+    styleSelect.value = activePrintMode;
+    styleSelect.addEventListener('change', function() {
+      activePrintMode = this.value;
+      try {
+        const cfg = getPrintConfig();
+        cfg.modoImpressao = activePrintMode;
+        localStorage.setItem('piremaxx_config_geral', JSON.stringify(cfg));
+      } catch (e) {}
+      if (currentRenderData) {
+        renderDocument(currentRenderData.sale, currentRenderData.allRet);
+      }
+    });
+  }
 
   function renderDocument(sale, allRet) {
     currentRenderData = { sale, allRet };
+    const cfg = getPrintConfig();
+    const mode = activePrintMode || cfg.modoImpressao || 'egestor';
+    const sheetWrap = document.getElementById('sheetWrap');
+    if (sheetWrap) {
+      sheetWrap.classList.toggle('mode-egestor', mode === 'egestor');
+    }
+
     const docType = sale.type || 'Venda';
     document.title = `Piremaxx Gestor — ${docType} #${sale.code || ''}`;
     const rawItems = sale.items;
@@ -312,8 +626,126 @@
       ? sale.financial
       : (Array.isArray(sale.parts) && sale.parts.length
         ? sale.parts
-        : [{ value: Number(sale.total) || 0, date: sale.date || '', method: 'Dinheiro', status: 'A receber' }]);
+        : [{ value: Number(sale.total) || 0, date: sale.date || '', method: '', status: 'A pagar' }]);
 
+    const logoSrc = cfg.logomarca || 'public/logo-impressao-egestor.png';
+    const cabLines = (cfg.cabecalho || 'PIREMAXX PNEUS\nRua Ourique 261 - Penha Circular\nContato: (21) 38811891\nCEP: 21011-130')
+      .split('\n').map(l => l.trim()).filter(Boolean);
+
+    const cInfo = findClientDetails(sale.client, sale);
+    const sectionHeaderLabel = /or[cç]amento/i.test(docType) ? 'DADOS DO ORÇAMENTO' : ('DADOS DA ' + docType.toUpperCase());
+
+    // MODO 1: Layout PDF eGestor (Idêntico ao PDF Venda número 3647)
+    if (mode === 'egestor') {
+      let totalQty = 0;
+      let totalDisc = 0;
+      const itemsRowsHtml = its.map(x => {
+        const q = Number(x.qty ?? x.quantity ?? 1) || 0;
+        const p = Number(x.price ?? x.unitPrice ?? ((Number(x.total) || 0) / (q || 1))) || 0;
+        const d = Number(x.discount || 0) || 0;
+        const lineTot = (p * q) - d;
+        totalQty += q;
+        totalDisc += d;
+        return '<tr>' +
+          '<td>' + esc(x.kind || 'Produto') + '</td>' +
+          '<td>' + esc(x.name || x.item || 'Produto') + '</td>' +
+          '<td class="eg-text-right">' + numBr(p) + '</td>' +
+          '<td class="eg-text-right">' + q + '</td>' +
+          '<td class="eg-text-right">' + numBr(d) + '</td>' +
+          '<td class="eg-text-right">' + numBr(lineTot) + '</td>' +
+        '</tr>';
+      }).join('');
+
+      const finRowsHtml = parts.map((x, i) => {
+        const val = x.value !== undefined ? Number(x.value) : (Number(sale.total) || 0) / (parts.length || 1);
+        const st = x.status === 'A receber' ? 'A pagar' : (x.status || 'A pagar');
+        return '<tr>' +
+          '<td class="eg-text-center">' + (i + 1) + '/' + parts.length + '</td>' +
+          '<td class="eg-text-right">' + numBr(val) + '</td>' +
+          '<td class="eg-text-center">' + esc(fmtDate(x.date || sale.date)) + '</td>' +
+          '<td class="eg-text-center">' + esc(x.method || '') + '</td>' +
+          '<td class="eg-text-center">' + esc(st) + '</td>' +
+        '</tr>';
+      }).join('');
+
+      const defaultNotes = `RECEBI ${docType.toUpperCase()} Nº ${sale.code || ''}${sale.voucher ? ' (VOUCHER Nº ' + sale.voucher + ')' : ''}\n\n\nDATA: _____ / ______ / ______\n\n\nASS.:`;
+      const rawNotes = String(sale.notes || sale.observations || '').trim() || defaultNotes;
+      const voucherText = String(sale.voucher || '').trim() || 'Não informado';
+      const addrHtml = cInfo.address ? esc(cInfo.address).replace(/\n/g, '<br>') : '-';
+
+      document.getElementById('doc').innerHTML =
+        '<div class="eg-top">' +
+          '<div class="eg-brand-group">' +
+            '<img class="eg-logo-img" src="' + esc(logoSrc) + '" alt="Logomarca">' +
+            '<div class="eg-company-lines">' + cabLines.map(esc).join('<br>') + '</div>' +
+          '</div>' +
+          '<div class="eg-doc-title" style="text-align:right">' +
+            esc(docType) + ' número ' + esc(sale.code || '') +
+            '<div style="font-size:13.5px;color:#0f766e;font-weight:bold;margin-top:4px">Voucher (Talão): ' + esc(voucherText) + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="eg-section-title">' + esc(sectionHeaderLabel) + '</div>' +
+        '<div class="eg-sale-info-grid">' +
+          '<div>' +
+            'Cliente: ' + esc(sale.client || 'Consumidor Final') + '<br>' +
+            'Telefone: ' + esc(cInfo.phone || '-') + '<br>' +
+            'E-mail: ' + esc(cInfo.email || '-') + '<br>' +
+            'Endereço: ' + addrHtml +
+          '</div>' +
+          '<div class="eg-sale-info-right">' +
+            'Data: ' + esc(fmtDate(sale.date)) + '<br>' +
+            'Situação: ' + esc(sale.status || docType) + '<br>' +
+            'Vendedor: ' + esc(sale.vendor || 'Diego Miranda') + '<br>' +
+            'Voucher: ' + esc(voucherText) + '<br>' +
+            'Quantidade Total: ' + totalQty + ' un.' +
+          '</div>' +
+        '</div>' +
+        '<div class="eg-section-title">ITENS DA ' + esc(docType.toUpperCase()) + '</div>' +
+        '<table class="eg-table">' +
+          '<thead><tr>' +
+            '<th style="width:13%">Tipo</th>' +
+            '<th>Descrição</th>' +
+            '<th class="eg-text-right" style="width:15%">Preço unit.</th>' +
+            '<th class="eg-text-right" style="width:11%">Quant.</th>' +
+            '<th class="eg-text-right" style="width:14%">Desconto</th>' +
+            '<th class="eg-text-right" style="width:15%">Total</th>' +
+          '</tr></thead>' +
+          '<tbody>' + itemsRowsHtml + '</tbody>' +
+          '<tfoot><tr>' +
+            '<td colspan="2">QUANTIDADE TOTAL DOS PRODUTOS: ' + totalQty + ' UN.</td>' +
+            '<td></td>' +
+            '<td class="eg-text-right">' + totalQty + '</td>' +
+            '<td class="eg-text-right">' + money(totalDisc) + '</td>' +
+            '<td class="eg-text-right" style="font-size:14px">' + money(sale.total) + '</td>' +
+          '</tr></tfoot>' +
+        '</table>' +
+        '<hr class="eg-divider">' +
+        '<div class="eg-section-title">FINANCEIRO</div>' +
+        '<table class="eg-table">' +
+          '<thead><tr>' +
+            '<th class="eg-text-center" style="width:11%">#</th>' +
+            '<th class="eg-text-right" style="width:18%">Valor</th>' +
+            '<th class="eg-text-center" style="width:20%">Data pgto</th>' +
+            '<th class="eg-text-center">Forma de pagamento</th>' +
+            '<th class="eg-text-center" style="width:18%">Situação</th>' +
+          '</tr></thead>' +
+          '<tbody>' + finRowsHtml + '</tbody>' +
+          '<tfoot><tr>' +
+            '<td></td>' +
+            '<td class="eg-text-right" style="font-size:14px">' + money(sale.total) + '</td>' +
+            '<td></td>' +
+            '<td></td>' +
+            '<td></td>' +
+          '</tr></tfoot>' +
+        '</table>' +
+        '<div class="eg-notes-card">' +
+          '<h3>Observações gerais</h3>' +
+          '<div class="eg-notes-body">' + esc(rawNotes) + '</div>' +
+        '</div>';
+      return;
+    }
+
+    // MODO 2 e 3: Papel Timbrado Padronizado Piremaxx (com ou sem logomarca enviada encaixada)
     const retEntries = [];
     (allRet || []).forEach(ret => {
       (Array.isArray(ret.items) && ret.items.length ? ret.items : [{ name: ret.description || 'Produto devolvido', qty: ret.quantity || '-', total: Number(ret.total || ret.value || 0) }])
@@ -327,47 +759,64 @@
     });
     const totalRet = (allRet || []).reduce((sum, x) => sum + Number(x.total || x.value || 0), 0);
     const returnHtml = retEntries.length
-      ? '<h2>Devoluções registradas</h2><table><thead><tr><th>Devolução</th><th>Produto ou serviço</th><th>Quantidade devolvida</th><th>Valor devolvido</th><th>Data</th></tr></thead><tbody>' +
+      ? '<h2 class="std-h2">Devoluções registradas</h2><table class="std-table"><thead><tr><th>Devolução</th><th>Produto ou serviço</th><th>Quantidade devolvida</th><th>Valor devolvido</th><th>Data</th></tr></thead><tbody>' +
         retEntries.map(x => '<tr><td>' + esc(x.returnCode) + '</td><td>' + esc(x.name) + '</td><td>' + esc(x.qty) + '</td><td>' + money(x.total) + '</td><td>' + esc(x.date) + '</td></tr>').join('') +
         '</tbody></table><div class="total" style="font-size:14px;margin-top:8px">Total devolvido: ' + money(totalRet) + '</div>'
       : '';
     const notesHtml = (sale.notes || sale.observations)
-      ? '<h2>Observações gerais</h2><div class="notes-box">' + esc(String(sale.notes || sale.observations || '')) + '</div>'
+      ? '<h2 class="std-h2">Observações gerais</h2><div class="notes-box">' + esc(String(sale.notes || sale.observations || '')) + '</div>'
       : '';
 
-    let cfgCabecalho = '';
-    try {
-      const cfg = JSON.parse(localStorage.getItem('piremaxx_config_geral') || 'null');
-      if (cfg && cfg.cabecalho) {
-        cfgCabecalho = cfg.cabecalho.split('\n').filter(Boolean).map(esc).join(' · ');
-      }
-    } catch(e) {}
+    const cfgCabecalhoInline = cabLines.map(esc).join(' · ');
+    const hasCustomLogo = logoSrc && logoSrc !== 'public/logo-impressao-egestor.png';
+    const optionalLogoHtml = (mode === 'padronizado_com_logo' || hasCustomLogo)
+      ? '<img class="std-uploaded-logo" src="' + esc(logoSrc) + '" alt="Logomarca">'
+      : '';
+    const stdTotalQty = its.reduce((acc, x) => acc + (Number(x.qty ?? x.quantity ?? 1) || 0), 0);
+    const stdVoucher = String(sale.voucher || '').trim() || 'Não informado';
+    const stdAddrHtml = cInfo.address ? esc(cInfo.address).replace(/\n/g, '<br>') : '-';
 
     document.getElementById('doc').innerHTML =
-      '<header>' +
-        '<div class="logo">' + esc(docType) + ' #' + esc(sale.code || '') + '<small>' + (cfgCabecalho || 'PIREMAXX PNEUS · Piremaxx Gestor') + '</small></div>' +
-        '<div><b>Protocolo:</b> ' + esc(sale.code || '') + '<br><b>Tipo:</b> ' + esc(docType) + '<br><b>Data:</b> ' + esc(fmtDate(sale.date)) + '</div>' +
+      '<header class="std-header">' +
+        '<div class="std-header-left">' +
+          optionalLogoHtml +
+          '<div class="logo">' + esc(docType) + ' #' + esc(sale.code || '') + '<small>' + (cfgCabecalhoInline || 'PIREMAXX PNEUS · Piremaxx Gestor') + '</small></div>' +
+        '</div>' +
+        '<div><b>Protocolo:</b> ' + esc(sale.code || '') + '<br><b>Nº do Voucher (Talão):</b> ' + esc(stdVoucher) + '<br><b>Tipo:</b> ' + esc(docType) + '<br><b>Data:</b> ' + esc(fmtDate(sale.date)) + '</div>' +
       '</header>' +
-      '<h2>Dados da ' + esc(docType.toLowerCase()) + '</h2>' +
-      '<p><b>Cliente:</b> ' + esc(sale.client || 'Consumidor Final') + '<br><b>Vendedor:</b> ' + esc(sale.vendor || 'Diego Miranda') + '</p>' +
-      '<h2>Itens da ' + esc(docType.toLowerCase()) + '</h2>' +
-      '<table><thead><tr><th>Produto ou serviço</th><th>Preço unitário</th><th>Quantidade</th><th>Total</th></tr></thead><tbody>' +
+      '<h2 class="std-h2">' + esc(sectionHeaderLabel) + '</h2>' +
+      '<div class="eg-sale-info-grid" style="margin:8px 0 14px">' +
+        '<div>' +
+          'Cliente: ' + esc(sale.client || 'Consumidor Final') + '<br>' +
+          'Telefone: ' + esc(cInfo.phone || '-') + '<br>' +
+          'E-mail: ' + esc(cInfo.email || '-') + '<br>' +
+          'Endereço: ' + stdAddrHtml +
+        '</div>' +
+        '<div class="eg-sale-info-right">' +
+          'Data: ' + esc(fmtDate(sale.date)) + '<br>' +
+          'Situação: ' + esc(sale.status || docType) + '<br>' +
+          'Vendedor: ' + esc(sale.vendor || 'Diego Miranda') + '<br>' +
+          'Voucher: ' + esc(stdVoucher) + '<br>' +
+          'Quantidade Total: ' + stdTotalQty + ' un.' +
+        '</div>' +
+      '</div>' +
+      '<h2 class="std-h2">Itens da ' + esc(docType.toLowerCase()) + '</h2>' +
+      '<table class="std-table"><thead><tr><th>Produto ou serviço</th><th>Preço unitário</th><th>Quantidade</th><th>Total</th></tr></thead><tbody>' +
       its.map(x => {
         const q = Number(x.qty ?? x.quantity ?? 1) || 0;
         const p = Number(x.price ?? x.unitPrice ?? ((Number(x.total) || 0) / (q || 1))) || 0;
         return '<tr><td>' + esc(x.name || x.item || 'Produto') + '</td><td>' + money(p) + '</td><td>' + q + '</td><td>' + money(p * q) + '</td></tr>';
       }).join('') +
-      '</tbody></table>' +
-      '<div class="total">Total: ' + money(sale.total) + '</div>' +
+      '</tbody><tfoot><tr><td colspan="2"><b>QUANTIDADE TOTAL DOS PRODUTOS</b></td><td><b>' + stdTotalQty + '</b></td><td><b>' + money(sale.total) + '</b></td></tr></tfoot></table>' +
+      '<div class="total">Quantidade Total: ' + stdTotalQty + ' produto(s) &nbsp;·&nbsp; Total: ' + money(sale.total) + '</div>' +
       returnHtml +
-      '<h2>Financeiro</h2>' +
-      '<table><thead><tr><th>Parcela</th><th>Valor</th><th>Vencimento</th><th>Forma de pagamento</th><th>Status</th></tr></thead><tbody>' +
+      '<h2 class="std-h2">Financeiro</h2>' +
+      '<table class="std-table"><thead><tr><th>Parcela</th><th>Valor</th><th>Vencimento</th><th>Forma de pagamento</th><th>Status</th></tr></thead><tbody>' +
       parts.map((x, i) => '<tr><td>' + (i + 1) + '/' + parts.length + '</td><td>' + money(x.value !== undefined ? x.value : (Number(sale.total) || 0) / (parts.length || 1)) + '</td><td>' + esc(fmtDate(x.date || sale.date)) + '</td><td>' + esc(x.method || 'Dinheiro') + '</td><td>' + esc(x.status || 'A receber') + '</td></tr>').join('') +
       '</tbody></table>' +
       notesHtml;
   }
 
-  // Renderiza imediatamente com os dados disponíveis e também consulta /api/storage para vendas recém-criadas em outro dispositivo
   const initial = findLocalOrImported(code);
   renderDocument(initial.sale, initial.allRet);
 
@@ -382,222 +831,35 @@
       .then(r => r.ok ? r.json() : null)
       .then(db => {
         if (!db) return;
+        if (db.piremaxx_logomarca_impressao) {
+          const curLogo = localStorage.getItem('piremaxx_logomarca_impressao');
+          if (!curLogo || !curLogo.startsWith('data:image/')) {
+            localStorage.setItem('piremaxx_logomarca_impressao', db.piremaxx_logomarca_impressao);
+          }
+        }
+        if (db.piremaxx_config_geral) {
+          try {
+            const locCfg = JSON.parse(localStorage.getItem('piremaxx_config_geral') || 'null');
+            const srvCfg = JSON.parse(db.piremaxx_config_geral || 'null');
+            if (srvCfg && (!locCfg || (String(srvCfg.logomarca || '').startsWith('data:image/') && !String(locCfg.logomarca || '').startsWith('data:image/')) || String(srvCfg.updatedAt || '') > String(locCfg.updatedAt || ''))) {
+              localStorage.setItem('piremaxx_config_geral', JSON.stringify(srvCfg));
+              activePrintMode = getPrintConfig().modoImpressao || 'egestor';
+              if (styleSelect) styleSelect.value = activePrintMode;
+            }
+          } catch (e) {}
+        }
+        ['piremaxx_contatos', 'piremaxx_fornecedores', 'piremaxx_clientes_compras'].forEach(k => {
+          if (db[k] && !localStorage.getItem(k)) {
+            try { localStorage.setItem(k, typeof db[k] === 'string' ? db[k] : JSON.stringify(db[k])); } catch (e) {}
+          }
+        });
         let srvSales = null, srvReturns = null;
         try { if (db.localSales) srvSales = JSON.parse(db.localSales); } catch (e) {}
         try { if (db.localReturns) srvReturns = JSON.parse(db.localReturns); } catch (e) {}
-        if (Array.isArray(srvSales)) {
-          const updated = findLocalOrImported(code, srvSales, srvReturns);
-          renderDocument(updated.sale, updated.allRet);
-        }
+        const updated = findLocalOrImported(code, srvSales, srvReturns);
+        renderDocument(updated.sale, updated.allRet);
       })
       .catch(() => {});
-  }
-
-  // Geração direta de arquivo .PDF binário (A4 com papel timbrado Piremaxx Pneus)
-  function canvasToPdfBlob(canvas) {
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
-    const base64 = dataUrl.split(',')[1];
-    const binStr = atob(base64);
-    const imgBytes = new Uint8Array(binStr.length);
-    for (let i = 0; i < binStr.length; i++) imgBytes[i] = binStr.charCodeAt(i);
-
-    const wPt = 595.28, hPt = 841.89;
-    const enc = str => {
-      const a = new Uint8Array(str.length);
-      for (let i = 0; i < str.length; i++) a[i] = str.charCodeAt(i) & 0xff;
-      return a;
-    };
-    const chunks = [];
-    let offset = 0;
-    const offsets = [0];
-    const pushBytes = b => { chunks.push(b); offset += b.length; };
-    const pushStr = s => pushBytes(enc(s));
-
-    pushStr('%PDF-1.4\n%\xFF\xFF\xFF\xFF\n');
-    offsets[1] = offset;
-    pushStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
-    offsets[2] = offset;
-    pushStr('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
-    offsets[3] = offset;
-    pushStr(`3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${wPt} ${hPt}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`);
-    offsets[4] = offset;
-    pushStr(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${imgBytes.length} >>\nstream\n`);
-    pushBytes(imgBytes);
-    pushStr('\nendstream\nendobj\n');
-    const contentStream = `q ${wPt} 0 0 ${hPt} 0 0 cm /Im0 Do Q\n`;
-    offsets[5] = offset;
-    pushStr(`5 0 obj\n<< /Length ${contentStream.length} >>\nstream\n${contentStream}endstream\nendobj\n`);
-    const xrefOffset = offset;
-    pushStr('xref\n0 6\n0000000000 65535 f \n');
-    for (let i = 1; i <= 5; i++) {
-      pushStr(String(offsets[i]).padStart(10, '0') + ' 00000 n \n');
-    }
-    pushStr(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`);
-    return new Blob(chunks, { type: 'application/pdf' });
-  }
-
-  function buildSalePdfBlob(sale, bgImg) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 1240;
-    canvas.height = 1754;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
-      try { ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height); } catch (e) {}
-    }
-
-    const left = 90, right = canvas.width - 90, contentW = right - left;
-    let y = 235;
-    const docType = sale.type || 'Venda';
-
-    ctx.fillStyle = '#1b2886';
-    ctx.font = 'bold 30px Arial';
-    ctx.fillText(`${docType.toUpperCase()} #${sale.code || ''}`, left, y);
-    ctx.font = 'bold 16px Arial';
-    ctx.fillStyle = '#4b6794';
-    ctx.fillText('PIREMAXX PNEUS · Piremaxx Gestor', left, y + 24);
-
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#243746';
-    ctx.font = 'bold 17px Arial';
-    ctx.fillText(`Protocolo: ${sale.code || ''}`, right, y - 10);
-    ctx.font = '16px Arial';
-    ctx.fillText(`Tipo: ${docType}`, right, y + 12);
-    ctx.fillText(`Data: ${fmtDate(sale.date)}`, right, y + 34);
-    ctx.textAlign = 'left';
-
-    y += 50;
-    ctx.strokeStyle = '#1b2886';
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(right, y); ctx.stroke();
-
-    y += 34;
-    ctx.fillStyle = '#1b2886';
-    ctx.font = 'bold 20px Arial';
-    ctx.fillText(`DADOS DA ${docType.toUpperCase()}`, left, y);
-    y += 8;
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(right, y); ctx.stroke();
-
-    y += 28;
-    ctx.fillStyle = '#243746';
-    ctx.font = 'bold 17px Arial';
-    ctx.fillText('Cliente: ', left, y);
-    ctx.font = '17px Arial';
-    ctx.fillText(String(sale.client || 'Consumidor Final'), left + 72, y);
-    y += 26;
-    ctx.font = 'bold 17px Arial';
-    ctx.fillText('Vendedor: ', left, y);
-    ctx.font = '17px Arial';
-    ctx.fillText(String(sale.vendor || 'Diego Miranda'), left + 90, y);
-
-    y += 40;
-    ctx.fillStyle = '#1b2886';
-    ctx.font = 'bold 20px Arial';
-    ctx.fillText(`ITENS DA ${docType.toUpperCase()}`, left, y);
-    y += 10;
-
-    // Cabeçalho da tabela de itens
-    ctx.fillStyle = '#1b2886';
-    ctx.fillRect(left, y, contentW, 36);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 16px Arial';
-    ctx.fillText('Produto ou serviço', left + 12, y + 24);
-    ctx.fillText('Preço unitário', left + 560, y + 24);
-    ctx.fillText('Qtd.', left + 770, y + 24);
-    ctx.textAlign = 'right';
-    ctx.fillText('Total', right - 12, y + 24);
-    ctx.textAlign = 'left';
-    y += 36;
-
-    const rawItems = sale.items;
-    const its = Array.isArray(rawItems) && rawItems.length
-      ? rawItems
-      : (rawItems && !Array.isArray(rawItems) ? [rawItems] : [{ name: sale.description || sale.item || 'Produtos / Pneus Piremaxx', price: Number(sale.total) || 0, qty: Number(sale.total) ? 1 : 0 }]);
-
-    its.slice(0, 18).forEach((x, idx) => {
-      const q = Number(x.qty ?? x.quantity ?? 1) || 0;
-      const p = Number(x.price ?? x.unitPrice ?? ((Number(x.total) || 0) / (q || 1))) || 0;
-      if (idx % 2 === 1) {
-        ctx.fillStyle = 'rgba(230, 238, 250, 0.55)';
-        ctx.fillRect(left, y, contentW, 34);
-      }
-      ctx.fillStyle = '#243746';
-      ctx.font = '16px Arial';
-      ctx.fillText(String(x.name || x.item || 'Produto').slice(0, 48), left + 12, y + 23);
-      ctx.fillText(money(p), left + 560, y + 23);
-      ctx.fillText(String(q), left + 770, y + 23);
-      ctx.textAlign = 'right';
-      ctx.fillText(money(p * q), right - 12, y + 23);
-      ctx.textAlign = 'left';
-      ctx.strokeStyle = '#d8dee1';
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(left, y + 34); ctx.lineTo(right, y + 34); ctx.stroke();
-      y += 34;
-    });
-
-    y += 32;
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#1b2886';
-    ctx.font = 'bold 24px Arial';
-    ctx.fillText(`Total: ${money(sale.total)}`, right, y);
-    ctx.textAlign = 'left';
-
-    y += 36;
-    ctx.fillStyle = '#1b2886';
-    ctx.font = 'bold 20px Arial';
-    ctx.fillText('FINANCEIRO', left, y);
-    y += 10;
-
-    ctx.fillStyle = '#1b2886';
-    ctx.fillRect(left, y, contentW, 36);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 16px Arial';
-    ctx.fillText('Parcela', left + 12, y + 24);
-    ctx.fillText('Valor', left + 180, y + 24);
-    ctx.fillText('Vencimento', left + 400, y + 24);
-    ctx.fillText('Forma de pagamento', left + 630, y + 24);
-    ctx.textAlign = 'right';
-    ctx.fillText('Status', right - 12, y + 24);
-    ctx.textAlign = 'left';
-    y += 36;
-
-    const parts = (Array.isArray(sale.financial) && sale.financial.length)
-      ? sale.financial
-      : (Array.isArray(sale.parts) && sale.parts.length
-        ? sale.parts
-        : [{ value: Number(sale.total) || 0, date: sale.date || '', method: 'Dinheiro', status: 'A receber' }]);
-
-    parts.slice(0, 10).forEach((x, i) => {
-      const val = x.value !== undefined ? x.value : (Number(sale.total) || 0) / (parts.length || 1);
-      ctx.fillStyle = '#243746';
-      ctx.font = '16px Arial';
-      ctx.fillText(`${i + 1}/${parts.length}`, left + 12, y + 23);
-      ctx.fillText(money(val), left + 180, y + 23);
-      ctx.fillText(fmtDate(x.date || sale.date), left + 400, y + 23);
-      ctx.fillText(String(x.method || 'Dinheiro'), left + 630, y + 23);
-      ctx.textAlign = 'right';
-      ctx.fillText(String(x.status || 'A receber'), right - 12, y + 23);
-      ctx.textAlign = 'left';
-      ctx.strokeStyle = '#d8dee1';
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(left, y + 34); ctx.lineTo(right, y + 34); ctx.stroke();
-      y += 34;
-    });
-
-    if (sale.notes || sale.observations) {
-      y += 34;
-      ctx.fillStyle = '#1b2886';
-      ctx.font = 'bold 18px Arial';
-      ctx.fillText('OBSERVAÇÕES GERAIS', left, y);
-      y += 24;
-      ctx.fillStyle = '#243746';
-      ctx.font = '15px Arial';
-      ctx.fillText(String(sale.notes || sale.observations).slice(0, 110), left, y);
-    }
-
-    return canvasToPdfBlob(canvas);
   }
 
   document.getElementById('btnDownloadPdf')?.addEventListener('click', function() {

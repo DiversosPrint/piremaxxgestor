@@ -50,7 +50,7 @@
     if(!topbar){
       topbar=document.createElement('header');
       topbar.className='topbar';
-      topbar.innerHTML='<div class="brand-mini"><strong>egestor<span>+</span></strong><small>Plano profissional</small></div><div class="search">Digite sua busca <button>⌕</button></div><div class="user">ODIMAN COSTA<br><small>DNFX - COMERCIO DE PNEUS ◉</small></div>';
+      topbar.innerHTML='<div class="brand-mini"><strong>Piremaxx Gestor</strong><small>Plano profissional</small></div><div class="search">Digite sua busca <button>⌕</button></div><div class="user">ODIMAN COSTA<br><small>DNFX - COMERCIO DE PNEUS ◉</small></div>';
       main.insertBefore(topbar,main.firstChild);
     }
     topbar.classList.add('topbar');
@@ -602,7 +602,7 @@
   }
   function render(){
     if(sidebar.dataset.rendered!=='1'||!sidebar.querySelector('[data-menu-key="frota"]')){
-      sidebar.innerHTML='<div class="brand"><strong>egestor<span>+</span></strong><small>Plano profissional</small></div><nav>'+items.map(x=>'<a class="'+x[4]+' '+(x[0]===active?'active':'')+'" href="'+x[2]+'" data-menu-key="'+x[0]+'"'+(x[0]===active?' aria-current="page"':'')+'><img src="public/icons/'+x[3]+'" alt=""><b>'+x[1]+'</b></a>').join('')+'<a href="#" data-menu-key="backup" class="admin-only-feature"><span>💾</span><b>Backup / Dados</b></a><a href="#" data-menu-key="suporte"><span>❔</span><b>Suporte online</b></a></nav>';
+      sidebar.innerHTML='<div class="brand"><strong>Piremaxx Gestor</strong><small>Plano profissional</small></div><nav>'+items.map(x=>'<a class="'+x[4]+' '+(x[0]===active?'active':'')+'" href="'+x[2]+'" data-menu-key="'+x[0]+'"'+(x[0]===active?' aria-current="page"':'')+'><img src="public/icons/'+x[3]+'" alt=""><b>'+x[1]+'</b></a>').join('')+'<a href="#" data-menu-key="backup" class="admin-only-feature"><span>💾</span><b>Backup / Dados</b></a><a href="#" data-menu-key="suporte"><span>❔</span><b>Suporte online</b></a></nav>';
       sidebar.dataset.rendered='1';
     }else{
       sidebar.querySelectorAll('nav a[data-menu-key]').forEach(function(a){
@@ -1755,6 +1755,7 @@
       if(localRec){
         const compact = {
           code: localRec.code,
+          voucher: localRec.voucher || '',
           type: localRec.type || 'Venda',
           client: localRec.client || 'Consumidor final',
           vendor: localRec.vendor || 'Diego Miranda',
@@ -1806,6 +1807,7 @@
     };
 
     const code = String(sale.code || '3300');
+    const voucher = String(sale.voucher || '').trim() || 'Não informado';
     const docType = String(sale.type || 'Venda');
     const client = String(sale.client || 'Consumidor final');
     const vendor = String(sale.vendor || 'Diego Miranda');
@@ -1819,6 +1821,7 @@
           };
         })
       : [{ name: client, qty: 1, price: Number(sale.total || 0) }];
+    const totalQtyVal = rawItems.reduce(function(acc, it){ return acc + (Number(it.qty) || 0); }, 0);
     const totalVal = sale.total !== undefined
       ? Number(sale.total)
       : rawItems.reduce(function(acc, it){ return acc + (it.qty * it.price); }, 0);
@@ -1837,7 +1840,7 @@
     ctx.textAlign = 'right';
     ctx.fillStyle = '#243746';
     ctx.font = 'bold 20px Arial, sans-serif';
-    ctx.fillText('Protocolo: ' + code, W - marginX, y - 24);
+    ctx.fillText('Protocolo: ' + code + '   |   Voucher: ' + voucher, W - marginX, y - 24);
     ctx.font = '19px Arial, sans-serif';
     ctx.fillText('Tipo: ' + docType + '   |   Data: ' + saleDate, W - marginX, y + 4);
     ctx.textAlign = 'left';
@@ -1851,27 +1854,84 @@
     ctx.stroke();
 
     y += 42;
+    const secHeaderTitle = /or[cç]amento/i.test(docType) ? 'DADOS DO ORÇAMENTO' : ('DADOS DA ' + docType.toUpperCase());
     ctx.fillStyle = '#1b2886';
     ctx.font = 'bold 22px Arial, sans-serif';
-    ctx.fillText('DADOS DO CLIENTE', marginX, y);
+    ctx.fillText(secHeaderTitle, marginX, y);
     y += 10;
+
+    const cDetails = (function(cName){
+      const res = { phone: '-', email: '-', addressLines: ['-'] };
+      if (!cName) return res;
+      const rawStr = String(cName).trim();
+      const norm = rawStr.toLowerCase();
+      const cleanName = norm.replace(/^\d+\s*[-–|]\s*/, '').replace(/\s*\|\s*\d+$/, '').trim();
+      const codeMatch = rawStr.match(/^(\d+)\s*[-–|]/) || rawStr.match(/\|\s*(\d+)$/);
+      const targetCode = codeMatch ? String(codeMatch[1]).trim() : '';
+      const pools = [];
+      ['piremaxx_contatos', 'piremaxx_fornecedores', 'piremaxx_clientes_compras'].forEach(function(k){
+        try { const arr = JSON.parse(localStorage.getItem(k) || '[]'); if (Array.isArray(arr)) pools.push.apply(pools, arr); } catch(_){}
+      });
+      if (Array.isArray(window.importedContacts)) pools.push.apply(pools, window.importedContacts);
+      if (window.cloneData && Array.isArray(window.cloneData.contacts)) pools.push.apply(pools, window.cloneData.contacts);
+      const hit = pools.find(function(x){
+        if (!x || typeof x !== 'object') return false;
+        const dados = x.dados && typeof x.dados === 'object' ? x.dados : {};
+        const xCode = String(x.codigo || x.code || '').trim();
+        if (targetCode && xCode && xCode === targetCode) return true;
+        const cands = [x.nome, x.name, x.fantasia, x.fantasy, dados['Nome'], dados['Nome fantasia'], (x.name && x.fantasy) ? (x.name + ' - ' + x.fantasy) : '', (x.nome && x.fantasia) ? (x.nome + ' - ' + x.fantasia) : ''].map(function(v){ return String(v || '').trim().toLowerCase(); }).filter(Boolean);
+        return cands.some(function(c){ return c === norm || c === cleanName || (cleanName.length >= 4 && (c.indexOf(cleanName) !== -1 || cleanName.indexOf(c) !== -1)); });
+      });
+      if (hit) {
+        const dados = hit.dados && typeof hit.dados === 'object' ? hit.dados : {};
+        const snapDados = hit.snap && Array.isArray(hit.snap.dados) ? hit.snap.dados : [];
+        const endObj = hit.endereco && typeof hit.endereco === 'object' ? hit.endereco : null;
+        const snapEnd = hit.snap && Array.isArray(hit.snap.endereco) ? hit.snap.endereco : [];
+        res.phone = String(hit.telefone || hit.celular || hit.fones || hit.phones || hit.phone || dados['Telefone(s)'] || dados['Telefone'] || (Array.isArray(hit.telefones) ? hit.telefones.filter(Boolean).join(' / ') : '') || snapDados[4] || '-').trim() || '-';
+        res.email = String(hit.email || dados['E-mail(s)'] || dados['E-mail'] || (Array.isArray(hit.emails) ? hit.emails.filter(Boolean).join(' / ') : '') || snapDados[5] || '-').trim() || '-';
+        const street = String((typeof hit.endereco === 'string' ? hit.endereco : '') || (endObj && (endObj['Endereço'] || endObj.endereco || endObj.logradouro)) || hit.address || snapEnd[3] || '').trim();
+        const num = String(hit.numero || hit.number || (endObj && (endObj['Número'] || endObj.numero)) || snapEnd[4] || '').trim();
+        const comp = String(hit.complemento || hit.complement || (endObj && (endObj['Complemento'] || endObj.complemento)) || snapEnd[5] || '').trim();
+        const bairro = String(hit.bairro || hit.neighborhood || (endObj && (endObj['Bairro'] || endObj.bairro)) || snapEnd[6] || '').trim();
+        const cidade = String(hit.cidade || hit.city || (endObj && (endObj['Cidade'] || endObj.cidade)) || snapEnd[2] || '').trim();
+        const uf = String(hit.uf || hit.estado || hit.state || (endObj && (endObj['Estado'] || endObj.estado || endObj.uf)) || snapEnd[1] || '').trim();
+        const cep = String(hit.cep || hit.zip || (endObj && (endObj['CEP'] || endObj.cep)) || snapEnd[0] || '').trim();
+        let l1 = street;
+        if (num) l1 = l1 ? (l1 + ', ' + num) : num;
+        if (comp) l1 = l1 ? (l1 + ' - ' + comp) : comp;
+        let l3 = (cidade && uf) ? (cidade + ' - ' + uf) : (cidade || uf);
+        if (cep) l3 = l3 ? (l3 + ' - CEP ' + cep) : ('CEP ' + cep);
+        const lines = [l1, bairro, l3].filter(Boolean);
+        if (lines.length) res.addressLines = lines;
+      }
+      return res;
+    })(client);
+
+    const boxH = 158 + Math.max(0, (cDetails.addressLines.length - 1) * 24);
     ctx.fillStyle = '#f6f8fb';
-    ctx.fillRect(marginX, y, contentW, 82);
+    ctx.fillRect(marginX, y, contentW, boxH);
     ctx.strokeStyle = '#d8dee1';
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(marginX, y, contentW, 82);
+    ctx.strokeRect(marginX, y, contentW, boxH);
 
-    ctx.fillStyle = '#243746';
-    ctx.font = 'bold 20px Arial, sans-serif';
-    ctx.fillText('Cliente: ', marginX + 18, y + 32);
-    ctx.font = '20px Arial, sans-serif';
-    ctx.fillText(client, marginX + 102, y + 32);
-    ctx.font = 'bold 20px Arial, sans-serif';
-    ctx.fillText('Vendedor: ', marginX + 18, y + 64);
-    ctx.font = '20px Arial, sans-serif';
-    ctx.fillText(vendor, marginX + 125, y + 64);
+    const rightColX = marginX + Math.round(contentW * 0.62);
+    ctx.fillStyle = '#111111';
+    ctx.font = '19px Arial, sans-serif';
+    ctx.fillText('Cliente: ' + client, marginX + 18, y + 30);
+    ctx.fillText('Telefone: ' + cDetails.phone, marginX + 18, y + 58);
+    ctx.fillText('E-mail: ' + cDetails.email, marginX + 18, y + 86);
+    ctx.fillText('Endereço: ' + (cDetails.addressLines[0] || '-'), marginX + 18, y + 114);
+    for (let ai = 1; ai < cDetails.addressLines.length; ai++) {
+      ctx.fillText(cDetails.addressLines[ai], marginX + 18, y + 114 + ai * 24);
+    }
 
-    y += 122;
+    ctx.fillText('Data: ' + saleDate, rightColX, y + 30);
+    ctx.fillText('Situação: ' + String(sale.status || docType), rightColX, y + 58);
+    ctx.fillText('Vendedor: ' + vendor, rightColX, y + 86);
+    ctx.fillText('Voucher: ' + voucher, rightColX, y + 114);
+    ctx.fillText('Quantidade Total: ' + totalQtyVal + ' un.', rightColX, y + 140);
+
+    y += boxH + 34;
     ctx.fillStyle = '#1b2886';
     ctx.font = 'bold 22px Arial, sans-serif';
     ctx.fillText('ITENS DO PEDIDO (#' + code + ')', marginX, y);
@@ -1919,8 +1979,8 @@
     y += 38;
     ctx.textAlign = 'right';
     ctx.fillStyle = '#1b2886';
-    ctx.font = 'bold 28px Arial, sans-serif';
-    ctx.fillText('Total: ' + fmtMoney(totalVal), W - marginX, y);
+    ctx.font = 'bold 24px Arial, sans-serif';
+    ctx.fillText('Quantidade Total: ' + totalQtyVal + ' produto(s)   |   Total: ' + fmtMoney(totalVal), W - marginX, y);
     ctx.textAlign = 'left';
 
     y += 44;
@@ -2507,8 +2567,56 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
         font-size: 10.5px;
         color: #546a7b;
       }
+      .pmx-uploaded-print-logo {
+        max-width: 170px !important;
+        max-height: 70px !important;
+        object-fit: contain !important;
+        display: block !important;
+        border: 1px solid #d8dee1;
+        border-radius: 3px;
+        background: #fff;
+        padding: 3px 6px;
+        flex-shrink: 0;
+      }
+      .pmx-print-brand-wrap {
+        display: flex !important;
+        align-items: center !important;
+        gap: 14px !important;
+      }
+      body.pmx-print-mode-egestor .piremaxx-print-bg {
+        display: none !important;
+      }
+      body.pmx-print-mode-egestor .pmx-frame-top {
+        height: 12mm !important;
+      }
+      body.pmx-print-mode-egestor .pmx-frame-bottom {
+        height: 10mm !important;
+      }
     </style>
   `;
+
+  function getSavedPrintBrandConfig() {
+    let cfg = {
+      logomarca: 'public/logo-impressao-egestor.png',
+      modoImpressao: 'egestor',
+      cabecalho: 'PIREMAXX PNEUS\nRua Ourique 261 - Penha Circular\nContato: (21) 38811891\nCEP: 21011-130'
+    };
+    try {
+      const raw = localStorage.getItem('piremaxx_config_geral');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') cfg = Object.assign({}, cfg, parsed);
+      }
+    } catch (e) {}
+    try {
+      const dedicated = localStorage.getItem('piremaxx_logomarca_impressao');
+      if (dedicated && (!cfg.logomarca || cfg.logomarca === 'public/logo-impressao-egestor.png')) {
+        cfg.logomarca = dedicated;
+      }
+    } catch (e) {}
+    return cfg;
+  }
+  window.getSavedPrintBrandConfig = getSavedPrintBrandConfig;
 
   const nativeWindowOpen = window.open;
   window.open = function(url){
@@ -2534,7 +2642,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
       let rawPrint = win.print ? win.print.bind(win) : null;
       win.print = function(){
         const bg = win.document && win.document.querySelector('.piremaxx-print-bg');
-        if(bg && !bg.complete){
+        if(bg && bg.offsetParent !== null && !bg.complete){
           bg.addEventListener('load', function(){ if(rawPrint) rawPrint(); }, { once: true });
           bg.addEventListener('error', function(){ if(rawPrint) rawPrint(); }, { once: true });
           return;
@@ -2543,17 +2651,49 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
       };
       win.document.write = function(html){
         let content = String(html || '');
+        const brandCfg = getSavedPrintBrandConfig();
+        const logoUrl = brandCfg.logomarca || 'public/logo-impressao-egestor.png';
+        const mode = brandCfg.modoImpressao || 'egestor';
+        const hasCustomLogo = logoUrl && logoUrl !== 'public/logo-impressao-egestor.png';
+        const showLogoInDoc = (mode === 'egestor' || mode === 'padronizado_com_logo' || hasCustomLogo);
+
         if(/<head[^>]*>/i.test(content)){
           content = content.replace(/<head[^>]*>/i, '$&' + popupLetterheadCSS);
         } else {
           content = popupLetterheadCSS + content;
         }
+
+        if (showLogoInDoc && !content.includes('pmx-uploaded-print-logo') && !content.includes('eg-logo-img') && !content.includes('std-uploaded-logo')) {
+          const safeLogo = String(logoUrl).replace(/"/g, '&quot;');
+          const logoImgTag = '<img class="pmx-uploaded-print-logo" src="' + safeLogo + '" alt="Logomarca">';
+          if (/<div class="doc-header-banner"[^>]*>\s*<div>/i.test(content)) {
+            content = content.replace(/<div class="doc-header-banner"([^>]*)>\s*<div>/gi, '<div class="doc-header-banner"$1><div class="pmx-print-brand-wrap">' + logoImgTag + '<div>');
+            content = content.replace(/(<div class="pmx-print-brand-wrap"><img[^>]+><div>[\s\S]*?<\/div>)/gi, '$1</div>');
+          } else if (/<div class="print-header"[^>]*>\s*<div>/i.test(content)) {
+            content = content.replace(/<div class="print-header"([^>]*)>\s*<div>/gi, '<div class="print-header"$1><div class="pmx-print-brand-wrap">' + logoImgTag + '<div>');
+            content = content.replace(/(<div class="pmx-print-brand-wrap"><img[^>]+><div>[\s\S]*?<\/div>)/gi, '$1</div>');
+          } else if (/<header[^>]*>\s*<div>/i.test(content)) {
+            content = content.replace(/<header([^>]*)>\s*<div>/gi, '<header$1><div class="pmx-print-brand-wrap">' + logoImgTag + '<div>');
+            content = content.replace(/(<div class="pmx-print-brand-wrap"><img[^>]+><div>[\s\S]*?<\/div>)/gi, '$1</div>');
+          } else if (/<header[^>]*>\s*<div class="logo">/i.test(content)) {
+            content = content.replace(/<header([^>]*)>\s*(<div class="logo">[\s\S]*?<\/div>)/gi, '<header$1><div class="pmx-print-brand-wrap">' + logoImgTag + '$2</div>');
+          }
+        }
+
+        const bodyClassAttr = mode === 'egestor' ? ' class="pmx-print-mode-egestor"' : '';
         const frameOpen = '<img class="piremaxx-print-bg" src="' + BG_URL + '" alt=""><table class="pmx-print-frame"><thead><tr><td><div class="pmx-frame-top"></div></td></tr></thead><tfoot><tr><td><div class="pmx-frame-bottom"></div></td></tr></tfoot><tbody><tr><td class="pmx-frame-cell">';
         const frameClose = '</td></tr></tbody></table>';
         if(/<body[^>]*>/i.test(content)){
-          content = content.replace(/<body[^>]*>/i, '$&' + frameOpen);
+          if (mode === 'egestor') {
+            content = content.replace(/<body([^>]*)>/i, function(m, attrs) {
+              if (/class=/i.test(attrs)) return '<body' + attrs.replace(/class=["']([^"']*)["']/i, 'class="$1 pmx-print-mode-egestor"') + '>' + frameOpen;
+              return '<body' + attrs + ' class="pmx-print-mode-egestor">' + frameOpen;
+            });
+          } else {
+            content = content.replace(/<body[^>]*>/i, '$&' + frameOpen);
+          }
         } else {
-          content = frameOpen + content;
+          content = '<body' + bodyClassAttr + '>' + frameOpen + content;
         }
         if(/<\/body>/i.test(content)){
           content = content.replace(/<\/body>/i, frameClose + '</body>');
@@ -2574,7 +2714,12 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
     }
     const now = new Date();
     const dateStr = now.toLocaleDateString('pt-BR') + ' às ' + now.toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'});
-    w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${escHtml(title)} - Piremaxx Pneus</title></head><body><div class="doc-header-banner"><h1>${escHtml(title)}</h1><div class="doc-header-meta"><b>PIREMAXX PNEUS</b><br>Emitido em: ${dateStr}</div></div>${bodyHtml}<div class="doc-footer-sign"><span>Documento oficial emitido pelo Sistema Gestão Piremaxx Pneus</span><span>Rua Ourique 261 - Penha Circular · Tel: (21) 3881-1891</span></div><script>window.onload=function(){window.print()}<\/script></body></html>`);
+    const brandCfg = getSavedPrintBrandConfig();
+    const logoUrl = brandCfg.logomarca || 'public/logo-impressao-egestor.png';
+    const hasCustomLogo = logoUrl && logoUrl !== 'public/logo-impressao-egestor.png';
+    const showLogo = (brandCfg.modoImpressao === 'egestor' || brandCfg.modoImpressao === 'padronizado_com_logo' || hasCustomLogo);
+    const logoHtml = showLogo ? `<img class="pmx-uploaded-print-logo" src="${escHtml(logoUrl)}" alt="Logomarca">` : '';
+    w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${escHtml(title)} - Piremaxx Pneus</title></head><body><div class="doc-header-banner"><div class="pmx-print-brand-wrap">${logoHtml}<div><h1>${escHtml(title)}</h1></div></div><div class="doc-header-meta"><b>PIREMAXX PNEUS</b><br>Emitido em: ${dateStr}</div></div>${bodyHtml}<div class="doc-footer-sign"><span>Documento oficial emitido pelo Sistema Gestão Piremaxx Pneus</span><span>Rua Ourique 261 - Penha Circular · Tel: (21) 3881-1891</span></div><script>window.onload=function(){window.print()}<\/script></body></html>`);
     w.document.close();
   };
 
@@ -2648,7 +2793,10 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
     'returnReceivableAdjustments',
     'piremaxx_usuarios',
     'piremaxx_avatares',
-    'piremaxx_config_geral'
+    'piremaxx_config_geral',
+    'piremaxx_logomarca_impressao',
+    'piremaxx_frota',
+    'piremaxx_gcr_api_config'
   ];
 
   const origSetItem = Storage.prototype.setItem.bind(localStorage);
@@ -3009,6 +3157,62 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
                 toPush['piremaxx_usuarios'] = localVal;
               }
             } catch (e) {}
+            return;
+          }
+          if (k === 'piremaxx_config_geral') {
+            try {
+              const locCfg = localVal ? JSON.parse(localVal) : null;
+              const srvCfg = serverVal ? JSON.parse(serverVal) : null;
+              if (locCfg && srvCfg) {
+                const locTs = String(locCfg.updatedAt || '');
+                const srvTs = String(srvCfg.updatedAt || '');
+                const locHasCustomLogo = String(locCfg.logomarca || '').startsWith('data:image/');
+                const srvHasCustomLogo = String(srvCfg.logomarca || '').startsWith('data:image/');
+                let chosen = srvCfg;
+                if (locTs && srvTs) {
+                  chosen = locTs >= srvTs ? locCfg : srvCfg;
+                } else if (locHasCustomLogo && !srvHasCustomLogo) {
+                  chosen = locCfg;
+                } else if (srvHasCustomLogo && !locHasCustomLogo) {
+                  chosen = srvCfg;
+                } else {
+                  chosen = Object.assign({}, srvCfg, locCfg);
+                }
+                if (!String(chosen.logomarca || '').startsWith('data:image/')) {
+                  if (locHasCustomLogo) chosen.logomarca = locCfg.logomarca;
+                  else if (srvHasCustomLogo) chosen.logomarca = srvCfg.logomarca;
+                }
+                const chosenStr = JSON.stringify(chosen);
+                if (localVal !== chosenStr) {
+                  origSetItem('piremaxx_config_geral', chosenStr);
+                  if (chosen.logomarca) origSetItem('piremaxx_logomarca_impressao', chosen.logomarca);
+                  updatedAny = true;
+                  if (typeof window.reloadGeneralConfigUI === 'function') window.reloadGeneralConfigUI();
+                }
+                if (serverVal !== chosenStr) {
+                  toPush['piremaxx_config_geral'] = chosenStr;
+                  if (chosen.logomarca) toPush['piremaxx_logomarca_impressao'] = chosen.logomarca;
+                }
+              } else if (srvCfg && !locCfg) {
+                origSetItem('piremaxx_config_geral', serverVal);
+                if (srvCfg.logomarca) origSetItem('piremaxx_logomarca_impressao', srvCfg.logomarca);
+                updatedAny = true;
+                if (typeof window.reloadGeneralConfigUI === 'function') window.reloadGeneralConfigUI();
+              } else if (locCfg && !srvCfg) {
+                toPush['piremaxx_config_geral'] = localVal;
+                if (locCfg.logomarca) toPush['piremaxx_logomarca_impressao'] = locCfg.logomarca;
+              }
+            } catch (e) {}
+            return;
+          }
+          if (k === 'piremaxx_logomarca_impressao') {
+            if (localVal && localVal.startsWith('data:image/')) {
+              if (serverVal !== localVal) toPush['piremaxx_logomarca_impressao'] = localVal;
+            } else if (serverVal && serverVal.startsWith('data:image/')) {
+              origSetItem('piremaxx_logomarca_impressao', serverVal);
+              updatedAny = true;
+              if (typeof window.reloadGeneralConfigUI === 'function') window.reloadGeneralConfigUI();
+            }
             return;
           }
           if (k === 'piremaxx_compradores' && serverVal === '[]') {
@@ -3569,7 +3773,10 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
     'piremaxx_stock_ledger',
     'piremaxx_usuarios',
     'piremaxx_avatares',
-    'piremaxx_config_geral'
+    'piremaxx_config_geral',
+    'piremaxx_logomarca_impressao',
+    'piremaxx_frota',
+    'piremaxx_gcr_api_config'
   ];
 
   function ensureBackupModalStyles() {

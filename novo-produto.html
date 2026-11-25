@@ -58,7 +58,7 @@ body{margin:0;background:#f5f5f5;color:#526e7b;font:12px Arial,sans-serif}
 .money span{width:29px;height:28px;border:1px solid #c9d0d3;border-radius:3px 0 0 3px;text-align:center;line-height:26px;background:#f7f7f7;color:#55707c;flex-shrink:0}
 .money input{border-radius:0 3px 3px 0}
 
-.stock-grid{display:grid;grid-template-columns:140px 1.5fr 1.5fr;gap:24px;align-items:end}
+.stock-grid{display:grid;grid-template-columns:140px 1fr 1fr 1fr;gap:20px;align-items:end}
 .notes{margin:0 0 18px}
 .notes textarea{height:54px;resize:vertical}
 
@@ -273,10 +273,17 @@ body{margin:0;background:#f5f5f5;color:#526e7b;font:12px Arial,sans-serif}
             <div class="switch on" id="stockSwitch">Sim<i></i></div>
           </div>
           <div class="field">
-            <label for="stock">Estoque Atual</label>
+            <label for="stock">Estoque Principal (Atual)</label>
             <div class="combo">
               <button type="button" tabindex="-1">☷</button>
               <input id="stock" inputmode="numeric" placeholder="0">
+            </div>
+          </div>
+          <div class="field">
+            <label for="usedStock" style="color:#0d7a73;font-weight:bold">Estoque Pneus Usados</label>
+            <div class="combo">
+              <button type="button" tabindex="-1" style="background:#e7f6f5;color:#0d7a73;border-color:#88cfc9">♻</button>
+              <input id="usedStock" inputmode="numeric" placeholder="0" style="border-color:#88cfc9;background:#f7fcfb;font-weight:bold;color:#0d7a73">
             </div>
           </div>
           <div class="field">
@@ -995,6 +1002,13 @@ body{margin:0;background:#f5f5f5;color:#526e7b;font:12px Arial,sans-serif}
       document.getElementById('cost').value = p.cost != null ? String(p.cost).replace('.', ',') : '';
       document.getElementById('salePrice').value = p.price != null ? String(p.price).replace('.', ',') : '';
       document.getElementById('stock').value = p.stock != null ? p.stock : '0';
+      let usedMap = {};
+      try { usedMap = JSON.parse(localStorage.getItem('piremaxx_estoque_usados') || '{}') || {}; } catch(e){}
+      const cKey = String(p.code || '').trim().toLowerCase();
+      const nKey = String(p.name || '').trim().toLowerCase();
+      const resolvedUsed = p.usedStock != null ? p.usedStock : (p.estoqueUsado != null ? p.estoqueUsado : (usedMap[cKey] != null ? usedMap[cKey] : (usedMap[nKey] != null ? usedMap[nKey] : '0')));
+      const usedStockInput = document.getElementById('usedStock');
+      if (usedStockInput) usedStockInput.value = resolvedUsed;
       document.getElementById('minStock').value = p.minStock != null ? p.minStock : '0';
       document.getElementById('notes').value = p.notes || '';
       updateMargin();
@@ -1079,7 +1093,15 @@ body{margin:0;background:#f5f5f5;color:#526e7b;font:12px Arial,sans-serif}
     const costVal = parseFloat((document.getElementById('cost').value || '').replace(/\./g, '').replace(',', '.')) || 0;
     const priceVal = parseFloat((document.getElementById('salePrice').value || '').replace(/\./g, '').replace(',', '.')) || 0;
     const stockVal = parseFloat((document.getElementById('stock').value || '').replace(/\./g, '').replace(',', '.')) || 0;
+    const usedStockVal = parseFloat((document.getElementById('usedStock')?.value || '').replace(/\./g, '').replace(',', '.')) || 0;
     const minStockVal = parseFloat((document.getElementById('minStock').value || '').replace(/\./g, '').replace(',', '.')) || 0;
+
+    try {
+      const usedMap = JSON.parse(localStorage.getItem('piremaxx_estoque_usados') || '{}') || {};
+      if (code) usedMap[String(code).trim().toLowerCase()] = usedStockVal;
+      if (name) usedMap[String(name).trim().toLowerCase()] = usedStockVal;
+      localStorage.setItem('piremaxx_estoque_usados', JSON.stringify(usedMap));
+    } catch(e){}
 
     const productData = {
       code: code,
@@ -1092,6 +1114,7 @@ body{margin:0;background:#f5f5f5;color:#526e7b;font:12px Arial,sans-serif}
       cost: costVal,
       price: priceVal,
       stock: stockVal,
+      usedStock: usedStockVal,
       minStock: minStockVal,
       archived: document.getElementById('archiveSwitch').firstChild.nodeValue === 'Sim',
 
