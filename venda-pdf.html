@@ -668,9 +668,8 @@
         '</tr>';
       }).join('');
 
-      const defaultNotes = `RECEBI ${docType.toUpperCase()} Nº ${sale.code || ''}${sale.voucher ? ' (VOUCHER Nº ' + sale.voucher + ')' : ''}\n\n\nDATA: _____ / ______ / ______\n\n\nASS.:`;
+      const defaultNotes = `RECEBI ${docType.toUpperCase()} Nº ${sale.code || ''}\n\n\nDATA: _____ / ______ / ______\n\n\nASS.:`;
       const rawNotes = String(sale.notes || sale.observations || '').trim() || defaultNotes;
-      const voucherText = String(sale.voucher || '').trim() || 'Não informado';
       const addrHtml = cInfo.address ? esc(cInfo.address).replace(/\n/g, '<br>') : '-';
 
       document.getElementById('doc').innerHTML =
@@ -681,7 +680,6 @@
           '</div>' +
           '<div class="eg-doc-title" style="text-align:right">' +
             esc(docType) + ' número ' + esc(sale.code || '') +
-            '<div style="font-size:13.5px;color:#0f766e;font-weight:bold;margin-top:4px">Voucher (Talão): ' + esc(voucherText) + '</div>' +
           '</div>' +
         '</div>' +
         '<div class="eg-section-title">' + esc(sectionHeaderLabel) + '</div>' +
@@ -696,7 +694,6 @@
             'Data: ' + esc(fmtDate(sale.date)) + '<br>' +
             'Situação: ' + esc(sale.status || docType) + '<br>' +
             'Vendedor: ' + esc(sale.vendor || 'Diego Miranda') + '<br>' +
-            'Voucher: ' + esc(voucherText) + '<br>' +
             'Quantidade Total: ' + totalQty + ' un.' +
           '</div>' +
         '</div>' +
@@ -773,7 +770,6 @@
       ? '<img class="std-uploaded-logo" src="' + esc(logoSrc) + '" alt="Logomarca">'
       : '';
     const stdTotalQty = its.reduce((acc, x) => acc + (Number(x.qty ?? x.quantity ?? 1) || 0), 0);
-    const stdVoucher = String(sale.voucher || '').trim() || 'Não informado';
     const stdAddrHtml = cInfo.address ? esc(cInfo.address).replace(/\n/g, '<br>') : '-';
 
     document.getElementById('doc').innerHTML =
@@ -782,7 +778,7 @@
           optionalLogoHtml +
           '<div class="logo">' + esc(docType) + ' #' + esc(sale.code || '') + '<small>' + (cfgCabecalhoInline || 'PIREMAXX PNEUS · Piremaxx Gestor') + '</small></div>' +
         '</div>' +
-        '<div><b>Protocolo:</b> ' + esc(sale.code || '') + '<br><b>Nº do Voucher (Talão):</b> ' + esc(stdVoucher) + '<br><b>Tipo:</b> ' + esc(docType) + '<br><b>Data:</b> ' + esc(fmtDate(sale.date)) + '</div>' +
+        '<div><b>Protocolo:</b> ' + esc(sale.code || '') + '<br><b>Tipo:</b> ' + esc(docType) + '<br><b>Data:</b> ' + esc(fmtDate(sale.date)) + '</div>' +
       '</header>' +
       '<h2 class="std-h2">' + esc(sectionHeaderLabel) + '</h2>' +
       '<div class="eg-sale-info-grid" style="margin:8px 0 14px">' +
@@ -796,7 +792,6 @@
           'Data: ' + esc(fmtDate(sale.date)) + '<br>' +
           'Situação: ' + esc(sale.status || docType) + '<br>' +
           'Vendedor: ' + esc(sale.vendor || 'Diego Miranda') + '<br>' +
-          'Voucher: ' + esc(stdVoucher) + '<br>' +
           'Quantidade Total: ' + stdTotalQty + ' un.' +
         '</div>' +
       '</div>' +

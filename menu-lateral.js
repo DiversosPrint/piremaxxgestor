@@ -997,7 +997,7 @@
           body.pix-page main{padding-top:98px!important}
           body main>.topbar,body main>.products-topbar{position:fixed!important;left:0!important;top:0!important;width:100%!important;height:49px!important;min-height:49px!important;padding:0 10px!important;z-index:85!important;background-color:#0d315e!important;background-image:url("public/images/topo-textura-automotiva.svg?v=2")!important;background-position:center center!important;background-repeat:no-repeat!important;background-size:cover!important;display:flex!important;align-items:center!important;overflow:visible!important}
           body main>.titlebar,body main>.clients-title,body main>.purchase-header,body main>.dashboard-title,body main>.finance-title,body main>.fleet-title,body main>.products-title,body main>.reports-title,body main>.config-title,body.pix-page main>.pix-title{position:fixed!important;left:143px!important;top:49px!important;width:calc(100% - 143px)!important;height:49px!important;min-height:49px!important;z-index:80!important;background-color:#5e7d89!important;background-image:none!important;opacity:1!important}
-          body .finance-form-overlay,body .transfer-form-overlay,body .recurrence-form-overlay,body .receipt-form-overlay,body .receipt-history-overlay,body .conciliation-upload-overlay,body .new-purchase,body .stock-adjust-modal,body .account-modal,body .user-modal-overlay{left:143px!important;top:49px!important;right:0!important;bottom:0!important;width:calc(100% - 143px)!important;height:calc(100vh - 49px)!important;z-index:82!important}
+          body .finance-form-overlay,body .transfer-form-overlay,body .recurrence-form-overlay,body .receipt-form-overlay,body .receipt-history-overlay,body .conciliation-upload-overlay,body .stock-adjust-modal,body .account-modal,body .user-modal-overlay{left:143px!important;top:49px!important;right:0!important;bottom:0!important;width:calc(100% - 143px)!important;height:calc(100vh - 49px)!important;z-index:82!important}
           body main>.sales-content:before{content:"";position:fixed;left:143px;top:98px;width:calc(100% - 143px);height:117px;background:#f2f3f4;z-index:33;pointer-events:none}
           body main>.sales-content>.tabs{position:fixed!important;left:143px!important;top:122px!important;width:calc(100% - 143px)!important;height:38px!important;z-index:34!important;background:#f2f3f4!important}
           body main>.sales-content>.toolbar{position:fixed!important;left:143px!important;top:160px!important;width:calc(100% - 143px)!important;height:55px!important;z-index:34!important;background:#f2f3f4!important}
@@ -1586,7 +1586,6 @@
           html body .receipt-form-overlay,
           html body .receipt-history-overlay,
           html body .conciliation-upload-overlay,
-          html body .new-purchase,
           html body .stock-adjust-modal,
           html body .account-modal,
           html body .user-modal-overlay {
@@ -1599,6 +1598,8 @@
           }
           html body #newSale,
           html body .new-sale,
+          html body #newPurchase,
+          html body .new-purchase,
           html body .return-wizard {
             position:relative!important;
             left:0!important;
@@ -1612,6 +1613,8 @@
             box-sizing:border-box!important;
           }
           html body #newSale .actions,
+          html body #newPurchase .purchase-actions,
+          html body .new-purchase .purchase-actions,
           html body .return-wizard .return-actions,
           html body .new-client .actions,
           html body .buyer-actions {
@@ -1631,15 +1634,29 @@
             box-sizing:border-box!important;
           }
           html body .cart-head,
-          html body .finance-head { display:none!important; }
-          html body .cart-row,
-          html body .installment {
-            grid-template-columns:1fr 1fr!important;
-            gap:8px!important;
-            padding:8px 0!important;
-            border-bottom:1px solid #e3e8eb!important;
+          html body .product-head {
+            display:block!important;
+            background:#d9d9d9!important;
+            color:#587383!important;
+            font-size:10.5px!important;
+            font-weight:600!important;
+            padding:7px 10px!important;
           }
-          html body .cart-row .product-wrap {
+          html body .cart-head span:nth-child(n+2),
+          html body .product-head span:nth-child(n+2),
+          html body .finance-head,
+          html body .finance-head-purchase { display:none!important; }
+          html body .cart-row,
+          html body .purchase-product,
+          html body .installment,
+          html body .finance-row-purchase {
+            grid-template-columns:1fr 1fr!important;
+            gap:6px 8px!important;
+            padding:10px!important;
+            border-bottom:1px solid #d8dfe5!important;
+          }
+          html body .cart-row .product-wrap,
+          html body .purchase-product input:first-of-type {
             grid-column:1 / -1!important;
           }
         }
@@ -2641,6 +2658,13 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
       const nativeWrite = win.document.write.bind(win.document);
       let rawPrint = win.print ? win.print.bind(win) : null;
       win.print = function(){
+        // Compras precisam abrir primeiro a tela com o seletor de layout.
+        // O onload legado chama window.print() automaticamente; ignore apenas essa chamada.
+        const purchasePrintButton = win.document && win.document.activeElement && win.document.activeElement.closest && win.document.activeElement.closest('.purchase-pdf-toolbar');
+        if(win.document && win.document.querySelector('.purchase-pdf-toolbar') && !win.__purchasePrintRequested && !purchasePrintButton){
+          return;
+        }
+        win.__purchasePrintRequested = false;
         const bg = win.document && win.document.querySelector('.piremaxx-print-bg');
         if(bg && bg.offsetParent !== null && !bg.complete){
           bg.addEventListener('load', function(){ if(rawPrint) rawPrint(); }, { once: true });
@@ -2656,6 +2680,18 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
         const mode = brandCfg.modoImpressao || 'egestor';
         const hasCustomLogo = logoUrl && logoUrl !== 'public/logo-impressao-egestor.png';
         const showLogoInDoc = (mode === 'egestor' || mode === 'padronizado_com_logo' || hasCustomLogo);
+
+        // A impressão de compras possui uma rotina própria no formulário e outra na listagem.
+        // Injeta a mesma barra de layouts em qualquer uma das duas janelas.
+        const isPurchasePrint = /<title[^>]*>[^<]*(?:Compra|Compras)|(?:Ordem de Compra|DADOS DA COMPRA|RELAT[ÓO]RIO DE COMPRAS)/i.test(content);
+        if(isPurchasePrint && !content.includes('purchase-pdf-toolbar')){
+          const purchaseToolbarStyle = '<style>.purchase-pdf-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#173b70;color:#fff;padding:10px 16px;font:13px Arial,sans-serif;position:sticky;top:0;z-index:20;box-shadow:0 2px 8px rgba(0,0,0,.2)}.purchase-pdf-toolbar>strong{font-size:15px}.purchase-pdf-badge{background:#3c6090;border-radius:4px;padding:4px 8px;font-size:11px;margin-right:auto}.purchase-pdf-actions{display:flex;align-items:center;gap:8px}.purchase-pdf-actions select{height:34px;min-width:380px;background:#173b70;color:#fff;border:1px solid #86a0c3;border-radius:4px;padding:0 10px}.purchase-pdf-actions button{height:34px;border:0;border-radius:5px;padding:0 14px;font-weight:bold;cursor:pointer}.purchase-pdf-download{background:#2b9348;color:#fff}.purchase-pdf-print{background:#fff;color:#17366f}@media print{.purchase-pdf-toolbar{display:none!important}}</style>';
+          const purchaseToolbarSalesStyle = '<style>.purchase-pdf-toolbar{background:linear-gradient(135deg,#0d315e 0%,#17366f 100%);padding:10px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;box-shadow:0 3px 12px rgba(9,30,66,.3)}.purchase-pdf-badge{background:rgba(255,255,255,.14);color:#b8d4ff;padding:4px 9px;border-radius:6px;font-size:11px;font-weight:600}.purchase-pdf-actions{flex-wrap:wrap}.purchase-pdf-actions select{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);border-radius:6px;color:#fff;font-size:12px;font-weight:600}.purchase-pdf-actions select option{background:#0d315e;color:#fff}.purchase-pdf-actions button{border-radius:6px;font-size:12.5px}.purchase-pdf-download{background:#2b9348}.purchase-pdf-print{background:#fff;color:#17366f}@media print{.purchase-pdf-toolbar{display:none!important}}</style>';
+          const purchaseToolbarScript = '<script>document.addEventListener("change",function(e){var s=e.target;if(!s||s.id!=="purchasePrintStyle")return;var m=s.value;document.body.dataset.printMode=m;document.body.classList.toggle("pmx-print-mode-egestor",m==="egestor");document.querySelectorAll(".pmx-uploaded-print-logo").forEach(function(x){x.style.display=m==="padronizado"?"none":""});document.querySelectorAll(".piremaxx-print-bg").forEach(function(x){x.style.display=m==="egestor"?"none":""});try{var c=JSON.parse(localStorage.getItem("piremaxx_config_geral")||"{}");c.modoImpressao=m;localStorage.setItem("piremaxx_config_geral",JSON.stringify(c))}catch(e){}});<\/script>';
+          const purchaseToolbar = '<div class="purchase-pdf-toolbar"><strong>PIREMAXX PNEUS</strong><span class="purchase-pdf-badge">Piremaxx Gestor</span><div class="purchase-pdf-actions"><select id="purchasePrintStyle" title="Alternar modelo de cabeçalho e logomarca" onchange="document.body.dataset.printMode=this.value"><option value="egestor"'+(mode==='egestor'?' selected':'')+'>📄 Layout PDF Piremaxx Gestor (Com Logomarca enviada)</option><option value="padronizado_com_logo"'+(mode==='padronizado_com_logo'?' selected':'')+'>🏛️ Papel Timbrado Padronizado + Logomarca</option><option value="padronizado"'+(mode==='padronizado'?' selected':'')+'>🏛️ Papel Timbrado Padronizado (Sem repetir logo)</option></select><button type="button" class="purchase-pdf-download" onclick="window.print()">⬇ Baixar PDF</button><button type="button" class="purchase-pdf-print" onclick="window.print()">🖨 Imprimir / Salvar PDF</button></div></div>';
+          const purchaseToolbarWithPrintFlag = purchaseToolbar.replace(/onclick="window\.print\(\)"/g, 'onclick="window.__purchasePrintRequested=true;window.print()"');
+          content = purchaseToolbarStyle + purchaseToolbarSalesStyle + content.replace(/<body([^>]*)>/i, '$&' + purchaseToolbarWithPrintFlag).replace(/<\/body>/i, purchaseToolbarScript + '</body>');
+        }
 
         if(/<head[^>]*>/i.test(content)){
           content = content.replace(/<head[^>]*>/i, '$&' + popupLetterheadCSS);

@@ -349,7 +349,7 @@ function closeAllProductListsExcept(activeIdx){
     other.showAllProducts=false;
   });
 }
-function renderItems(){const usedMode=isUsedTiresSaleMode();refreshCatalogProducts(usedMode);document.getElementById('items').innerHTML=items.map((x,i)=>'<div class="cart-row'+(x.focused?' dropdown-open':'')+'"><div class="product-wrap"><input tabindex="0" placeholder="Adicionar item" value="'+x.name+'" onfocus="productFocus('+i+')" onclick="productClick('+i+')" oninput="productInput('+i+',this.value)" onkeydown="productKeydown(event,'+i+')">'+(x.focused?'<div class="product-list">'+products.filter(p=>x.showAllProducts||p[0].toLowerCase().includes(x.name.toLowerCase())).map((p,j)=>{const stBadge=usedMode?(' · Est. Usados: '+(p[3]??0)):(p[4]?(' · Est.: '+(p[3]??0)):'');return '<button tabindex="0" type="button" class="'+(Number(x.activeIndex||0)===j?'active':'')+'" aria-selected="'+(Number(x.activeIndex||0)===j?'true':'false')+'" onfocus="productOptionFocus('+i+','+j+')" onkeydown="productOptionKeydown(event,'+i+','+j+')" onclick="chooseProduct('+i+',\''+p[0]+'\','+p[2]+',\''+p[1]+'\')">'+p[0]+' <small>cód. '+p[1]+' · R$ '+p[2].toFixed(2).replace('.',',')+stBadge+'</small></button>'}).join('')+'</div>':'')+'</div><input tabindex="0" type="number" min="0" step=".01" value="'+x.price+'" oninput="updateItem('+i+',\'price\',this.value)"><input tabindex="0" type="number" min="0" step="1" value="'+x.qty+'" oninput="updateItem('+i+',\'qty\',this.value)"><span>R$ 0,00</span><span>'+money(x.price*x.qty)+' <button tabindex="0" type="button" class="item-remove" title="Excluir item" aria-label="Excluir item" onclick="removeCartItem('+i+')"><img src="public/icons/icons8-remove-48.png" alt="Excluir item" class="local-action-icon"></button></span></div>').join('');refresh()}
+function renderItems(){const usedMode=isUsedTiresSaleMode();refreshCatalogProducts(usedMode);document.getElementById('items').innerHTML=items.map((x,i)=>'<div class="cart-row'+(x.focused?' dropdown-open':'')+'"><div class="product-wrap"><input tabindex="0" placeholder="Adicionar item" value="'+x.name+'" onfocus="productFocus('+i+')" onclick="productClick('+i+')" oninput="productInput('+i+',this.value)" onkeydown="productKeydown(event,'+i+')">'+(x.focused?'<div class="product-list">'+products.filter(p=>x.showAllProducts||p[0].toLowerCase().includes(x.name.toLowerCase())).map((p,j)=>{const stBadge=usedMode?(' · Est. Usados: '+(p[3]??0)):(p[4]?(' · Est.: '+(p[3]??0)):'');return '<button tabindex="0" type="button" class="'+(Number(x.activeIndex||0)===j?'active':'')+'" aria-selected="'+(Number(x.activeIndex||0)===j?'true':'false')+'" onfocus="productOptionFocus('+i+','+j+')" onkeydown="productOptionKeydown(event,'+i+','+j+')" onclick="chooseProduct('+i+',\''+p[0]+'\','+p[2]+',\''+p[1]+'\')">'+p[0]+' <small>cód. '+p[1]+' · R$ '+p[2].toFixed(2).replace('.',',')+stBadge+'</small></button>'}).join('')+'</div>':'')+'</div><input tabindex="0" type="number" min="0" step=".01" value="'+x.price+'" oninput="updateItem('+i+',\'price\',this.value)"><input tabindex="0" type="number" min="0" step="1" value="'+x.qty+'" oninput="updateItem('+i+',\'qty\',this.value)"><span>R$ 0,00</span><span>'+money(x.price*x.qty)+' <button tabindex="0" type="button" class="item-remove" title="Excluir item" aria-label="Excluir item" onclick="removeCartItem('+i+')"><img src="public/icons/icons8-remove-48.png" alt="Excluir item" class="local-action-icon"></button></span><small class="pmx-cell-lbl pmx-slbl-2">Preço</small><small class="pmx-cell-lbl pmx-slbl-3">Quantidade</small><small class="pmx-cell-lbl pmx-slbl-4">Desconto</small><small class="pmx-cell-lbl pmx-slbl-5">Total</small></div>').join('');refresh()}
 function focusProductInput(i){const input=document.querySelectorAll('.cart-row')[i]?.querySelector('input[placeholder="Adicionar item"]');if(input){input.focus();input.setSelectionRange(input.value.length,input.value.length)}}
 function productFocus(i){if(items[i]?.focused&&items.every((other,idx)=>idx===i||!other.focused))return;productClick(i)}
 function productClick(i){const item=items[i];if(!item)return;refreshCatalogProducts();closeAllProductListsExcept(i);if(item.selected||item.previousName||item.name){item.previousName=item.previousName||item.name;item.showAllProducts=true;const current=products.findIndex(function(p){return p[0].toLowerCase()===String(item.previousName||item.name).toLowerCase()});item.activeIndex=current>=0?current:0}else{item.showAllProducts=false;item.activeIndex=0}item.focused=true;item.selected=false;renderItems();focusProductInput(i)}
@@ -487,14 +487,8 @@ function ensureProtocolFieldInForm(){
     wrap.innerHTML='Protocolo<input id="saleProtocolInput" readonly style="background:#eef2f4;font-weight:bold;color:#1b2886">';
     grid.insertBefore(wrap,grid.firstChild);
   }
-  if(!document.getElementById('saleVoucherWrap')){
-    const vWrap=document.createElement('label');
-    vWrap.id='saleVoucherWrap';
-    vWrap.innerHTML='Nº do Voucher (Talão)<input id="saleVoucherInput" placeholder="Informe o nº do talão / voucher">';
-    const protoWrap=document.getElementById('saleProtocolWrap');
-    if(protoWrap&&protoWrap.nextSibling)grid.insertBefore(vWrap,protoWrap.nextSibling);
-    else grid.appendChild(vWrap);
-  }
+  const oldVoucher=document.getElementById('saleVoucherWrap');
+  if(oldVoucher)oldVoucher.remove();
 }
 function openNewSaleForm(){
   editingCode=null;
@@ -800,7 +794,7 @@ function editSelectedSale(){
   openExistingSaleRecord(code,row);
 }
 document.addEventListener('DOMContentLoaded',function(){const b=document.querySelector('.list-tools button[title="Editar"]');if(b)b.onclick=editSelectedSale});
-function printSalesList(){const checked=[...document.querySelectorAll('.sale-select:checked')].map(c=>c.closest('tr')).filter(Boolean);const visible=[...document.querySelectorAll('#saleRows tr')].filter(r=>r.style.display!=='none'&&!r.hidden&&r.id!=='returnsEmptyRow');const selected=(checked.length?checked:visible).sort((a,b)=>Number(getRowSaleCode(b))-Number(getRowSaleCode(a)));if(!selected.length){appMessage('Nenhum registro encontrado para imprimir.');return}const rows=selected.map(r=>{const totalCell=r.children[7]||r.children[6];return '<tr><td>'+(r.children[1]?.innerHTML||'')+'</td><td>'+(r.children[2]?.textContent||'')+'</td><td>'+(r.children[3]?.textContent||'')+'</td><td>'+(r.children[4]?.textContent||'')+'</td><td>'+(r.children[5]?.textContent||'').replace('NÃO APROVADO','').trim()+'</td><td>'+(totalCell?.innerHTML||'')+'</td></tr>'}).join('');const w=window.open('','_blank','width=900,height=800');if(!w)return;w.document.write('<!doctype html><html><head><title>Gestão Piremaxx - Listagem</title><style>@page{size:A4;margin:0}body{font:12px Arial;color:#243746}h1{color:#1b2886;border-bottom:2px solid #1b2886;padding-bottom:10px;text-transform:uppercase;font-size:18px}table{width:100%;border-collapse:collapse}th{background:#1b2886;color:white;text-align:left}td,th{padding:8px;border-bottom:1px solid #ddd}.total{text-align:right;margin-top:16px;font-weight:bold;color:#1b2886}</style></head><body><h1>Relatório de Vendas e Orçamentos</h1><table><thead><tr><th>Protocolo / Voucher</th><th>Cliente</th><th>Vendedor</th><th>Data</th><th>Tipo</th><th>Total / Qtd.</th></tr></thead><tbody>'+rows+'</tbody></table><div class="total">Quantidade de registros: '+selected.length+'</div><script>window.onload=function(){window.print()}<\/script></body></html>');w.document.close()}
+function printSalesList(){const checked=[...document.querySelectorAll('.sale-select:checked')].map(c=>c.closest('tr')).filter(Boolean);const visible=[...document.querySelectorAll('#saleRows tr')].filter(r=>r.style.display!=='none'&&!r.hidden&&r.id!=='returnsEmptyRow');const selected=(checked.length?checked:visible).sort((a,b)=>Number(getRowSaleCode(b))-Number(getRowSaleCode(a)));if(!selected.length){appMessage('Nenhum registro encontrado para imprimir.');return}const rows=selected.map(r=>{const totalCell=r.children[7]||r.children[6];return '<tr><td>'+escapeReturnHtml(getRowSaleCode(r))+'</td><td>'+(r.children[2]?.textContent||'')+'</td><td>'+(r.children[3]?.textContent||'')+'</td><td>'+(r.children[4]?.textContent||'')+'</td><td>'+(r.children[5]?.textContent||'').replace('NÃO APROVADO','').trim()+'</td><td>'+(totalCell?.innerHTML||'')+'</td></tr>'}).join('');const w=window.open('','_blank','width=900,height=800');if(!w)return;w.document.write('<!doctype html><html><head><title>Gestão Piremaxx - Listagem</title><style>@page{size:A4;margin:0}body{font:12px Arial;color:#243746}h1{color:#1b2886;border-bottom:2px solid #1b2886;padding-bottom:10px;text-transform:uppercase;font-size:18px}table{width:100%;border-collapse:collapse}th{background:#1b2886;color:white;text-align:left}td,th{padding:8px;border-bottom:1px solid #ddd}.total{text-align:right;margin-top:16px;font-weight:bold;color:#1b2886}</style></head><body><h1>Relatório de Vendas e Orçamentos</h1><table><thead><tr><th>Protocolo</th><th>Cliente</th><th>Vendedor</th><th>Data</th><th>Tipo</th><th>Total / Qtd.</th></tr></thead><tbody>'+rows+'</tbody></table><div class="total">Quantidade de registros: '+selected.length+'</div><script>window.onload=function(){window.print()}<\/script></body></html>');w.document.close()}
 function cloneSelectedSale(){const checked=[...document.querySelectorAll('.sale-select:checked')].map(c=>c.closest('tr')).filter(Boolean);if(checked.length!==1){appMessage('Selecione um único registro para clonar.');return}const row=checked[0],code=getRowSaleCode(row);const saved=JSON.parse(localStorage.getItem('localSales')||'[]');const imported=(window.importedSales||[]).find(s=>String(s.code)===String(code));const base=saved.find(s=>String(s.code)===String(code))||imported;const rowTotal=Number(String(row.dataset?.rawMoney||row.children[7]?.textContent||row.children[6]?.textContent||'').replace(/[^0-9,-]/g,'').replace(/\./g,'').replace(',','.'))||0;const nextCode=generateNextProtocolCode();const type=(base?.type||(row.children[5]?.textContent||'').replace('NÃO APROVADO','').trim()||'Venda');const cloned={code:nextCode,voucher:'',client:base?.client||row.children[2]?.textContent.trim()||'',vendor:base?.vendor||row.children[3]?.textContent.trim()||'Diego Miranda',date:todayValue(),type,quoteStatus:type==='Orçamento'?'pending':'converted',status:type==='Orçamento'?'pending':'converted',notes:base?.notes||'',keywords:base?.keywords||'',total:Number(base?.total)||rowTotal,items:base?.items?JSON.parse(JSON.stringify(base.items)):[{name:'Item clonado #'+(code||''),type:'Produto',price:rowTotal,qty:1}],parts:base?.parts?JSON.parse(JSON.stringify(base.parts)):[{days:0,value:Number(base?.total)||rowTotal,date:todayValue(),method:'Dinheiro',status:'A receber',edited:true}],financial:base?.financial?JSON.parse(JSON.stringify(base.financial)):[],source:'local',createdAt:new Date().toISOString()};if(cloned.type==='Venda'||cloned.type==='Pneus usados'){syncStockForSale(cloned.code,cloned.items,cloned.type,null);syncReceivablesForSale(cloned)}saved.unshift(cloned);localStorage.setItem('localSales',JSON.stringify(saved));const formatted=[String(cloned.code),cloned.client,cloned.vendor,cloned.date.split('-').reverse().join('/'),cloned.type,money(cloned.total)];sales.unshift(formatted);const targetMode=type==='Orçamento'?'quotes':(type==='Pneus usados'?'used_tires':'sales');if(typeof window.setSalesPaginationMode==='function')window.setSalesPaginationMode(targetMode,true);filterSalesRows(targetMode);appMessage('Registro clonado com sucesso sob o protocolo #'+nextCode+'.')}
 function deleteSelectedSales(){
   const checked=[...document.querySelectorAll('.sale-select:checked')].map(c=>c.closest('tr')).filter(Boolean);
@@ -977,7 +971,7 @@ function printSelected(){
     const logoUrl=brandCfg.logomarca||'public/logo-impressao-egestor.png';
     const showLogo=(brandCfg.modoImpressao==='egestor'||brandCfg.modoImpressao==='padronizado_com_logo'||(logoUrl&&logoUrl!=='public/logo-impressao-egestor.png'));
     const logoHtml=showLogo?`<img class="pmx-uploaded-print-logo" src="${escapeReturnHtml(logoUrl)}" alt="Logomarca" style="max-width:170px;max-height:70px;object-fit:contain;border:1px solid #d8dee1;border-radius:3px;background:#fff;padding:3px 6px;">`:'';
-    return `<section class="page"><header><div class="pmx-print-brand-wrap" style="display:flex;align-items:center;gap:14px;">${logoHtml}<div class="logo">${docType} #${code}</div></div><div><b>Protocolo:</b> ${code}<br><b>Nº do Voucher:</b> ${escapeReturnHtml(voucherVal)}<br><b>Tipo:</b> ${docType}<br><b>Data:</b> ${saleDate}</div></header><h2>${secLabel}</h2><div class="sale-info-grid"><div>Cliente: ${escapeReturnHtml(clientName)}<br>Telefone: ${escapeReturnHtml(cInfo.phone||'-')}<br>E-mail: ${escapeReturnHtml(cInfo.email||'-')}<br>Endereço: ${addrHtml}</div><div class="sale-info-right">Data: ${escapeReturnHtml(saleDate)}<br>Situação: ${escapeReturnHtml(s?.status||docType)}<br>Vendedor: ${escapeReturnHtml(vendorName)}<br>Voucher: ${escapeReturnHtml(voucherVal)}<br>Quantidade Total: ${totalQtySum} un.</div></div><h2>ITENS DO PROTOCOLO (#${code})</h2><table><thead><tr><th>Produto ou serviço</th><th>Preço unitário</th><th>Quantidade</th><th>Total</th></tr></thead><tbody>${its.map(x=>`<tr><td>${x.name||''}</td><td>${money(x.price)}</td><td>${x.qty||0}</td><td>${money((x.price||0)*(x.qty||0))}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="2"><b>QUANTIDADE TOTAL DOS PRODUTOS</b></td><td><b>${totalQtySum}</b></td><td><b>${money(saleTotalVal)}</b></td></tr></tfoot></table><div class="grand">Quantidade Total: ${totalQtySum} produto(s) &nbsp;·&nbsp; Total: ${money(saleTotalVal)}</div>${returnBlock}<h2>FINANCEIRO</h2><table><thead><tr><th>Parcela</th><th>Valor</th><th>Data de vencimento</th><th>Forma de pagamento</th><th>Status</th></tr></thead><tbody>${rawPrs.map((x,i)=>`<tr><td>${i+1}/${rawPrs.length}</td><td>${money(x.value!==undefined?x.value:(saleTotalVal/(rawPrs.length||1)))}</td><td>${formatPtDate(x.date||s?.date||saleDate)}</td><td>${x.method||'Dinheiro'}</td><td>${x.status||'A receber'}</td></tr>`).join('')}</tbody></table>${notesBlock}</section>`;
+    return `<section class="page"><header><div class="pmx-print-brand-wrap" style="display:flex;align-items:center;gap:14px;">${logoHtml}<div class="logo">${docType} #${code}</div></div><div><b>Protocolo:</b> ${code}<br><b>Tipo:</b> ${docType}<br><b>Data:</b> ${saleDate}</div></header><h2>${secLabel}</h2><div class="sale-info-grid"><div>Cliente: ${escapeReturnHtml(clientName)}<br>Telefone: ${escapeReturnHtml(cInfo.phone||'-')}<br>E-mail: ${escapeReturnHtml(cInfo.email||'-')}<br>Endereço: ${addrHtml}</div><div class="sale-info-right">Data: ${escapeReturnHtml(saleDate)}<br>Situação: ${escapeReturnHtml(s?.status||docType)}<br>Vendedor: ${escapeReturnHtml(vendorName)}<br>Quantidade Total: ${totalQtySum} un.</div></div><h2>ITENS DO PROTOCOLO (#${code})</h2><table><thead><tr><th>Produto ou serviço</th><th>Preço unitário</th><th>Quantidade</th><th>Total</th></tr></thead><tbody>${its.map(x=>`<tr><td>${x.name||''}</td><td>${money(x.price)}</td><td>${x.qty||0}</td><td>${money((x.price||0)*(x.qty||0))}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="2"><b>QUANTIDADE TOTAL DOS PRODUTOS</b></td><td><b>${totalQtySum}</b></td><td><b>${money(saleTotalVal)}</b></td></tr></tfoot></table><div class="grand">Quantidade Total: ${totalQtySum} produto(s) &nbsp;·&nbsp; Total: ${money(saleTotalVal)}</div>${returnBlock}<h2>FINANCEIRO</h2><table><thead><tr><th>Parcela</th><th>Valor</th><th>Data de vencimento</th><th>Forma de pagamento</th><th>Status</th></tr></thead><tbody>${rawPrs.map((x,i)=>`<tr><td>${i+1}/${rawPrs.length}</td><td>${money(x.value!==undefined?x.value:(saleTotalVal/(rawPrs.length||1)))}</td><td>${formatPtDate(x.date||s?.date||saleDate)}</td><td>${x.method||'Dinheiro'}</td><td>${x.status||'A receber'}</td></tr>`).join('')}</tbody></table>${notesBlock}</section>`;
   }).join('');
   const w=window.open('','_blank','width=900,height=900');
   if(!w){appMessage('Permita pop-ups no navegador para abrir a impressão.');return}
@@ -1215,7 +1209,7 @@ document.addEventListener('DOMContentLoaded',function(){const key='salesBatchDel
         if(rawCode){
           row.dataset.saleCode=rawCode;
           const meta=getSaleMetaByCode(rawCode);
-          protoCell.innerHTML=escapeReturnHtml(rawCode)+(meta.voucher?'<br><small style="color:#0f766e;font-weight:bold;font-size:10.5px">Voucher: '+escapeReturnHtml(meta.voucher)+'</small>':'');
+          protoCell.innerHTML=escapeReturnHtml(rawCode);
           if(totalCell){
             const rawMoney=row.dataset.rawMoney||(totalCell.childNodes[0]?.textContent||totalCell.textContent||'').trim();
             row.dataset.rawMoney=rawMoney;
@@ -1699,4 +1693,156 @@ document.addEventListener('DOMContentLoaded',function(){const input=document.get
       populateVendors();
     }
   });
+})();
+
+  /* Rótulos de tipo de célula para Carrinho e Financeiro no modo Mobile / PWA */
+(function(){
+  if(!document.getElementById('sale-pwa-cell-labels-style')){
+    const st=document.createElement('style');
+    st.id='sale-pwa-cell-labels-style';
+    st.textContent=`
+      html body #newSale .finance-title {
+        background: #132e68 !important;
+        color: #fff !important;
+        padding: 6px 12px !important;
+        margin: 28px 0 12px !important;
+        font-size: 13px !important;
+        font-weight: bold !important;
+      }
+      html body #newSale .pmx-cell-lbl {
+        display: none !important;
+      }
+      @media (max-width: 768px) {
+        html body #newSale .cart-head {
+          display: block !important;
+          background: #d9d9d9 !important;
+          color: #587383 !important;
+          font-size: 10.5px !important;
+          font-weight: 600 !important;
+          padding: 7px 10px !important;
+        }
+        html body #newSale .cart-head span:nth-child(n+2) {
+          display: none !important;
+        }
+        html body #newSale .finance-head {
+          display: none !important;
+        }
+        html body #newSale .pmx-cell-lbl {
+          display: block !important;
+          font-size: 10.5px !important;
+          font-weight: 600 !important;
+          color: #587383 !important;
+          line-height: 1.15 !important;
+          margin: 2px 0 -3px 0 !important;
+          pointer-events: none !important;
+        }
+        html body #newSale .cart-row {
+          display: grid !important;
+          grid-template-columns: 1fr 1fr !important;
+          gap: 6px 8px !important;
+          padding: 10px !important;
+          background: #eee !important;
+          border-bottom: 1px solid #d8dfe5 !important;
+          margin: 0 0 2px 0 !important;
+        }
+        html body #newSale .cart-row .product-wrap { grid-column: 1 / -1 !important; grid-row: 1 !important; }
+        html body #newSale .cart-row .pmx-slbl-2 { grid-column: 1 !important; grid-row: 2 !important; }
+        html body #newSale .cart-row .pmx-slbl-3 { grid-column: 2 !important; grid-row: 2 !important; }
+        html body #newSale .cart-row input[type="number"]:nth-of-type(1) { grid-column: 1 !important; grid-row: 3 !important; }
+        html body #newSale .cart-row input[type="number"]:nth-of-type(2) { grid-column: 2 !important; grid-row: 3 !important; }
+        html body #newSale .cart-row .pmx-slbl-4 { grid-column: 1 !important; grid-row: 4 !important; }
+        html body #newSale .cart-row .pmx-slbl-5 { grid-column: 2 !important; grid-row: 4 !important; }
+        html body #newSale .cart-row > span:nth-of-type(1) { grid-column: 1 !important; grid-row: 5 !important; display: flex !important; align-items: center !important; height: 27px !important; }
+        html body #newSale .cart-row > span:nth-of-type(2) { grid-column: 2 !important; grid-row: 5 !important; display: flex !important; align-items: center !important; justify-content: space-between !important; height: 27px !important; }
+        html body #newSale .total-line #qtyTotal::before { content: "Qtd: "; font-size: 10px; color: #587383; font-weight: normal; }
+
+        html body #newSale #installments .installment {
+          display: grid !important;
+          grid-template-columns: 1fr 1fr 34px 34px !important;
+          gap: 6px 8px !important;
+          padding: 10px !important;
+          background: #eee !important;
+          border-bottom: 1px solid #d8dfe5 !important;
+          margin: 0 0 2px 0 !important;
+        }
+        html body #newSale #installments .installment .pmx-silbl-1 { grid-column: 1 !important; grid-row: 1 !important; margin-top: 0 !important; }
+        html body #newSale #installments .installment .pmx-silbl-2 { grid-column: 2 / -1 !important; grid-row: 1 !important; margin-top: 0 !important; }
+        html body #newSale #installments .installment > span { grid-column: 1 !important; grid-row: 2 !important; display: flex !important; align-items: center !important; height: 28px !important; font-weight: 600 !important; }
+        html body #newSale #installments .installment input[type="number"] { grid-column: 2 / -1 !important; grid-row: 2 !important; }
+        html body #newSale #installments .installment .pmx-silbl-3 { grid-column: 1 !important; grid-row: 3 !important; }
+        html body #newSale #installments .installment .pmx-silbl-4 { grid-column: 2 / -1 !important; grid-row: 3 !important; }
+        html body #newSale #installments .installment input[type="date"] { grid-column: 1 !important; grid-row: 4 !important; }
+        html body #newSale #installments .installment select { grid-column: 2 / -1 !important; grid-row: 4 !important; }
+        html body #newSale #installments .installment .pmx-silbl-5 { grid-column: 1 / -1 !important; grid-row: 5 !important; }
+        html body #newSale #installments .installment .sale-status { grid-column: 1 / 3 !important; grid-row: 6 !important; }
+        html body #newSale #installments .installment .sale-finance-more { grid-column: 3 !important; grid-row: 6 !important; }
+        html body #newSale #installments .installment .sale-finance-remove { grid-column: 4 !important; grid-row: 6 !important; }
+        html body #newSale .actions .exchange { margin-right: 0 !important; }
+      }
+    `;
+    document.head.appendChild(st);
+  }
+  const CART_LBLS=[
+    ['pmx-slbl-2','Preço'],
+    ['pmx-slbl-3','Quantidade'],
+    ['pmx-slbl-4','Desconto'],
+    ['pmx-slbl-5','Total']
+  ];
+  const INST_LBLS=[
+    ['pmx-silbl-1','Parcelas'],
+    ['pmx-silbl-2','Valor'],
+    ['pmx-silbl-3','Data de pagamento'],
+    ['pmx-silbl-4','Conta de origem'],
+    ['pmx-silbl-5','Status']
+  ];
+  function ensureSaleCellLabels(){
+    const root=document.getElementById('newSale');
+    if(!root)return;
+    root.querySelectorAll('.cart-row').forEach(function(row){
+      if(row.querySelector('.pmx-cell-lbl'))return;
+      CART_LBLS.forEach(function(pair){
+        const el=document.createElement('small');
+        el.className='pmx-cell-lbl '+pair[0];
+        el.textContent=pair[1];
+        row.appendChild(el);
+      });
+    });
+    root.querySelectorAll('#installments .installment').forEach(function(row){
+      if(row.querySelector('.pmx-cell-lbl'))return;
+      INST_LBLS.forEach(function(pair){
+        const el=document.createElement('small');
+        el.className='pmx-cell-lbl '+pair[0];
+        el.textContent=pair[1];
+        row.appendChild(el);
+      });
+    });
+  }
+  new MutationObserver(ensureSaleCellLabels).observe(document.body,{childList:true,subtree:true});
+  document.addEventListener('DOMContentLoaded',ensureSaleCellLabels);
+  setTimeout(ensureSaleCellLabels,50);
+})();
+/* Garante que cada célula do formulário de Nova Venda tenha identidade no PWA. */
+(function ensurePwaSaleCellLabels(){
+  const labels={
+    cart:[['pmx-slbl-2','Preço'],['pmx-slbl-3','Quantidade'],['pmx-slbl-4','Desconto'],['pmx-slbl-5','Total']],
+    finance:[['pmx-silbl-1','Parcelas'],['pmx-silbl-2','Valor'],['pmx-silbl-3','Data de pagamento'],['pmx-silbl-4','Conta de origem'],['pmx-silbl-5','Status']]
+  };
+  function addLabels(selector,items){
+    document.querySelectorAll(selector).forEach(function(row){
+      items.forEach(function(pair){
+        if(row.querySelector('.'+pair[0]))return;
+        const label=document.createElement('small');
+        label.className='pmx-cell-lbl '+pair[0];
+        label.textContent=pair[1];
+        row.appendChild(label);
+      });
+    });
+  }
+  function sync(){
+    addLabels('#newSale .cart-row',labels.cart);
+    addLabels('#newSale #installments .installment',labels.finance);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',sync);
+  else sync();
+  new MutationObserver(sync).observe(document.body,{childList:true,subtree:true});
 })();
