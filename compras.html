@@ -165,7 +165,14 @@ document.addEventListener('DOMContentLoaded',function(){
     var financial = Array.isArray(purchase.financial) ? purchase.financial : (Array.isArray(purchase.parts) ? purchase.parts : (Array.isArray(purchase.installments) ? purchase.installments.map(function(x){return {value:moneyNumber(x.value),date:x.date,method:x.paymentMethod,status:x.status || 'A pagar'};}) : []));
     var normalized = {code:purchase.code || '', client:purchase.supplier || purchase.client || 'Fornecedor', vendor:purchase.buyer || purchase.vendor || '-', date:purchase.date || '', type:'Compra', status:purchase.status || 'Compra', total:total, items:products, financial:financial, parts:financial, notes:purchase.notes || purchase.observations || ''};
     var payload = btoa(unescape(encodeURIComponent(JSON.stringify(normalized))));
-    window.open('venda-pdf.html?code='+encodeURIComponent(normalized.code)+'&d='+encodeURIComponent(payload), '_blank');
+    var printUrl = 'venda-pdf.html?code='+encodeURIComponent(normalized.code)+'&d='+encodeURIComponent(payload);
+    var printWindow = window.open(printUrl, '_blank');
+    if(!printWindow){
+      message('O navegador bloqueou a nova janela. A tela de impressão será aberta nesta aba.');
+      window.location.href = printUrl;
+      return;
+    }
+    try{printWindow.focus()}catch(e){}
   }
   function printPurchases(items){
     var list = Array.isArray(items) ? items : [items];
@@ -418,6 +425,7 @@ document.addEventListener('DOMContentLoaded',function(){
     w.document.close();
   }
   function wire(){var toolbar=document.querySelector('#purchases-panel .purchase-toolbar');if(!toolbar||toolbar.dataset.actionsReady)return;toolbar.dataset.actionsReady='1';var clone=toolbar.querySelector('button[title="Clonar"]'),remove=toolbar.querySelector('button[title="Excluir"]'),print=toolbar.querySelector('button[title="Imprimir"]');if(remove&&!toolbar.querySelector('button[title="Editar"]')){var editBtn=document.createElement('button');editBtn.type='button';editBtn.title='Editar';editBtn.innerHTML='<img class="purchase-action-icon" src="public/icons/icons8-edit-pencil.gif" alt="Editar">';toolbar.insertBefore(editBtn,remove.nextSibling);editBtn.onclick=function(){var checked=document.querySelectorAll('#purchases-panel .purchase-select:checked');if(checked.length!==1){message('Selecione uma única compra para editar.');return}var row=checked[0].closest('tr');if(row)row.click()}}if(clone)clone.onclick=function(){var items=selectedPurchases();if(items.length!==1){message('Selecione uma única compra para clonar.');return}var list=read(),copy=JSON.parse(JSON.stringify(items[0]));copy.code=String(Date.now()).slice(-6);list.unshift(copy);save(list);location.reload()};if(remove)remove.onclick=function(){var items=selectedPurchases();if(!items.length){message('Selecione ao menos uma compra para excluir.');return}var confirmFn=typeof window.piremaxxConfirm==='function'?window.piremaxxConfirm:function(m){return Promise.resolve(window.confirm(m))};confirmFn('Deseja realmente excluir '+items.length+' compra(s) selecionada(s)?',{title:'Gestão Piremaxx — Excluir Compras'}).then(function(ok){if(!ok)return;var codes=new Set(items.map(function(x){return String(x.code)}));save(read().filter(function(x){return !codes.has(String(x.code))}));location.reload()})};if(print)print.onclick=function(){var items=selectedPurchases();var all=read();var target=items.length?items:all;if(!target.length){message('Nenhuma compra encontrada para imprimir.');return}printPurchases(target)}}
+  window.openPurchasePdf = openPurchasePdf;
   document.addEventListener('DOMContentLoaded',wire);setTimeout(wire,200);
 })();
 </script>
@@ -3782,7 +3790,8 @@ document.addEventListener('DOMContentLoaded',function(){
   function printCurrentPurchase(modal){
     var draft=getCurrentPurchaseDraft(modal);
     if(!draft)return;
-    openPurchasePdf(draft);
+    if(typeof window.openPurchasePdf!=='function'){alert('A rotina de impressão da compra não foi carregada. Atualize a página e tente novamente.');return;}
+    window.openPurchasePdf(draft);
     return;
     var fmtMoney=function(v){
       var n=Number(String(v==null?0:v).replace(/[R$\s.]/g,'').replace(',','.'))||Number(v)||0;
