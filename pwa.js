@@ -205,7 +205,7 @@
   if (!('serviceWorker' in navigator)) return;
 
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('/sw.js?v=57', { scope: '/' }).then(function (registration) {
+    navigator.serviceWorker.register('/sw.js?v=58', { scope: '/' }).then(function (registration) {
       registration.update();
     }).catch(function (error) {
       console.warn('PWA indisponível:', error);

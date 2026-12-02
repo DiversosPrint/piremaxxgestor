@@ -337,6 +337,9 @@ const server = http.createServer((req, res) => {
     const key = pair[0];
     const deletedKey = pair[1];
     const applyMinDate = kindParam === 'receivables' || kindParam === 'payables';
+    const monthParam = String(params.get('month') || '').trim();
+    const validMonth = /^\d{4}-\d{2}$/.test(monthParam) ? monthParam : '';
+    const queryParam = String(params.get('q') || '').trim().toLowerCase();
     const requestedPage = Math.max(1, Number.parseInt(params.get('page') || '1', 10) || 1);
     const allowedPageSizes = [10, 20, 30, 40, 50, 100];
     const requestedPageSize = Number.parseInt(params.get('pageSize') || '10', 10);
@@ -349,31 +352,72 @@ const server = http.createServer((req, res) => {
       return m ? `${m[1]}-${m[2]}-${m[3]}` : '';
     };
     const db = readServerDB();
-    let records = [];
-    try { records = JSON.parse(db[key] || '[]'); } catch (e) {}
-    if (!Array.isArray(records)) records = [];
-    let deletedIds = new Set();
-    try {
-      const delArr = JSON.parse(db[deletedKey] || '[]');
-      if (Array.isArray(delArr)) {
-        deletedIds = new Set(delArr.map(x => String(x || '').trim()).filter(Boolean));
-      }
-    } catch (e) {}
-    records = records.filter(item => {
-      if (!item || typeof item !== 'object') return false;
-      const itemId = String(item.id ?? '').trim();
-      const itemCode = String(item.code ?? '').trim();
-      if ((itemId && deletedIds.has(itemId)) || (itemCode && deletedIds.has(itemCode))) return false;
-      if (!applyMinDate) return true;
-      return dateKey(item.date || item.dueDate || item.vencimento) >= '2026-08-01';
-    }).sort((a, b) => dateKey(b.date || b.dueDate || b.vencimento).localeCompare(dateKey(a.date || a.dueDate || a.vencimento)));
+    const loadActive = (storeK, delK, useMinDate) => {
+      let arr = [];
+      try { arr = JSON.parse(db[storeK] || '[]'); } catch (e) {}
+      if (!Array.isArray(arr)) arr = [];
+      let delSet = new Set();
+      try {
+        const d = JSON.parse(db[delK] || '[]');
+        if (Array.isArray(d)) delSet = new Set(d.map(x => String(x || '').trim()).filter(Boolean));
+      } catch (e) {}
+      return arr.filter(item => {
+        if (!item || typeof item !== 'object') return false;
+        const itemId = String(item.id ?? '').trim();
+        const itemCode = String(item.code ?? '').trim();
+        if ((itemId && delSet.has(itemId)) || (itemCode && delSet.has(itemCode))) return false;
+        if (!useMinDate) return true;
+        return dateKey(item.date || item.dueDate || item.vencimento) >= '2026-08-01';
+      });
+    };
+
+    const activeRecs = loadActive('piremaxx_contas_receber', 'deletedReceivableCodes', true);
+    const activePays = loadActive('piremaxx_contas_pagar', 'deletedPayableCodes', true);
+    const sumReceived = activeRecs.reduce((sum, item) => {
+      const st = String(item.status || '');
+      return /recebid|pago|quitad/i.test(st) ? sum + (Number(item.value ?? item.valor ?? item.amount ?? 0) || 0) : sum;
+    }, 0);
+    const sumPaid = activePays.reduce((sum, item) => {
+      const st = String(item.status || '');
+      return /pago|quitad/i.test(st) ? sum + (Number(item.value ?? item.valor ?? item.amount ?? 0) || 0) : sum;
+    }, 0);
+    const currentBalance = Number((sumReceived - sumPaid).toFixed(2));
+
+    let records = kindParam === 'receivables'
+      ? activeRecs.slice()
+      : (kindParam === 'payables' ? activePays.slice() : loadActive(key, deletedKey, applyMinDate));
+
+    if (validMonth) {
+      records = records.filter(item => dateKey(item.date || item.dueDate || item.vencimento || item.startDate).startsWith(validMonth));
+    }
+    if (queryParam) {
+      records = records.filter(item => {
+        const hay = [
+          item.id, item.code, item.description, item.descricao,
+          item.contact, item.contato, item.client, item.account,
+          item.status, item.reference, item.origin, item.destination, item.file
+        ].map(v => String(v || '')).join(' ').toLowerCase();
+        return hay.includes(queryParam);
+      });
+    }
+    records.sort((a, b) => dateKey(b.date || b.dueDate || b.vencimento || b.startDate).localeCompare(dateKey(a.date || a.dueDate || a.vencimento || a.startDate)));
     const total = records.length;
     const pages = Math.max(1, Math.ceil(total / pageSize));
     const page = Math.min(requestedPage, pages);
     const items = records.slice((page - 1) * pageSize, page * pageSize);
     const pageTotal = items.reduce((sum, item) => sum + (Number(item.value ?? item.valor ?? item.amount ?? 0) || 0), 0);
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify({ items, total, page, pageSize, pages, pageTotal }));
+    res.end(JSON.stringify({
+      items,
+      total,
+      page,
+      pageSize,
+      pages,
+      pageTotal,
+      currentBalance,
+      month: validMonth,
+      monthFiltered: true
+    }));
     return;
   }
 
@@ -637,7 +681,7 @@ const server = http.createServer((req, res) => {
           body = body.replace(/<aside class="sidebar[^"]*">[\s\S]*?<\/aside>/i, buildCanonicalSidebar(baseName));
         }
         if (baseName !== 'venda-pdf.html') {
-          const pwaTags = `${criticalFirstPaintCSS}<link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/mobile.css?v=57"><meta name="theme-color" content="#132e68"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><script src="/pwa.js?v=57" defer></script>`;
+          const pwaTags = `${criticalFirstPaintCSS}<link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/mobile.css?v=58"><meta name="theme-color" content="#132e68"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><script src="/pwa.js?v=58" defer></script>`;
           body = body.includes('pwa.js') ? body : body.replace('</head>', `${pwaTags}</head>`);
         }
         res.writeHead(200, { 'Content-Type': types['.html'], 'Cache-Control': 'no-cache, no-store, must-revalidate, max-age=0' });
