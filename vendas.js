@@ -1,4 +1,4 @@
-const sales=[['3227','KAUAI CAR AUTO CENTER LTDA','CLAUDEMIR NOGUEIRA','15/10/2026','Orçamento','R$ 11.550,00'],['3226','EXPRESSO - SEP ETIBA','Viviane Martins','15/10/2026','Venda','R$ 825,00'],['3225','KAUAI CAR AUTO CENTER LTDA','Viviane Martins','15/10/2026','Venda','R$ 10.725,00'],['3224','THIAGO CRISTOVAO FERREIRA MONTEIRO','Viviane Martins','15/10/2026','Venda','R$ 330,00'],['3223','R&G (RAQUEL)','Viviane Martins','15/10/2026','Venda','R$ 330,00']];
+const sales=[];
 let editingCode=null,selectedCode=null,isNewRecord=false;
 let items=[{name:'',type:'Produto',price:0,qty:0}],parts=[];
 function isUsedTiresSaleMode(){
@@ -317,7 +317,11 @@ function reloadSalesFromStorage(){
   const currentMode=rawTab==='quotes'?'quotes':(rawTab==='used_tires'?'used_tires':'sales');
   if(typeof filterSalesRows==='function')filterSalesRows(currentMode);
   if(typeof window.setSalesPaginationMode==='function')window.setSalesPaginationMode(currentMode,true);
+  window.__salesBootReady=true;
+  if(typeof window.__finishSalesBoot==='function')requestAnimationFrame(window.__finishSalesBoot);
+  else document.documentElement.classList.remove('sales-booting');
 }
+window.refreshCatalogProducts=refreshCatalogProducts;
 window.reloadSalesFromStorage=reloadSalesFromStorage;
 reloadSalesFromStorage();
 function recalcPartsFromCart(){
@@ -1170,9 +1174,9 @@ document.addEventListener('DOMContentLoaded',function(){document.addEventListene
 document.addEventListener('DOMContentLoaded',function(){const s=document.createElement('style');s.textContent='.finance-head span:nth-child(3){font-size:0}.finance-head span:nth-child(3):after{content:"Data de pagamento";font-size:12px}.sale-status{height:28px!important;border:0!important;border-radius:3px!important;background:#337fba!important;color:#fff!important;text-align:center;cursor:pointer}.sale-finance-due{background:#ddd!important;color:#587383!important}';document.head.appendChild(s);const h=document.querySelector('.finance-head');if(h){const spans=h.querySelectorAll('span');if(spans[3])spans[3].textContent='Conta de origem';if(spans[4])spans[4].textContent='Status'}});
 document.addEventListener('DOMContentLoaded',function(){const a=[...document.querySelectorAll('.sidebar nav a')].find(x=>x.textContent.includes('Clientes'));if(a)a.href='clientes.html'});
 document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){const body=document.getElementById('saleRows'),table=document.querySelector('.sales-table');if(!body||body.children.length||table?.dataset.returnsView==='1')return;const delSet=ensureDeletedSalesNormalized();const source=(window.importedSales||[]).filter(s=>!delSet.has(String(s.code)));const saved=JSON.parse(localStorage.getItem('localSales')||'[]').filter(s=>!delSet.has(String(s.code)));const rows=[...saved,...source.map(s=>({code:s.code,client:s.client,vendor:s.vendor||'Diego Miranda',date:(s.date||'2026-10-15').split('-').reverse().join('/'),type:s.type||'Venda',total:s.total||0}))];if(!rows.length)return;body.innerHTML=rows.map(s=>'<tr><td><input type="checkbox" class="sale-select"></td><td>'+s.code+'</td><td>'+s.client+'</td><td>'+s.vendor+'</td><td>'+s.date+'</td><td>'+s.type+'</td><td>'+money(s.total)+'</td></tr>').join('');if(typeof installSelection==='function')installSelection();if(typeof filterSalesRows==='function')filterSalesRows(localStorage.getItem('activeSalesTab')==='quotes'?'quotes':'sales')},350)});
-document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){const wa=document.querySelector('.list-tools button[title="WhatsApp"]');if(wa)wa.onclick=whatsappSelectedSale},650)});
+document.addEventListener('DOMContentLoaded',function(){const wa=document.querySelector('.list-tools button[title="WhatsApp"]');if(wa)wa.onclick=whatsappSelectedSale});
 document.addEventListener('DOMContentLoaded',function(){const body=document.getElementById('saleRows');if(!body)return;function restore(){body.querySelectorAll('tr').forEach(r=>{const c=r.children[0];if(c&&!c.querySelector('input')&&r.children.length>2)c.innerHTML='<input type="checkbox" class="sale-select">'})}restore();new MutationObserver(restore).observe(body,{childList:true,subtree:true})});
-document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){const table=document.querySelector('.sales-table'),head=table?.querySelector('thead tr'),del=document.querySelector('.list-tools button[title="Excluir"]'),body=document.getElementById('saleRows');if(!head||!body)return;const first=head.children[0];if(first&&!first.querySelector('.sale-select-all')){first.innerHTML='<input type="checkbox" class="sale-select-all" title="Selecionar todas">';first.querySelector('input').onclick=function(){body.querySelectorAll('.sale-select').forEach(x=>x.checked=this.checked)}}if(del)del.onclick=deleteSelectedSales},900)});
+document.addEventListener('DOMContentLoaded',function(){const table=document.querySelector('.sales-table'),head=table?.querySelector('thead tr'),del=document.querySelector('.list-tools button[title="Excluir"]'),body=document.getElementById('saleRows');if(!head||!body)return;const first=head.children[0];if(first&&!first.querySelector('.sale-select-all')){first.innerHTML='<input type="checkbox" class="sale-select-all" title="Selecionar todas">';first.querySelector('input').onclick=function(){body.querySelectorAll('.sale-select').forEach(x=>x.checked=this.checked)}}if(del)del.onclick=deleteSelectedSales});
 document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){const delSet=ensureDeletedSalesNormalized(),body=document.getElementById('saleRows');if(body)body.querySelectorAll('tr').forEach(r=>{if(delSet.has(String(r.children[1]?.textContent.trim())))r.remove()})},1000)});
 document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){const body=document.getElementById('saleRows'),delSet=ensureDeletedSalesNormalized(),source=(window.importedSales||[]).filter(s=>!delSet.has(String(s.code)));if(!body||!source.length||body.querySelector('tr'))return;body.innerHTML=source.map(s=>'<tr><td><input type="checkbox" class="sale-select"></td><td>'+s.code+'</td><td>'+s.client+'</td><td>'+(s.vendor||'Diego Miranda')+'</td><td>'+((s.date||'').split('-').reverse().join('/'))+'</td><td>'+(s.type||'Venda')+'</td><td>'+money(s.total)+'</td></tr>').join('');if(typeof installSelection==='function')installSelection();if(typeof setupQuoteTab==='function')setupQuoteTab()},1300)});
 document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){const nav=document.querySelector('.sidebar nav');if(nav&&!nav.querySelector('img')){const links=[['Indicadores','index.html','icons8-home-48.png'],['Financeiro','index.html','icons8-financial-64.png'],['Vendas','vendas.html','icons8-buy-for-cash-48.png'],['Compras','compras.html','icons8-buy-48.png'],['Clientes','clientes.html','icons8-budget-48.png'],['Produtos','#','icons8-product-48.png'],['Boletos','#','icons8-boleto-bancário-48.png'],['Cobranças','#','icons8-billing-32.png'],['Pix','#','icons8-pix-48.png'],['NF-e / Fiscal','#','icons8-fiscal-50.png'],['Relatórios','#','icons8-business-report-94.png'],['Configurações','#','icons8-settings-48.png'],['Suporte online','#','icons8-question-48.png']];nav.innerHTML=links.map(x=>'<a href="'+x[1]+'"><img src="public/icons/'+x[2]+'" alt=""><b>'+x[0]+'</b></a>').join('');nav.querySelectorAll('a').forEach(a=>{if(a.textContent.includes('Vendas'))a.classList.add('active')})}document.querySelectorAll('.list-tools button[title]').forEach(b=>{const title=b.title;if(!b.querySelector('img')){const map={'Clonar venda':'icons8-copy.gif','Gerar NFe':'icons8-nf.gif','Excluir':'icons8-trash.gif','Editar':'icons8-edit-pencil.gif','WhatsApp':'icons8-whatsapp.gif','Imprimir':'icons8-print.gif'},file=map[title];if(file)b.innerHTML='<img src="public/icons/'+file+'" alt="'+title+'" class="local-action-icon">'}})},1100)});
@@ -1817,9 +1821,15 @@ document.addEventListener('DOMContentLoaded',function(){const input=document.get
       });
     });
   }
-  new MutationObserver(ensureSaleCellLabels).observe(document.body,{childList:true,subtree:true});
-  document.addEventListener('DOMContentLoaded',ensureSaleCellLabels);
-  setTimeout(ensureSaleCellLabels,50);
+  function attachNewSaleObserver(){
+    const root=document.getElementById('newSale');
+    if(!root||root.dataset.cellLabelsBound)return;
+    root.dataset.cellLabelsBound='1';
+    ensureSaleCellLabels();
+    new MutationObserver(ensureSaleCellLabels).observe(root,{childList:true,subtree:true});
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',attachNewSaleObserver);
+  else attachNewSaleObserver();
 })();
 /* Garante que cada célula do formulário de Nova Venda tenha identidade no PWA. */
 (function ensurePwaSaleCellLabels(){
@@ -1844,5 +1854,9 @@ document.addEventListener('DOMContentLoaded',function(){const input=document.get
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',sync);
   else sync();
-  new MutationObserver(sync).observe(document.body,{childList:true,subtree:true});
+  const root=document.getElementById('newSale');
+  if(root&&!root.dataset.pwaLabelsBound){
+    root.dataset.pwaLabelsBound='1';
+    new MutationObserver(sync).observe(root,{childList:true,subtree:true});
+  }
 })();

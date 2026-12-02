@@ -3066,7 +3066,14 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
   syncSupplierMirror();
 
   if (location.protocol !== 'file:' && !/financeiro(?:-pagamentos)?\.html$/i.test(location.pathname)) {
-    fetch('/api/storage', { cache: 'no-store' })
+    const isSalesPage = /vendas\.html$/i.test(location.pathname);
+    const excludedSyncKeys = isSalesPage
+      ? new Set(['piremaxx_contas_receber', 'piremaxx_fornecedores', 'piremaxx_clientes_compras'])
+      : new Set();
+    const storageUrl = excludedSyncKeys.size
+      ? ('/api/storage?exclude=' + encodeURIComponent(Array.from(excludedSyncKeys).join(',')))
+      : '/api/storage';
+    fetch(storageUrl, { cache: 'no-store' })
       .then(function(r) { return r.ok ? r.json() : null; })
       .then(function(serverDB) {
         if (!serverDB || typeof serverDB !== 'object') return;
@@ -3153,6 +3160,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
         });
 
         SYNC_KEYS.forEach(function(k) {
+          if (excludedSyncKeys.has(k)) return;
           if (k === 'deletedSaleCodes' || k === 'deletedSalesCodes' || k === 'deletedReceivableCodes' || k === 'deletedPayableCodes' || k === 'deletedTransferCodes' || k === 'deletedRecurrenceCodes' || k === 'deletedReceiptCodes' || k === 'deletedConciliationCodes') return;
           const localVal = origGetItem(k);
           const serverVal = serverDB[k];

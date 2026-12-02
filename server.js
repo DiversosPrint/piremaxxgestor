@@ -591,8 +591,20 @@ const server = http.createServer((req, res) => {
     }
     if (req.method === 'GET') {
       const db = readServerDB();
+      const params = new URL(req.url, 'http://localhost').searchParams;
+      const excludeParam = String(params.get('exclude') || '').trim();
+      let responseObj = db;
+      if (excludeParam) {
+        const excludeSet = new Set(excludeParam.split(',').map(s => s.trim()).filter(Boolean));
+        if (excludeSet.size) {
+          responseObj = {};
+          Object.entries(db).forEach(([k, v]) => {
+            if (!excludeSet.has(k)) responseObj[k] = v;
+          });
+        }
+      }
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify(db));
+      res.end(JSON.stringify(responseObj));
       return;
     }
     if (req.method === 'POST') {
@@ -681,7 +693,7 @@ const server = http.createServer((req, res) => {
           body = body.replace(/<aside class="sidebar[^"]*">[\s\S]*?<\/aside>/i, buildCanonicalSidebar(baseName));
         }
         if (baseName !== 'venda-pdf.html') {
-          const pwaTags = `${criticalFirstPaintCSS}<link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/mobile.css?v=58"><meta name="theme-color" content="#132e68"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><script src="/pwa.js?v=58" defer></script>`;
+          const pwaTags = `${criticalFirstPaintCSS}<link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/mobile.css?v=60"><meta name="theme-color" content="#132e68"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><script src="/pwa.js?v=60" defer></script>`;
           body = body.includes('pwa.js') ? body : body.replace('</head>', `${pwaTags}</head>`);
         }
         res.writeHead(200, { 'Content-Type': types['.html'], 'Cache-Control': 'no-cache, no-store, must-revalidate, max-age=0' });
