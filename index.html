@@ -368,22 +368,37 @@
       }
     });
 
-    // 2. Consolida Contas a Receber (Sistema + Local) ignorando vendas excluídas
+    // 2. Consolida Contas a Receber reais do Financeiro (respeitando exclusões)
     var savedRec=read('piremaxx_contas_receber');
+    var deletedRecSet={};
+    read('deletedReceivableCodes').forEach(function(c){var k=String(c||'').trim();if(k)deletedRecSet[k]=true;});
+    var dateKeyISO=function(v){
+      var s=String(v||'').trim();
+      var m=s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+      if(m)return m[3]+'-'+m[2]+'-'+m[1];
+      m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      return m?m[1]+'-'+m[2]+'-'+m[3]:'';
+    };
     var recById={};
     var isBulkCleaned=(deletedCount>=50||salesList.length<=200);
     if(!isBulkCleaned){
       defaultReceivables.forEach(function(r){
+        var rid=String(r.id||'').trim();
         var sc=extractRecSaleCode(r);
-        if(sc&&deletedSales[sc])return;
-        recById[String(r.id)]=r;
+        if((rid&&deletedRecSet[rid])||(sc&&deletedSales[sc]))return;
+        recById[rid]=r;
       });
     }
     savedRec.forEach(function(r){
+      var rid=String(r.id!=null?r.id:'').trim();
+      var rcode=String(r.code!=null?r.code:'').trim();
+      if((rid&&deletedRecSet[rid])||(rcode&&deletedRecSet[rcode]))return;
+      var dk=dateKeyISO(r.date||r.dueDate||r.vencimento||'');
+      if(dk&&dk<'2026-08-01')return;
       var sc=extractRecSaleCode(r);
       if(sc&&deletedSales[sc])return;
       if(isBulkCleaned&&sc&&!allSalesMap[sc])return;
-      var id=String(r.id||r.code||('rec-'+Math.random()));
+      var id=rid||rcode||('rec-'+Math.random());
       recById[id]={
         id:id,
         saleCode:sc||'',
@@ -439,11 +454,18 @@
     var openRecTotal=openReceivables.reduce(function(acc,r){return acc+num(r.value)},0);
     var paidRecTotal=paidReceivables.reduce(function(acc,r){return acc+num(r.value)},0);
 
-    // 3. Consolida Contas a Pagar + Compras + Coletas
+    // 3. Consolida Contas a Pagar reais do Financeiro (respeitando exclusões)
     var savedPay=read('piremaxx_contas_pagar');
-    var localPurchases=read('piremaxx_compras');
-    var localCollections=read('piremaxx_coletas');
-    var payables=savedPay.map(function(p,idx){
+    var deletedPaySet={};
+    read('deletedPayableCodes').forEach(function(c){var k=String(c||'').trim();if(k)deletedPaySet[k]=true;});
+    var payables=savedPay.filter(function(p){
+      if(!p||typeof p!=='object')return false;
+      var pid=String(p.id!=null?p.id:'').trim();
+      var pcode=String(p.code!=null?p.code:'').trim();
+      if((pid&&deletedPaySet[pid])||(pcode&&deletedPaySet[pcode]))return false;
+      var dk=dateKeyISO(p.date||p.dueDate||p.vencimento||'');
+      return !dk||dk>='2026-08-01';
+    }).map(function(p,idx){
       return {
         id:String(p.id||p.code||('P-'+(idx+1))),
         description:p.description||p.descricao||'Conta a pagar',
@@ -452,18 +474,6 @@
         status:p.status||p.situacao||'A Pagar',
         value:num(p.value||p.valor||p.amount||p.total)
       };
-    });
-    localPurchases.forEach(function(pur){
-      if(!payables.some(function(p){return String(p.id)===String(pur.code)})){
-        payables.push({
-          id:String(pur.code||'C'),
-          description:'Compra de mercadorias '+(pur.code||''),
-          contact:pur.supplier||pur.fornecedor||'Fornecedor',
-          date:formatDateBR(pur.dueDate||pur.date||''),
-          status:pur.status||'A Pagar',
-          value:num(pur.total)
-        });
-      }
     });
     var openPayables=payables.filter(function(p){return !isPaidStatus(p.status)});
     var paidPayables=payables.filter(function(p){return isPaidStatus(p.status)});
@@ -634,7 +644,7 @@
         return '<div class="dash-cat-item"><span><i class="dash-cat-dot" style="background:'+c.color+'"></i>'+esc(c.label)+' ('+c.pct.toFixed(1)+'%)</span><b>'+money(c.total)+'</b></div>';
       }).join(''):'<div class="dash-cat-item"><span>Nenhuma venda ativa no período</span><b>R$ 0,00</b></div>';
     }
-    var baseCash=(isBulkCleaned?0:6403855.54) + paidRecTotal - paidPayTotal;
+    var baseCash=paidRecTotal - paidPayTotal;
     var finSumEl=document.getElementById('dash-fin-summary');
     if(finSumEl){
       finSumEl.innerHTML=
@@ -696,6 +706,7 @@
     });
 
     // C) Coletas de carcaças registradas
+    var localCollections=read('piremaxx_coletas');
     localCollections.slice(0,3).forEach(function(col,idx){
       auditEvents.push({
         sortKey:1760642000000 - idx*1000,
