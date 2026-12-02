@@ -66,7 +66,7 @@
         </table>
       </div>
       <div class="product-panel" id="services-panel" hidden><div class="product-toolbar"><button class="toolbar-button primary" id="serviceNew">⊞ Novo</button><button class="toolbar-button" title="Clonar">♧</button><button class="toolbar-button" title="Editar">✎⌄</button><button class="toolbar-button" title="Excluir serviço">♜</button><button class="toolbar-button" title="Imprimir serviços">▤</button><div class="product-filter"><input id="serviceSearch" placeholder="Buscar serviços"><button>⌕</button></div></div><table class="product-table service-table"><thead><tr><th>□</th><th>Cód</th><th>Serviço ↕</th><th>Palavras-chave</th><th>Preço Venda</th></tr></thead><tbody id="serviceRows"></tbody></table><div class="service-footer"><button type="button">100 linhas por página⌃</button><span id="serviceCount">0 registros encontrados</span><span>⏮　‹　 1/1　›　⏭</span></div></div>
-      <div class="product-panel stock-panel" id="stock-panel" hidden><div class="product-toolbar stock-toolbar"><button class="toolbar-button primary" id="newStockAdjustment">⊞ Novo</button><button class="toolbar-button" id="deleteStockAdjustments" title="Excluir ajustes"><img src="public/icons/icons8-trash.gif" alt="Excluir"></button><button class="toolbar-button" id="printStockAdjustments" title="Imprimir ajustes"><img src="public/icons/icons8-print.gif" alt="Imprimir"></button><div class="stock-period"><button type="button">Mês Atual</button><span>‹</span><b>Outubro 2026</b><span>›</span></div></div><table class="product-table stock-table"><thead><tr><th>□</th><th>Cód ↕</th><th>Motivo</th><th>Contato</th><th>Palavras-chave</th><th>Observações</th><th>Data</th></tr></thead><tbody id="stockRows"><tr><td colspan="7" class="empty-panel">Nenhum registro encontrado.<br><a href="#">Veja no mês anterior</a></td></tr></tbody></table></div>
+      <div class="product-panel stock-panel" id="stock-panel" hidden><div class="product-toolbar stock-toolbar"><button class="toolbar-button primary" id="newStockAdjustment">⊞ Novo</button><button class="toolbar-button" id="deleteStockAdjustments" title="Excluir ajustes"><img src="public/icons/icons8-trash.gif" alt="Excluir"></button><button class="toolbar-button" id="printStockAdjustments" title="Imprimir ajustes"><img src="public/icons/icons8-print.gif" alt="Imprimir"></button><div class="stock-period" id="stockPeriodControls"><button type="button" data-stock-period="all">Todos</button><button type="button" data-stock-period="current">Mês Atual</button><button type="button" data-stock-period="prev">‹</button><b id="stockPeriodLabel">Todos os meses</b><button type="button" data-stock-period="next">›</button></div></div><table class="product-table stock-table"><thead><tr><th>□</th><th>Cód ↕</th><th>Motivo</th><th>Contato</th><th>Palavras-chave</th><th>Observações</th><th>Data</th></tr></thead><tbody id="stockRows"><tr><td colspan="7" class="empty-panel">Nenhum registro encontrado.</td></tr></tbody></table></div>
     </section>
   </main>
   <script src="vendas-importadas.js?v=planilhas-20261109"></script>
@@ -144,26 +144,47 @@
           return !q||String(x.name||'').toLowerCase().includes(q)||String(x.code||'').toLowerCase().includes(q)||String(x.sku||'').toLowerCase().includes(q)||String(x.category||'').toLowerCase().includes(q);
         });
         if(badge)badge.textContent='Total em Estoque Usados: '+totalUsedUnits+' un.';
+        const escAttr=function(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;')};
         usedRows.innerHTML=filtered.map(x=>{
           const uStock=getUsedStockValue(x,usedMap);
-          const safeCode=String(x.code||'').replace(/'/g,"\\'");
-          const safeName=String(x.name||'').replace(/'/g,"\\'");
-          return '<tr data-code="'+String(x.code||'')+'">'+
-            '<td><input type="checkbox" class="product-select" data-code="'+String(x.code||'')+'" style="width:14px;height:14px;accent-color:#0d7a73;cursor:pointer"></td>'+
-            '<td>'+String(x.code||'')+'</td>'+
-            '<td><a href="novo-produto.html?edit='+encodeURIComponent(x.code||'')+'&v=17" class="product-open-link">'+String(x.name||'')+'</a></td>'+
-            '<td>'+String(x.category||'-')+'</td>'+
+          const aCode=escAttr(x.code||'');
+          const aName=escAttr(x.name||'');
+          return '<tr data-code="'+aCode+'" data-name="'+aName+'">'+
+            '<td><input type="checkbox" class="product-select" data-code="'+aCode+'" style="width:14px;height:14px;accent-color:#0d7a73;cursor:pointer"></td>'+
+            '<td>'+aCode+'</td>'+
+            '<td><a href="novo-produto.html?edit='+encodeURIComponent(x.code||'')+'&v=17" class="product-open-link">'+aName+'</a></td>'+
+            '<td>'+escAttr(x.category||'-')+'</td>'+
             '<td style="text-align:right">'+money(x.price)+'</td>'+
             '<td style="text-align:right;color:#8899a2">'+String(x.stock??0)+'</td>'+
-            '<td style="text-align:right" onclick="event.stopPropagation()">'+
+            '<td style="text-align:right" class="used-stock-cell">'+
               '<div style="display:inline-flex;align-items:center;gap:4px;justify-content:flex-end">'+
-                '<button type="button" title="Diminuir 1" onclick="window.setProductUsedStock(\''+safeCode+'\',\''+safeName+'\','+(uStock-1)+')" style="width:24px;height:24px;border:1px solid #cbd4d8;background:#f8f9fa;border-radius:3px;cursor:pointer;font-weight:bold;color:#496a79">−</button>'+
-                '<input type="number" value="'+uStock+'" onchange="window.setProductUsedStock(\''+safeCode+'\',\''+safeName+'\',this.value)" style="width:58px;height:24px;text-align:center;border:1px solid #88cfc9;border-radius:3px;font-weight:bold;color:'+(uStock<=0?'#e64955':'#0d7a73')+';background:#f7fcfb">'+
-                '<button type="button" title="Adicionar 1" onclick="window.setProductUsedStock(\''+safeCode+'\',\''+safeName+'\','+(uStock+1)+')" style="width:24px;height:24px;border:1px solid #88cfc9;background:#e7f6f5;border-radius:3px;cursor:pointer;font-weight:bold;color:#0d7a73">+</button>'+
+                '<button type="button" class="used-stock-step" data-delta="-1" title="Diminuir 1" style="width:24px;height:24px;border:1px solid #cbd4d8;background:#f8f9fa;border-radius:3px;cursor:pointer;font-weight:bold;color:#496a79">−</button>'+
+                '<input type="number" class="used-stock-input" value="'+uStock+'" style="width:58px;height:24px;text-align:center;border:1px solid #88cfc9;border-radius:3px;font-weight:bold;color:'+(uStock<=0?'#e64955':'#0d7a73')+';background:#f7fcfb">'+
+                '<button type="button" class="used-stock-step" data-delta="1" title="Adicionar 1" style="width:24px;height:24px;border:1px solid #88cfc9;background:#e7f6f5;border-radius:3px;cursor:pointer;font-weight:bold;color:#0d7a73">+</button>'+
               '</div>'+
             '</td>'+
           '</tr>';
         }).join('')||'<tr><td colspan="7" class="empty-panel">Nenhum pneu encontrado para o filtro selecionado.</td></tr>';
+        if(!usedRows.dataset.usedEventsBound){
+          usedRows.dataset.usedEventsBound='1';
+          usedRows.addEventListener('click',function(ev){
+            const step=ev.target.closest('.used-stock-step');
+            if(!step)return;
+            ev.stopPropagation();
+            const tr=step.closest('tr');
+            const inp=tr&&tr.querySelector('.used-stock-input');
+            const cur=Number(inp?inp.value:0)||0;
+            const delta=Number(step.dataset.delta)||0;
+            window.setProductUsedStock(tr.dataset.code||'',tr.dataset.name||'',cur+delta);
+          });
+          usedRows.addEventListener('change',function(ev){
+            const inp=ev.target.closest('.used-stock-input');
+            if(!inp)return;
+            ev.stopPropagation();
+            const tr=inp.closest('tr');
+            window.setProductUsedStock(tr.dataset.code||'',tr.dataset.name||'',inp.value);
+          });
+        }
       }
       window.renderProductsTable=function(){render();renderUsedStock()};
       window.renderUsedStockTable=renderUsedStock;
@@ -270,24 +291,43 @@
   var productRows=document.getElementById('productRows');
   if(productRows)new MutationObserver(function(){addRowCheckboxes(productRows)}).observe(productRows,{childList:true});
   var serviceRows=document.getElementById('serviceRows'), serviceSearch=document.getElementById('serviceSearch');
-  var local=JSON.parse(localStorage.getItem('localProducts')||'[]');
-  var all=[].concat(local,window.cloneData&&window.cloneData.products||window.importedProducts||[]);
-  var seenServices={};
-  var services=all.filter(function(item){var type=String(item.type||'').toLowerCase(),name=String(item.name||'').trim().toUpperCase(),key=name||String(item.code||'');if(!(type==='serviço'||type==='servico'||name==='JUROS'||name==='VOUCHER')||seenServices[key])return false;seenServices[key]=true;return true}).sort(function(a,b){return String(a.name||'').localeCompare(String(b.name||''),'pt-BR')});
+  function loadActiveServices(){
+    var local=[];try{local=JSON.parse(localStorage.getItem('localProducts')||'[]')}catch(e){}
+    var delP=[];try{delP=JSON.parse(localStorage.getItem('deletedProductCodes')||'[]')}catch(e){}
+    var delS=[];try{delS=JSON.parse(localStorage.getItem('deletedServiceCodes')||'[]')}catch(e){}
+    var delSet=new Set([].concat(delP,delS).map(String));
+    var all=[].concat(local,window.cloneData&&window.cloneData.products||window.importedProducts||[]);
+    var seenServices={};
+    return all.filter(function(item){
+      if(!item)return false;
+      var codeStr=String(item.code||'').trim();
+      if(codeStr&&delSet.has(codeStr))return false;
+      var type=String(item.type||'').toLowerCase(),name=String(item.name||'').trim().toUpperCase(),key=name||codeStr;
+      if(!(type==='serviço'||type==='servico'||name==='JUROS'||name==='VOUCHER')||seenServices[key])return false;
+      seenServices[key]=true;
+      return true;
+    }).sort(function(a,b){return String(a.name||'').localeCompare(String(b.name||''),'pt-BR')});
+  }
   function money(n){return Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}
   function renderServices(){
     if(!serviceRows)return;
+    var services=loadActiveServices();
     var q=(serviceSearch&&serviceSearch.value||'').toLowerCase();
-    serviceRows.innerHTML=services.filter(function(x){return String(x.name||'').toLowerCase().includes(q)||String(x.code||'').includes(q)}).map(function(x){return '<tr><td>□</td><td>'+String(x.code||'')+'</td><td>'+String(x.name||'')+'</td><td>'+String(x.keywords||'-')+'</td><td>'+money(x.price)+'</td></tr>'}).join('')||'<tr><td colspan="5" class="empty-panel">Nenhum serviço cadastrado.</td></tr>';
-    var count=document.getElementById('serviceCount');if(count)count.textContent=services.filter(function(x){return String(x.name||'').toLowerCase().includes(q)||String(x.code||'').includes(q)}).length+' registros encontrados';
+    var filtered=services.filter(function(x){return String(x.name||'').toLowerCase().includes(q)||String(x.code||'').includes(q)});
+    serviceRows.innerHTML=filtered.map(function(x){return '<tr style="cursor:pointer" data-service-code="'+String(x.code||'')+'"><td>□</td><td>'+String(x.code||'')+'</td><td>'+String(x.name||'')+'</td><td>'+String(x.keywords||'-')+'</td><td>'+money(x.price)+'</td></tr>'}).join('')||'<tr><td colspan="5" class="empty-panel">Nenhum serviço cadastrado.</td></tr>';
+    var count=document.getElementById('serviceCount');if(count)count.textContent=filtered.length+' registros encontrados';
     addRowCheckboxes(serviceRows);
   }
   renderServices();
+  if(serviceRows)serviceRows.addEventListener('click',function(e){
+    if(e.target.closest('input,button,a'))return;
+    var tr=e.target.closest('tr[data-service-code]');
+    if(tr&&tr.dataset.serviceCode)location.href='novo-servico.html?edit='+encodeURIComponent(tr.dataset.serviceCode);
+  });
   if(serviceSearch)serviceSearch.addEventListener('input',renderServices);
   addHeaderCheckbox(document.querySelector('#services-panel .product-table'));
 })();
 </script>
-</body>
 <script>
 (function(){
   function selectedCodes(){
@@ -300,7 +340,15 @@
   function action(title, handler){
     document.querySelectorAll('.product-toolbar .toolbar-button[title="'+title+'"]').forEach(function(button){button.addEventListener('click',function(e){e.preventDefault();handler()})});
   }
-  action('Editar',function(){var codes=selectedCodes();if(codes.length!==1){alert('Selecione um único item para editar.');return}location.href='novo-produto.html?edit='+encodeURIComponent(codes[0])});
+  action('Editar',function(){
+    var codes=selectedCodes();
+    if(codes.length!==1){alert('Selecione um único item para editar.');return}
+    var servicesPanel=document.getElementById('services-panel');
+    var isServiceTab=Boolean(servicesPanel&&!servicesPanel.hidden);
+    var item=catalog().find(function(x){return String(x.code)===String(codes[0])});
+    var isService=isServiceTab||Boolean(item&&/servi[cç]o/i.test(String(item.type||'')));
+    location.href=(isService?'novo-servico.html?edit=':'novo-produto.html?edit=')+encodeURIComponent(codes[0]);
+  });
   action('Arquivar',function(){
     var codes=selectedCodes();if(!codes.length){alert('Selecione ao menos um item para arquivar ou desarquivar.');return}
     var saved=[];try{saved=JSON.parse(localStorage.getItem('localProducts')||'[]')}catch(e){}
@@ -322,8 +370,15 @@
       if(!ok)return;
       var saved=[];try{saved=JSON.parse(localStorage.getItem('localProducts')||'[]')}catch(e){}
       var deleted=[];try{deleted=JSON.parse(localStorage.getItem('deletedProductCodes')||'[]')}catch(e){}
-      codes.forEach(function(code){if(!deleted.includes(String(code)))deleted.push(String(code))});
-      localStorage.setItem('deletedProductCodes',JSON.stringify(deleted));localStorage.setItem('localProducts',JSON.stringify(saved.filter(function(item){return !codes.includes(String(item.code))})));location.reload();
+      var deletedSrv=[];try{deletedSrv=JSON.parse(localStorage.getItem('deletedServiceCodes')||'[]')}catch(e){}
+      codes.forEach(function(code){
+        var c=String(code);
+        if(!deleted.includes(c))deleted.push(c);
+        if(!deletedSrv.includes(c))deletedSrv.push(c);
+      });
+      localStorage.setItem('deletedProductCodes',JSON.stringify(deleted));
+      localStorage.setItem('deletedServiceCodes',JSON.stringify(deletedSrv));
+      localStorage.setItem('localProducts',JSON.stringify(saved.filter(function(item){return !codes.includes(String(item.code))})));location.reload();
     });
   });
   action('Excluir serviço',function(){
@@ -333,8 +388,15 @@
       if(!ok)return;
       var saved=[];try{saved=JSON.parse(localStorage.getItem('localProducts')||'[]')}catch(e){}
       var deleted=[];try{deleted=JSON.parse(localStorage.getItem('deletedProductCodes')||'[]')}catch(e){}
-      codes.forEach(function(code){if(!deleted.includes(String(code)))deleted.push(String(code))});
-      localStorage.setItem('deletedProductCodes',JSON.stringify(deleted));localStorage.setItem('localProducts',JSON.stringify(saved.filter(function(item){return !codes.includes(String(item.code))})));location.reload();
+      var deletedSrv=[];try{deletedSrv=JSON.parse(localStorage.getItem('deletedServiceCodes')||'[]')}catch(e){}
+      codes.forEach(function(code){
+        var c=String(code);
+        if(!deleted.includes(c))deleted.push(c);
+        if(!deletedSrv.includes(c))deletedSrv.push(c);
+      });
+      localStorage.setItem('deletedProductCodes',JSON.stringify(deleted));
+      localStorage.setItem('deletedServiceCodes',JSON.stringify(deletedSrv));
+      localStorage.setItem('localProducts',JSON.stringify(saved.filter(function(item){return !codes.includes(String(item.code))})));location.reload();
     });
   });
   function printItemsOrList(isService){
@@ -547,6 +609,28 @@
   }
   button.addEventListener('click',function(){open('main')});
   document.getElementById('adjustUsedStockBtn')?.addEventListener('click',function(){open('used')});
+  var STOCK_MONTHS=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+  var stockActiveMonth='';
+  var stockCursor=new Date();stockCursor.setDate(1);
+  function stockMonthKey(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
+  function refreshStockPeriodLabel(){
+    var lbl=document.getElementById('stockPeriodLabel');
+    if(lbl)lbl.textContent=stockActiveMonth?(STOCK_MONTHS[stockCursor.getMonth()]+' '+stockCursor.getFullYear()):'Todos os meses';
+  }
+  var stockPeriodEl=document.getElementById('stockPeriodControls');
+  if(stockPeriodEl){
+    stockPeriodEl.addEventListener('click',function(e){
+      var b=e.target.closest('[data-stock-period]');if(!b)return;
+      var act=b.dataset.stockPeriod;
+      if(act==='all'){stockActiveMonth='';}
+      else if(act==='current'){stockCursor=new Date();stockCursor.setDate(1);stockActiveMonth=stockMonthKey(stockCursor);}
+      else if(act==='prev'){if(!stockActiveMonth){stockCursor=new Date();stockCursor.setDate(1)}else{stockCursor.setMonth(stockCursor.getMonth()-1)}stockActiveMonth=stockMonthKey(stockCursor);}
+      else if(act==='next'){if(!stockActiveMonth){stockCursor=new Date();stockCursor.setDate(1)}else{stockCursor.setMonth(stockCursor.getMonth()+1)}stockActiveMonth=stockMonthKey(stockCursor);}
+      refreshStockPeriodLabel();
+      renderStockAdjustments();
+    });
+    refreshStockPeriodLabel();
+  }
   function renderStockAdjustments(){
     var stockTable=document.querySelector('#stock-panel .stock-table'),stockRows=document.getElementById('stockRows');
     if(!stockTable||!stockRows)return;
@@ -560,8 +644,11 @@
       master.addEventListener('change',function(){stockRows.querySelectorAll('input[type=checkbox]').forEach(function(b){b.checked=master.checked})});
     }
     var saved=[];try{saved=JSON.parse(localStorage.getItem('piremaxx_ajustes_estoque')||'[]')}catch(e){}
+    if(stockActiveMonth){
+      saved=saved.filter(function(item){return String(item.date||'').slice(0,7)===stockActiveMonth});
+    }
     if(!saved.length){
-      stockRows.innerHTML='<tr><td colspan="7" class="empty-panel">Nenhum registro encontrado.<br><a href="#">Veja no mês anterior</a></td></tr>';
+      stockRows.innerHTML='<tr><td colspan="7" class="empty-panel">Nenhum registro encontrado para o período selecionado.</td></tr>';
       return;
     }
     stockRows.innerHTML=saved.map(function(item){
@@ -576,9 +663,38 @@
     var checked=Array.from(document.querySelectorAll('#stockRows .stock-select:checked')).map(function(b){return b.dataset.id});
     if(!checked.length){alert('Selecione ao menos um ajuste para excluir.');return}
     var confirmFn=typeof window.piremaxxConfirm==='function'?window.piremaxxConfirm:function(m){return Promise.resolve(confirm(m))};
-    confirmFn('Deseja realmente excluir '+checked.length+' ajuste(s) selecionado(s)?',{title:'Gestão Piremaxx — Excluir Ajustes'}).then(function(ok){
+    confirmFn('Deseja realmente excluir '+checked.length+' ajuste(s) selecionado(s)? O estoque será revertido para o saldo anterior.',{title:'Gestão Piremaxx — Excluir Ajustes'}).then(function(ok){
       if(!ok)return;
       var saved=[];try{saved=JSON.parse(localStorage.getItem('piremaxx_ajustes_estoque')||'[]')}catch(e){}
+      var toRemove=saved.filter(function(x){return checked.includes(String(x.id))});
+      // Reverte o saldo de estoque dos ajustes excluídos
+      try{
+        var local=JSON.parse(localStorage.getItem('localProducts')||'[]');
+        var uMap=JSON.parse(localStorage.getItem('piremaxx_estoque_usados')||'{}')||{};
+        var usedChanged=false;
+        toRemove.forEach(function(adj){
+          var isUsed=adj.pool==='used';
+          (Array.isArray(adj.items)?adj.items:[]).forEach(function(it){
+            var diff=Number(it.diff!=null?it.diff:((Number(it.next)||0)-(Number(it.current)||0)))||0;
+            if(!diff)return;
+            var cKey=String(it.code||'').trim().toLowerCase(),nKey=String(it.name||'').trim().toLowerCase();
+            var idx=local.findIndex(function(p){return (cKey&&String(p.code||'').trim().toLowerCase()===cKey)||(nKey&&String(p.name||'').trim().toLowerCase()===nKey)});
+            if(isUsed){
+              var curU=idx>=0?(Number(local[idx].usedStock)||0):(Number(uMap[cKey]??uMap[nKey]??0)||0);
+              var revU=Math.max(0,curU-diff);
+              if(cKey)uMap[cKey]=revU;
+              if(nKey)uMap[nKey]=revU;
+              if(idx>=0)local[idx].usedStock=revU;
+              usedChanged=true;
+            }else if(idx>=0){
+              local[idx].stock=Math.max(0,(Number(local[idx].stock)||0)-diff);
+            }
+          });
+        });
+        if(usedChanged)localStorage.setItem('piremaxx_estoque_usados',JSON.stringify(uMap));
+        localStorage.setItem('localProducts',JSON.stringify(local));
+        if(typeof window.renderProductsTable==='function')window.renderProductsTable();
+      }catch(e){}
       localStorage.setItem('piremaxx_ajustes_estoque',JSON.stringify(saved.filter(function(x){return !checked.includes(String(x.id))})));
       renderStockAdjustments();
     });
@@ -597,4 +713,5 @@
   };
 })();
 </script>
+</body>
 </html>

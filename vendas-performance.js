@@ -1,14 +1,22 @@
-/* Renderização paginada da lista de Vendas.
-   Mantém os dados completos, mas deixa no DOM somente a página visível. */
+/* Renderização paginada da lista de Vendas com suporte a pesquisa e filtro de mês em todas as páginas. */
 (function(){
   const PAGE_SIZE=100;
   function normalizeMode(m){return m==='quotes'?'quotes':(m==='used_tires'?'used_tires':'sales')}
-  let cachedRows=[], currentPage=1, currentMode=normalizeMode(localStorage.getItem('activeSalesTab')), tbody=null, isRendering=false;
+  function normText(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim()}
+  let cachedRows=[], currentPage=1, currentMode=normalizeMode(localStorage.getItem('activeSalesTab')), currentQuery='', currentMonth='', tbody=null, isRendering=false;
   const original=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');
   if(!original||!original.set)return;
   const rowParts=value=>String(value).split('</tr>').filter(x=>x.includes('<tr')).map(x=>x+'</tr>');
   const textFromCell=html=>String(html).replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim();
-  const rowType=html=>{const cells=[...String(html).matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(x=>textFromCell(x[1]));return String(cells[5]||'').toLowerCase()};
+  const extractCells=html=>[...String(html).matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(x=>textFromCell(x[1]));
+  const rowType=cells=>String(cells[5]||'').toLowerCase();
+  const rowDateMonth=cells=>{
+    const d=String(cells[4]||'').trim();
+    const m=d.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if(m)return m[3]+'-'+m[2];
+    const m2=d.match(/^(\d{4})-(\d{2})/);
+    return m2?(m2[1]+'-'+m2[2]):'';
+  };
   function syncModeFromStorage(){
     const stored=localStorage.getItem('activeSalesTab');
     if(stored==='quotes'||stored==='sales'||stored==='used_tires')currentMode=stored;
@@ -21,11 +29,20 @@
   }
   const filtered=()=>{
     const mode=syncModeFromStorage();
+    const q=normText(currentQuery);
+    const m=String(currentMonth||'').trim();
     return cachedRows.filter(row=>{
-      const t=rowType(row);
-      if(mode==='quotes')return t.includes('orçamento')||t.includes('orcamento');
-      if(mode==='used_tires')return t.includes('pneus usados')||t.includes('pneu usado');
-      return !t.includes('orçamento')&&!t.includes('orcamento')&&!t.includes('pneus usados')&&!t.includes('pneu usado');
+      const cells=extractCells(row);
+      const t=rowType(cells);
+      const modeMatch=mode==='quotes'
+        ?(t.includes('orçamento')||t.includes('orcamento'))
+        :(mode==='used_tires'
+          ?(t.includes('pneus usados')||t.includes('pneu usado'))
+          :(!t.includes('orçamento')&&!t.includes('orcamento')&&!t.includes('pneus usados')&&!t.includes('pneu usado')));
+      if(!modeMatch)return false;
+      if(m && rowDateMonth(cells)!==m)return false;
+      if(q && !normText(cells.join(' ')).includes(q))return false;
+      return true;
     });
   };
   function render(){
@@ -55,12 +72,20 @@
       render();
     }
   };
+  window.setSalesFilters=function(opts){
+    if(!opts||typeof opts!=='object')return;
+    if(Object.prototype.hasOwnProperty.call(opts,'query'))currentQuery=String(opts.query||'');
+    if(Object.prototype.hasOwnProperty.call(opts,'month'))currentMonth=String(opts.month||'');
+    currentPage=1;
+    render();
+  };
+  window.getSalesFilters=function(){return {query:currentQuery,month:currentMonth,mode:currentMode}};
   Object.defineProperty(Element.prototype,'innerHTML',{configurable:original.configurable,enumerable:original.enumerable,get:original.get,set:function(value){
     const str=String(value);
     const isReturns=str.includes('data-return-row')||str.includes('returnsEmptyRow')||(this.closest&&this.closest('.sales-table')?.dataset.returnsView==='1');
-    if(this.id==='saleRows' && str.includes('<tr') && !isReturns){
+    if(this.id==='saleRows' && !isReturns){
       tbody=this;
-      cachedRows=rowParts(str);
+      cachedRows=str.includes('<tr')?rowParts(str):[];
       syncModeFromStorage();
       currentPage=1;
       render();

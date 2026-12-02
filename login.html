@@ -248,14 +248,14 @@
         <label for="loginUser">Usuário ou E-mail</label>
         <div class="login-input-wrap">
           <span class="login-field-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.7-3.2 3-5 7-5s6.3 1.8 7 5"/></svg></span>
-          <input id="loginUser" name="username" value="odiman" placeholder="Digite seu login ou e-mail" autocomplete="username" required>
+          <input id="loginUser" name="username" value="" placeholder="Digite seu login ou e-mail" autocomplete="username" required>
         </div>
       </div>
       <div class="login-field">
         <label for="loginPass">Senha</label>
         <div class="login-input-wrap">
           <span class="login-field-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
-          <input id="loginPass" name="password" type="password" value="123456" placeholder="Digite sua senha" autocomplete="current-password" required>
+          <input id="loginPass" name="password" type="password" value="" placeholder="Digite sua senha" autocomplete="current-password" required>
           <button type="button" class="toggle-pass" id="togglePassBtn" title="Mostrar senha" aria-label="Mostrar senha">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
           </button>
@@ -268,7 +268,7 @@
       <button type="submit" class="login-submit">Entrar no sistema</button>
       <p class="login-footer">Sistema de gestão empresarial -<br>Uso Exclusivo - Piremaxx Pneus</p>
       <div class="login-quick-box">
-        <small>Acesso rápido por usuário cadastrado (senha padrão: <b>123456</b>):</small>
+        <small>Acesso rápido por usuário cadastrado:</small>
         <div class="login-quick-Chips" id="quickUsersList"></div>
       </div>
     </form>
@@ -276,14 +276,13 @@
 
   <script>
     (function(){
-      // Época dos dados: ao reimportar planilhas, descarta uma única vez os dados locais antigos
-      // deste navegador (clientes, fornecedores, produtos, vendas e derivados).
+      // Época dos dados unificada com menu-lateral.js (sem apagar piremaxx_usuarios).
       try {
         var EPOCH = 'planilhas-2026-11-09-v2';
         if (localStorage.getItem('piremaxx_data_epoch') !== EPOCH) {
           ['localSales','localReturns','returnReceivableAdjustments','deletedSaleCodes','deletedSalesCodes','deletedSales',
            'localProducts','deletedProductCodes','archivedProductCodes','localServices','deletedServiceCodes',
-           'piremaxx_fornecedores','deletedContactCodes','piremaxx_contas_receber','piremaxx_usuarios'].forEach(function(k){ localStorage.removeItem(k); });
+           'piremaxx_fornecedores','deletedContactCodes','piremaxx_contas_receber'].forEach(function(k){ localStorage.removeItem(k); });
           try {
             var keep = JSON.parse(localStorage.getItem('piremaxx_contatos') || '[]').filter(function(c){
               return !(Array.isArray(c.tipos) ? c.tipos : []).some(function(t){ return t === 'cliente' || t === 'fornecedor'; });
@@ -318,7 +317,7 @@
           senha: '123456',
           palavrasChave: 'DIEGO COMERCIAL',
           perfil: 'comercial',
-          permissaoLabel: 'Acesso completo',
+          permissaoLabel: 'Comercial / Vendas',
           ativo: true,
           permissoes: {
             home: true, financeiro: true, vendas: true, compras: true,
@@ -334,7 +333,7 @@
           senha: '123456',
           palavrasChave: 'KATIA CASTILHO',
           perfil: 'financeiro',
-          permissaoLabel: 'Acesso completo',
+          permissaoLabel: 'Financeiro',
           ativo: true,
           permissoes: {
             home: true, financeiro: true, vendas: true, compras: true,
@@ -350,7 +349,7 @@
           senha: '123456',
           palavrasChave: 'viviane administrativo',
           perfil: 'admin',
-          permissaoLabel: 'Acesso completo',
+          permissaoLabel: 'Administrador (Acesso completo)',
           ativo: true,
           permissoes: {
             home: true, financeiro: true, vendas: true, compras: true,
@@ -366,7 +365,7 @@
           senha: '123456',
           palavrasChave: 'claudemir nogueira',
           perfil: 'comercial',
-          permissaoLabel: 'Acesso completo',
+          permissaoLabel: 'Comercial / Vendas',
           ativo: true,
           permissoes: {
             home: true, financeiro: true, vendas: true, compras: true,
@@ -381,41 +380,36 @@
           var saved = JSON.parse(localStorage.getItem('piremaxx_usuarios') || 'null');
           if (Array.isArray(saved) && saved.length) return saved;
         } catch(e) {}
-        localStorage.setItem('piremaxx_usuarios', JSON.stringify(DEFAULT_USERS));
         return DEFAULT_USERS;
       }
 
-      var users = getUsers();
       var userInput = document.getElementById('loginUser');
       var passInput = document.getElementById('loginPass');
+      var rememberInput = document.getElementById('rememberUser');
       var alertBox = document.getElementById('loginAlert');
-      var quickList = document.getElementById('quickUsersList');
+
+      try {
+        var rememberedLogin = localStorage.getItem('piremaxx_remembered_login');
+        if (rememberedLogin) userInput.value = rememberedLogin;
+        if (localStorage.getItem('piremaxx_remember_session') === '0' && rememberInput) {
+          rememberInput.checked = false;
+        }
+      } catch(e) {}
 
       function showMessage(msg, type){
         alertBox.textContent = msg;
         alertBox.className = 'login-alert ' + (type || 'error');
       }
 
-      // Remove aviso antigo de sessão fechada sem exibir mensagem na tela de login.
-      try { localStorage.removeItem('piremaxx_closed_notice'); } catch(e) {}
+      try {
+        var qs = new URLSearchParams(location.search);
+        var motivo = qs.get('motivo');
+        if (motivo === 'inatividade') showMessage('Sessão encerrada por inatividade. Faça login novamente.', 'error');
+        else if (motivo === 'sessao') showMessage('Sua sessão expirou. Faça login novamente para continuar.', 'error');
+        else if (motivo === 'permissao') showMessage('Você não tem permissão para acessar aquela tela.', 'error');
+      } catch(e) {}
 
-      // Render quick login chips
-      if (quickList) {
-        quickList.innerHTML = users.filter(function(u){ return u.ativo !== false; }).map(function(u){
-          var tag = u.perfil === 'admin' ? 'Admin' : 'Usuário';
-          return '<button type="button" class="login-chip" data-login="' + u.login + '"><b>' + u.login + '</b> · ' + tag + '</button>';
-        }).join('');
-        quickList.addEventListener('click', function(e){
-          var btn = e.target.closest('.login-chip');
-          if (!btn) return;
-          var found = users.find(function(u){ return u.login === btn.dataset.login; });
-          if (found) {
-            userInput.value = found.login;
-            passInput.value = found.senha || '123456';
-            alertBox.className = 'login-alert';
-          }
-        });
-      }
+      try { localStorage.removeItem('piremaxx_closed_notice'); } catch(e) {}
 
       var EYE_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
       var EYE_CLOSED = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
@@ -434,8 +428,8 @@
       });
 
       function firstAllowedPage(u){
-        var p = u.permissoes || {};
-        if (u.perfil === 'admin' || p.home !== false) return 'index.html';
+        var p = (u && u.permissoes) || {};
+        if (u && (u.perfil === 'admin' || p.home !== false)) return 'index.html';
         if (p.vendas) return 'vendas.html';
         if (p.financeiro) return 'financeiro.html';
         if (p.compras) return 'compras.html';
@@ -443,34 +437,11 @@
         if (p.clientes) return 'clientes.html';
         if (p.produtos) return 'produtos.html';
         if (p.relatorios) return 'relatorios.html';
+        if (p.configuracoes) return 'configuracoes.html';
         return 'index.html';
       }
 
-      document.getElementById('loginForm').addEventListener('submit', function(e){
-        e.preventDefault();
-        users = getUsers();
-        var rawLogin = (userInput.value || '').trim().toLowerCase().replace(/\s+/g, '');
-        var rawPass = (passInput.value || '').trim();
-        var matched = users.find(function(u){
-          return String(u.login || '').toLowerCase().replace(/\s+/g, '') === rawLogin ||
-                 String(u.email || '').toLowerCase().trim() === rawLogin ||
-                 String(u.nome || '').toLowerCase().replace(/\s+/g, '') === rawLogin;
-        });
-
-        if (!matched) {
-          showMessage('Usuário não encontrado. Verifique o login ou e-mail informado.', 'error');
-          return;
-        }
-        if (matched.ativo === false) {
-          showMessage('O acesso deste usuário está bloqueado pelo administrador.', 'error');
-          return;
-        }
-        var expectedPass = String(matched.senha || '123456');
-        if (rawPass !== expectedPass && !(rawLogin === 'odiman' && rawPass === '123456789')) {
-          showMessage('Senha incorreta. Tente novamente.', 'error');
-          return;
-        }
-
+      function completeLogin(matched, remember) {
         var avatarUrl = matched.avatar || '';
         try {
           var avMap = JSON.parse(localStorage.getItem('piremaxx_avatares') || '{}');
@@ -485,18 +456,21 @@
           login: matched.login,
           avatar: avatarUrl,
           perfil: matched.perfil || 'comercial',
-          permissaoLabel: matched.permissaoLabel || 'Acesso completo',
+          permissaoLabel: matched.permissaoLabel || 'Personalizado',
           permissoes: matched.permissoes || {},
+          remember: Boolean(remember),
           loggedAt: new Date().toISOString()
         };
         localStorage.setItem('piremaxx_sessao', JSON.stringify(session));
         try {
           sessionStorage.setItem('piremaxx_tab_auth', '1');
+          localStorage.setItem('piremaxx_remember_session', remember ? '1' : '0');
+          if (remember) localStorage.setItem('piremaxx_remembered_login', matched.login || '');
+          else localStorage.removeItem('piremaxx_remembered_login');
           localStorage.setItem('piremaxx_last_activity', String(Date.now()));
           localStorage.removeItem('piremaxx_closed_notice');
         } catch(err) {}
 
-        // Registra no histórico de auditoria
         try {
           var audit = JSON.parse(localStorage.getItem('piremaxx_auditoria') || '[]');
           var now = new Date();
@@ -515,6 +489,61 @@
         } catch(err) {}
 
         location.href = firstAllowedPage(matched);
+      }
+
+      document.getElementById('loginForm').addEventListener('submit', async function(e){
+        e.preventDefault();
+        var rawLogin = (userInput.value || '').trim().toLowerCase().replace(/\s+/g, '');
+        var rawPass = (passInput.value || '').trim();
+        var remember = Boolean(rememberInput && rememberInput.checked);
+
+        if (!rawLogin || !rawPass) {
+          showMessage('Informe usuário e senha.', 'error');
+          return;
+        }
+
+        if (location.protocol !== 'file:') {
+          try {
+            var resp = await fetch('/api/auth/login', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'same-origin',
+              body: JSON.stringify({ login: rawLogin, password: rawPass, remember: remember })
+            });
+            var data = await resp.json().catch(function(){ return null; });
+            if (resp.ok && data && data.ok && data.user) {
+              completeLogin(data.user, remember);
+              return;
+            }
+            showMessage((data && data.error) || 'Usuário ou senha inválidos.', 'error');
+            return;
+          } catch (err) {
+            showMessage('Não foi possível conectar ao servidor para autenticação.', 'error');
+            return;
+          }
+        }
+
+        var users = getUsers();
+        var matched = users.find(function(u){
+          return String(u.login || '').toLowerCase().replace(/\s+/g, '') === rawLogin ||
+                 String(u.email || '').toLowerCase().trim() === rawLogin ||
+                 String(u.nome || '').toLowerCase().replace(/\s+/g, '') === rawLogin;
+        });
+
+        if (!matched) {
+          showMessage('Usuário não encontrado. Verifique o login ou e-mail informado.', 'error');
+          return;
+        }
+        if (matched.ativo === false) {
+          showMessage('O acesso deste usuário está bloqueado pelo administrador.', 'error');
+          return;
+        }
+        var expectedPass = String(matched.senha || '123456');
+        if (rawPass !== expectedPass) {
+          showMessage('Senha incorreta. Tente novamente.', 'error');
+          return;
+        }
+        completeLogin(matched, remember);
       });
     })();
   </script>

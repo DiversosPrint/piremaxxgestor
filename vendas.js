@@ -215,36 +215,73 @@ function syncStockForSale(saleCode,newItems,newType,previousSaleObj){
 }
 function syncReceivablesForSale(sale){
   if(!sale||!sale.code)return;
+  const targetCode=String(sale.code).trim();
+  const setLocalOnly=typeof window.piremaxxSetLocalStorageOnly==='function'
+    ?window.piremaxxSetLocalStorageOnly
+    :function(k,v){try{localStorage.setItem(k,v)}catch(e){}};
   let list=[];
   try{list=JSON.parse(localStorage.getItem('piremaxx_contas_receber')||'[]')}catch(e){list=[]}
-  const targetCode=String(sale.code).trim();
+  const removedIds=[];
   list=list.filter(function(x){
-    if(String(x.saleCode||'').trim()===targetCode)return false;
+    if(!x||typeof x!=='object')return false;
+    const byCode=String(x.saleCode||'').trim()===targetCode;
     const desc=String(x.description||x.descricao||'');
     const m=desc.match(/(?:c[óo]digo|venda\s*#?)\s*(\d+)/i);
-    if(m&&String(m[1]).trim()===targetCode)return false;
+    if(byCode||(m&&String(m[1]).trim()===targetCode)){
+      const rid=String(x.id??x.code??'').trim();
+      if(rid)removedIds.push(rid);
+      return false;
+    }
     return true;
   });
-  if(sale.type==='Venda'||sale.type==='Pneus usados'){
+  const isSaleActive=(sale.type==='Venda'||sale.type==='Pneus usados');
+  const newEntries=[];
+  if(isSaleActive){
     const fin=(Array.isArray(sale.financial)&&sale.financial.length)?sale.financial:(sale.parts||[]);
     const labelPrefix=sale.type==='Pneus usados'?'Venda Pneus Usados #':'Venda #';
     fin.forEach(function(f,idx){
-      list.unshift({
+      const rec={
         id:'VENDA-'+sale.code+'-'+(idx+1),
+        code:'VENDA-'+sale.code+'-'+(idx+1),
         saleCode:String(sale.code),
         description:labelPrefix+sale.code+' ('+(idx+1)+'/'+fin.length+') - '+(sale.client||'Cliente'),
         category:'Receitas de vendas',
         client:sale.client||'',
+        contact:sale.client||'',
+        date:f.date||sale.date||todayValue(),
         dueDate:f.date||sale.date||todayValue(),
         paymentDate:f.status==='Recebido'?(f.date||sale.date||todayValue()):'',
         value:Number(f.value)||0,
         method:f.method||'Dinheiro',
         status:f.status==='Recebido'?'Recebido':'A receber',
         notes:sale.notes||''
-      });
+      };
+      newEntries.push(rec);
+      list.unshift(rec);
     });
   }
-  localStorage.setItem('piremaxx_contas_receber',JSON.stringify(list));
+  // Atualiza cache local SEM sobrescrever todas as contas a receber do servidor via /api/storage
+  setLocalOnly('piremaxx_contas_receber',JSON.stringify(list));
+  if(!isSaleActive&&removedIds.length){
+    try{
+      const delSet=new Set(JSON.parse(localStorage.getItem('deletedReceivableCodes')||'[]').map(String));
+      removedIds.forEach(function(id){delSet.add(id)});
+      localStorage.setItem('deletedReceivableCodes',JSON.stringify(Array.from(delSet)));
+    }catch(e){}
+  }
+  if(location.protocol!=='file:'){
+    fetch('/api/sale-receivables-sync',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      credentials:'same-origin',
+      keepalive:true,
+      body:JSON.stringify({
+        saleCode:targetCode,
+        remove:!isSaleActive,
+        receivables:newEntries
+      })
+    }).catch(function(){});
+  }
 }
 function ensureDeletedSalesNormalized(){
   try{
@@ -252,31 +289,7 @@ function ensureDeletedSalesNormalized(){
     const d2=JSON.parse(localStorage.getItem('deletedSalesCodes')||'[]');
     const d3=JSON.parse(localStorage.getItem('deletedSales')||'[]');
     const delSet=new Set([...(Array.isArray(d1)?d1:[]),...(Array.isArray(d2)?d2:[]),...(Array.isArray(d3)?d3:[])].map(c=>String(c||'').trim()).filter(Boolean));
-    let changed=(Array.isArray(d1)?d1.length:0)!==delSet.size||(Array.isArray(d2)?d2.length:0)!==delSet.size;
-    const imported=Array.isArray(window.importedSales)?window.importedSales:[];
-    if(imported.length>100&&delSet.size>=50){
-      let localArr=[];
-      try{localArr=JSON.parse(localStorage.getItem('localSales')||'[]')}catch(e){localArr=[]}
-      const orderedSalesCodes=[],seen=new Set();
-      (Array.isArray(localArr)?localArr:[]).forEach(s=>{
-        const t=String(s.type||'Venda').toLowerCase();
-        if(t.includes('orçamento')||t.includes('orcamento')||t.includes('devolu'))return;
-        const c=String(s.code||'').trim();
-        if(c&&!seen.has(c)){seen.add(c);orderedSalesCodes.push(c)}
-      });
-      imported.forEach(s=>{
-        const t=String(s.type||'Venda').toLowerCase();
-        if(t.includes('orçamento')||t.includes('orcamento')||t.includes('devolu'))return;
-        const c=String(s.code||'').trim();
-        if(c&&!seen.has(c)){seen.add(c);orderedSalesCodes.push(c)}
-      });
-      const page1=orderedSalesCodes.slice(0,100),rest=orderedSalesCodes.slice(100);
-      const delP1=page1.filter(c=>delSet.has(c)).length;
-      const delRest=rest.filter(c=>delSet.has(c)).length;
-      if(delP1>=80&&rest.length>0&&delRest<10){
-        rest.forEach(c=>{if(!delSet.has(c)){delSet.add(c);changed=true}});
-      }
-    }
+    const changed=(Array.isArray(d1)?d1.length:0)!==delSet.size||(Array.isArray(d2)?d2.length:0)!==delSet.size;
     if(changed){
       const arr=JSON.stringify([...delSet]);
       localStorage.setItem('deletedSaleCodes',arr);
@@ -353,7 +366,8 @@ function closeAllProductListsExcept(activeIdx){
     other.showAllProducts=false;
   });
 }
-function renderItems(){const usedMode=isUsedTiresSaleMode();refreshCatalogProducts(usedMode);document.getElementById('items').innerHTML=items.map((x,i)=>'<div class="cart-row'+(x.focused?' dropdown-open':'')+'"><div class="product-wrap"><input tabindex="0" placeholder="Adicionar item" value="'+x.name+'" onfocus="productFocus('+i+')" onclick="productClick('+i+')" oninput="productInput('+i+',this.value)" onkeydown="productKeydown(event,'+i+')">'+(x.focused?'<div class="product-list">'+products.filter(p=>x.showAllProducts||p[0].toLowerCase().includes(x.name.toLowerCase())).map((p,j)=>{const stBadge=usedMode?(' · Est. Usados: '+(p[3]??0)):(p[4]?(' · Est.: '+(p[3]??0)):'');return '<button tabindex="0" type="button" class="'+(Number(x.activeIndex||0)===j?'active':'')+'" aria-selected="'+(Number(x.activeIndex||0)===j?'true':'false')+'" onfocus="productOptionFocus('+i+','+j+')" onkeydown="productOptionKeydown(event,'+i+','+j+')" onclick="chooseProduct('+i+',\''+p[0]+'\','+p[2]+',\''+p[1]+'\')">'+p[0]+' <small>cód. '+p[1]+' · R$ '+p[2].toFixed(2).replace('.',',')+stBadge+'</small></button>'}).join('')+'</div>':'')+'</div><input tabindex="0" type="number" min="0" step=".01" value="'+x.price+'" oninput="updateItem('+i+',\'price\',this.value)"><input tabindex="0" type="number" min="0" step="1" value="'+x.qty+'" oninput="updateItem('+i+',\'qty\',this.value)"><span>R$ 0,00</span><span>'+money(x.price*x.qty)+' <button tabindex="0" type="button" class="item-remove" title="Excluir item" aria-label="Excluir item" onclick="removeCartItem('+i+')"><img src="public/icons/icons8-remove-48.png" alt="Excluir item" class="local-action-icon"></button></span><small class="pmx-cell-lbl pmx-slbl-2">Preço</small><small class="pmx-cell-lbl pmx-slbl-3">Quantidade</small><small class="pmx-cell-lbl pmx-slbl-4">Desconto</small><small class="pmx-cell-lbl pmx-slbl-5">Total</small></div>').join('');refresh()}
+function escAttr(v){return String(v??'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function renderItems(){const usedMode=isUsedTiresSaleMode();refreshCatalogProducts(usedMode);document.getElementById('items').innerHTML=items.map((x,i)=>'<div class="cart-row'+(x.focused?' dropdown-open':'')+'"><div class="product-wrap"><input tabindex="0" placeholder="Adicionar item" value="'+escAttr(x.name)+'" onfocus="productFocus('+i+')" onclick="productClick('+i+')" oninput="productInput('+i+',this.value)" onkeydown="productKeydown(event,'+i+')">'+(x.focused?'<div class="product-list">'+products.filter(p=>x.showAllProducts||p[0].toLowerCase().includes(x.name.toLowerCase())).map((p,j)=>{const stBadge=usedMode?(' · Est. Usados: '+(p[3]??0)):(p[4]?(' · Est.: '+(p[3]??0)):'');return '<button tabindex="0" type="button" class="'+(Number(x.activeIndex||0)===j?'active':'')+'" aria-selected="'+(Number(x.activeIndex||0)===j?'true':'false')+'" data-prod-idx="'+i+'" data-prod-name="'+escAttr(p[0])+'" data-prod-price="'+Number(p[2]||0)+'" data-prod-code="'+escAttr(p[1])+'" onfocus="productOptionFocus('+i+','+j+')" onkeydown="productOptionKeydown(event,'+i+','+j+')">'+escAttr(p[0])+' <small>cód. '+escAttr(p[1])+' · R$ '+Number(p[2]||0).toFixed(2).replace('.',',')+stBadge+'</small></button>'}).join('')+'</div>':'')+'</div><input tabindex="0" type="number" min="0" step=".01" value="'+x.price+'" oninput="updateItem('+i+',\'price\',this.value)"><input tabindex="0" type="number" min="0" step="1" value="'+x.qty+'" oninput="updateItem('+i+',\'qty\',this.value)"><span>R$ 0,00</span><span>'+money(x.price*x.qty)+' <button tabindex="0" type="button" class="item-remove" title="Excluir item" aria-label="Excluir item" onclick="removeCartItem('+i+')"><img src="public/icons/icons8-remove-48.png" alt="Excluir item" class="local-action-icon"></button></span><small class="pmx-cell-lbl pmx-slbl-2">Preço</small><small class="pmx-cell-lbl pmx-slbl-3">Quantidade</small><small class="pmx-cell-lbl pmx-slbl-4">Desconto</small><small class="pmx-cell-lbl pmx-slbl-5">Total</small></div>').join('');refresh()}
 function focusProductInput(i){const input=document.querySelectorAll('.cart-row')[i]?.querySelector('input[placeholder="Adicionar item"]');if(input){input.focus();input.setSelectionRange(input.value.length,input.value.length)}}
 function productFocus(i){if(items[i]?.focused&&items.every((other,idx)=>idx===i||!other.focused))return;productClick(i)}
 function productClick(i){const item=items[i];if(!item)return;refreshCatalogProducts();closeAllProductListsExcept(i);if(item.selected||item.previousName||item.name){item.previousName=item.previousName||item.name;item.showAllProducts=true;const current=products.findIndex(function(p){return p[0].toLowerCase()===String(item.previousName||item.name).toLowerCase()});item.activeIndex=current>=0?current:0}else{item.showAllProducts=false;item.activeIndex=0}item.focused=true;item.selected=false;renderItems();focusProductInput(i)}
@@ -391,7 +405,7 @@ function productOptionKeydown(event,i,index){
   if(event.key==='Escape'){event.preventDefault();if(items[i].previousName){items[i].name=items[i].previousName;items[i].selected=true;delete items[i].previousName}items[i].showAllProducts=false;items[i].focused=false;renderItems();focusProductInput(i)}
 }
 function chooseProduct(i,name,price,code){const usedMode=isUsedTiresSaleMode();refreshCatalogProducts(usedMode);items[i].name=name;delete items[i].previousName;items[i].showAllProducts=false;if(code)items[i].code=code;items[i].price=price;syncItemStockState(items[i],usedMode);if(!items[i].qty||Number(items[i].qty)<=0)items[i].qty=1;if(items[i].stockTracked&&Number(items[i].qty)>Number(items[i].stock))triggerInsufficientStockWarning(items[i].stock,usedMode);items[i].selected=true;items[i].focused=false;recalcPartsFromCart();renderItems();const priceInput=document.querySelectorAll('.cart-row')[i]?.querySelector('input[type="number"]');if(priceInput)priceInput.focus()}
-document.addEventListener('click',function(e){if(!e.target.closest('.product-wrap')){const open=items.some(function(x){return x.focused});if(open){items.forEach(function(x){if(x.previousName){x.name=x.previousName;x.selected=true;delete x.previousName}x.focused=false;x.showAllProducts=false});document.querySelectorAll('.product-list').forEach(function(el){el.style.display='none'})}return}const b=e.target.closest('.product-list button');if(!b)return;const row=b.closest('.cart-row');const idx=[...document.querySelectorAll('.cart-row')].indexOf(row);refreshCatalogProducts();const hit=products.find(p=>b.textContent.includes(p[0]));if(hit&&idx>=0)chooseProduct(idx,hit[0],hit[2],hit[1])});
+document.addEventListener('click',function(e){if(!e.target.closest('.product-wrap')){const open=items.some(function(x){return x.focused});if(open){items.forEach(function(x){if(x.previousName){x.name=x.previousName;x.selected=true;delete x.previousName}x.focused=false;x.showAllProducts=false});document.querySelectorAll('.product-list').forEach(function(el){el.style.display='none'})}return}const b=e.target.closest('.product-list button');if(!b)return;const row=b.closest('.cart-row');const idx=b.dataset.prodIdx!==undefined?Number(b.dataset.prodIdx):[...document.querySelectorAll('.cart-row')].indexOf(row);if(b.dataset.prodName&&idx>=0){chooseProduct(idx,b.dataset.prodName,Number(b.dataset.prodPrice)||0,b.dataset.prodCode||'');return}refreshCatalogProducts();const hit=products.find(p=>b.textContent.includes(p[0]));if(hit&&idx>=0)chooseProduct(idx,hit[0],hit[2],hit[1])});
 function updateItem(i,f,v){const usedMode=isUsedTiresSaleMode();items[i][f]=Number(String(v).replace(',','.'))||0;syncItemStockState(items[i],usedMode);if(f==='qty'){const row=document.querySelectorAll('#items .cart-row')[i],qtyEl=row?.querySelector('input[type="number"]:nth-of-type(2)');if(qtyEl&&items[i].stockTracked){const st=Math.max(0,Number(items[i].stock)||0);qtyEl.title=(usedMode?'Estoque de usados disponível: ':'Estoque disponível: ')+st;qtyEl.classList.toggle('stock-invalid',Number(items[i].qty)>st)}if(items[i].stockTracked&&items[i].qty>Number(items[i].stock))triggerInsufficientStockWarning(items[i].stock,usedMode)}recalcPartsFromCart();refresh()}
 document.addEventListener('input',function(e){const row=e.target.closest('.cart-row');if(!row)return;const rows=[...document.querySelectorAll('.cart-row')],i=rows.indexOf(row);const ns=row.querySelectorAll('input[type="number"]');if(i>=0&&ns.length>=2&&e.target.type==='number'){const usedMode=isUsedTiresSaleMode();items[i].price=Number(ns[0].value)||0;items[i].qty=Number(ns[1].value)||0;syncItemStockState(items[i],usedMode);if(e.target===ns[1]&&items[i].stockTracked){const st=Math.max(0,Number(items[i].stock)||0);ns[1].title=(usedMode?'Estoque de usados disponível: ':'Estoque disponível: ')+st;ns[1].classList.toggle('stock-invalid',Number(items[i].qty)>st);if(Number(items[i].qty)>st)triggerInsufficientStockWarning(st,usedMode)}const out=row.querySelectorAll('span');const totalCell=out[out.length-1];if(totalCell)totalCell.innerHTML=money(items[i].price*items[i].qty)+' <button type="button" class="item-remove" title="Excluir item" aria-label="Excluir item" onclick="removeCartItem('+i+')"><img src="public/icons/icons8-remove-48.png" alt="Excluir item" class="local-action-icon"></button>';document.getElementById('qtyTotal').textContent=items.reduce((s,x)=>s+(Number(x.qty)||0),0);document.getElementById('grandTotal').textContent=money(total());document.getElementById('financeTotal').textContent=money(total());recalcPartsFromCart()}});
 function refresh(){document.getElementById('qtyTotal').textContent=items.reduce((s,x)=>s+(Number(x.qty)||0),0);document.getElementById('grandTotal').textContent=money(total());document.getElementById('financeTotal').textContent=money(total());renderParts()}
@@ -610,7 +624,7 @@ function saveSale(){
   const wasEditing=!isNewRecord&&Boolean(editingCode);
   const nextCode=editingCode||generateNextProtocolCode();
   const previousSale=saved.find(s=>String(s.code)===String(nextCode))||(window.importedSales||[]).find(s=>String(s.code)===String(nextCode))||null;
-  const quoteStatus=type==='Orçamento'?rawQuoteStatus:'converted';
+  const quoteStatus=type==='Orçamento'?rawQuoteStatus:(type==='Pneus usados'?'used_sale':'converted');
   const instRows=[...document.querySelectorAll('#installments .installment')];
   const financialData=instRows.map(function(r,i){
     const num=r.querySelector('input[type=number]');
@@ -682,7 +696,7 @@ function saveSale(){
   document.getElementById('saleRows').innerHTML=sales.map(r=>'<tr><td><input type="checkbox" class="sale-select"></td>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('');
   if(typeof window.setSalesPaginationMode==='function')window.setSalesPaginationMode(targetMode,true);
   filterSalesRows(targetMode);
-  if(window.piremaxxAudit)window.piremaxxAudit.log(wasEditing?'update':'create',type,'#'+sale.code+' - '+sale.client+' ('+money(sale.total)+')');
+  if(window.piremaxxAudit)window.piremaxxAudit.log({module:'Vendas',action:(wasEditing?'Editou ':'Criou ')+type,detail:'#'+sale.code+' - '+sale.client,value:money(sale.total)});
   appMessage(type==='Orçamento'?'Orçamento salvo com sucesso':'Venda efetuada com sucesso',{code:sale.code,type:sale.type,client:sale.client});
 }
 document.addEventListener('DOMContentLoaded',function(){const b=document.querySelector('.actions .save');if(b)b.addEventListener('click',saveSale)});
@@ -758,7 +772,7 @@ function openExistingSaleRecord(code,row){
   const clientInput=document.getElementById('client');
   if(clientInput)clientInput.value=source.client||'';
   const selects=document.querySelectorAll('#newSale .form-grid select');
-  const resolvedType=(source.quoteStatus==='converted'||source.status==='converted')?'Venda':(source.type||'Venda');
+  const resolvedType=(source.type&&source.type!=='Orçamento')?source.type:((source.quoteStatus==='converted'||source.status==='converted')?'Venda':(source.type||'Venda'));
   if(selects[0])selects[0].value=resolvedType;
   if(typeof populateVendors==='function')populateVendors(source.vendor||'Diego Miranda');
   if(selects[1])selects[1].value=source.vendor||'Diego Miranda';
@@ -803,31 +817,10 @@ function cloneSelectedSale(){const checked=[...document.querySelectorAll('.sale-
 function deleteSelectedSales(){
   const checked=[...document.querySelectorAll('.sale-select:checked')].map(c=>c.closest('tr')).filter(Boolean);
   if(!checked.length){appMessage('Selecione ao menos um registro para excluir.');return}
-  const visibleBoxes=[...document.querySelectorAll('#saleRows tr:not([hidden]):not(.hidden) .sale-select')];
-  const uncheckedCodes=new Set(
-    visibleBoxes
-      .filter(b=>!b.checked)
-      .map(b=>getRowSaleCode(b.closest('tr')))
-      .filter(Boolean)
-  );
-  const searchVal=String(document.querySelector('.sales-search-input')?.value||'').trim();
   const rawActiveTab=localStorage.getItem('activeSalesTab');
   const currentMode=rawActiveTab==='quotes'?'quotes':(rawActiveTab==='used_tires'?'used_tires':'sales');
-  const isBulkSelectAll=!searchVal&&visibleBoxes.length>=50&&checked.length>=Math.max(50,visibleBoxes.length-15);
-
   const codes=new Set(checked.map(r=>getRowSaleCode(r)).filter(Boolean));
-  if(isBulkSelectAll){
-    sales.forEach(function(r){
-      const code=String(r[0]||'').trim();
-      const rowType=String(r[4]||'').toLowerCase();
-      const inCurrentMode=currentMode==='quotes'?rowType.includes('orçamento'):(currentMode==='used_tires'?rowType.includes('pneus usados'):(!rowType.includes('orçamento')&&!rowType.includes('pneus usados')));
-      if(code&&inCurrentMode&&!uncheckedCodes.has(code)){
-        codes.add(code);
-      }
-    });
-  }
-
-  const displayCount=checked.length;
+  const displayCount=codes.size;
   const confirmFn=typeof window.piremaxxConfirm==='function'
     ?window.piremaxxConfirm
     :function(m){return Promise.resolve(window.confirm(m))};
@@ -1168,9 +1161,38 @@ document.title='Gestão Piremaxx';
 const originalToggleFinance=toggleFinance;toggleFinance=function(){originalToggleFinance();const sel=document.querySelector('.form-grid select');const status=document.getElementById('quoteStatusWrap');if(status){const show=(sel&&sel.value==='Orçamento')||(status.dataset.wasQuote==='1'&&document.getElementById('quoteStatus')?.value==='converted');status.style.display=show?'':'none'}};
 document.addEventListener('DOMContentLoaded',function(){const b=document.querySelector('.toolbar .new-btn');if(!b||b.querySelector('.new-action-icon'))return;b.innerHTML='<img class="new-action-icon" src="public/icons/icons8-add-48.png" alt=""> Nova';const s=document.createElement('style');s.textContent='.new-action-icon{width:18px;height:18px;object-fit:contain;vertical-align:-4px;margin-right:4px}';document.head.appendChild(s)});
 document.addEventListener('DOMContentLoaded',function(){const nav=document.querySelector('.sidebar nav');if(nav&&!nav.querySelector('.dashboard-link')&&!nav.querySelector('a[href="index.html"] b')){const a=document.createElement('a');a.className='dashboard-link';a.href='index.html';a.innerHTML='<img class="side-icon" src="public/icons/icons8-home-48.png"><b>Indicadores</b>';nav.insertBefore(a,nav.firstElementChild)}});
-document.addEventListener('DOMContentLoaded',function(){const css=document.createElement('style');css.textContent='.installment{display:grid;grid-template-columns:.55fr 1fr 1fr 1.3fr 1fr 34px 34px;gap:8px;align-items:center;margin:5px 0}.installment input,.installment select{height:28px;border:1px solid #cbd1d4;color:#496a79;padding:4px}.sale-finance-more,.sale-finance-remove{height:28px;border:0;border-radius:3px}.sale-finance-more{background:#fff;color:#587383}.sale-finance-remove{background:#e94e50;color:#fff}.sale-finance-due{background:#ddd!important;color:#587383!important}.sale-row-options{position:absolute;z-index:30;background:#fff;border:1px solid #aaa;box-shadow:0 3px 8px #888;padding:0 10px 10px;width:230px}.sale-row-options b{display:block;background:#238eaa;color:#fff;margin:0 -10px 8px;padding:7px}.sale-row-options label{display:block;margin:5px 0;font-size:11px}.sale-row-options select,.sale-row-options input{display:block;width:100%;height:27px;margin-top:3px}';document.head.appendChild(css);function rows(){return [...document.querySelectorAll('#installments .installment')]}function syncPartsFromDOM(){const rs=rows();rs.forEach((r,i)=>{if(!parts[i])parts[i]={days:i*30};const num=r.querySelector('input[type=number]'),dt=r.querySelector('input[type=date]'),sel=r.querySelector('select'),st=r.querySelector('.sale-status');if(num){parts[i].value=Number(num.value)||0;parts[i].edited=num.dataset.edited==='1'}if(dt){parts[i].date=dt.value;if(dt.dataset.edited==='1')parts[i].dateEdited=true}if(sel)parts[i].method=sel.value;if(st)parts[i].status=st.textContent.trim()})}function distribute(){const rs=rows();if(!rs.length)return;const v=total();const needsInitialSplit=parts.every(p=>!p.edited&&!p.loaded&&(!p.value||Number(p.value)===0));if(needsInitialSplit){const cents=Math.round(v*100),count=rs.length,base=count?Math.floor(cents/count):0,rest=count?(cents%count):0;rs.forEach((r,i)=>{const f=r.querySelector('input[type=number]');const valStr=((base+(i<rest?1:0))/100).toFixed(2);if(f)f.value=valStr;if(parts[i])parts[i].value=Number(valStr)})}const formDate=document.querySelector('.form-grid input[type="date"]')?.value||todayValue();rs.forEach((r,i)=>{const span=r.querySelector('span');if(span)span.textContent=(i+1)+'/'+rs.length;const d=r.querySelector('input[type=date]');if(d&&!d.dataset.edited&&!d.value){try{const partsD=(formDate||'2026-10-16').split('-'),dt=new Date(Number(partsD[0]),Number(partsD[1])-1,Number(partsD[2]));dt.setMonth(dt.getMonth()+i);d.value=dt.toISOString().slice(0,10)}catch(e){d.value=formDate}}if(parts[i]){if(d)parts[i].date=d.value;const sel=r.querySelector('select');if(sel)parts[i].method=sel.value;const st=r.querySelector('.sale-status');if(st)parts[i].status=st.textContent.trim()}});const sumAll=rs.reduce((s,r)=>s+(Number(r.querySelector('input[type=number]')?.value)||0),0);const ft=document.getElementById('financeTotal');if(ft)ft.textContent=money(sumAll)}window.renderParts=function(){if(!parts.length)parts=[{days:0,value:total(),edited:false}];const el=document.getElementById('installments');if(!el)return;const formDate=document.querySelector('.form-grid input[type="date"]')?.value||todayValue();const methods=['Dinheiro','Cheque','Boleto','Cartão crédito','Cartão débito','Pix','Transferência eletrônica'];el.innerHTML=parts.map((p,i)=>{const isEdited=Boolean(p.edited);const val=(p.value!==undefined&&p.value!==null)?Number(p.value).toFixed(2):'0.00';const dateVal=p.date||(function(){try{const partsD=(formDate||'2026-10-16').split('-'),dt=new Date(Number(partsD[0]),Number(partsD[1])-1,Number(partsD[2]));dt.setMonth(dt.getMonth()+i);return dt.toISOString().slice(0,10)}catch(e){return formDate}})();const method=p.method||'Dinheiro';const status=p.status||'A receber';const isDue=status!=='Recebido';return '<div class="installment"><span>'+(i+1)+'/'+parts.length+'</span><input type="number" step=".01" value="'+val+'"'+(isEdited?' data-edited="1"':'')+'><input type="date" value="'+dateVal+'"'+(p.dateEdited||p.date?' data-edited="1"':'')+'><select>'+methods.map(m=>'<option'+(m===method?' selected':'')+'>'+m+'</option>').join('')+'</select><button type="button" class="sale-status'+(isDue?' sale-finance-due':'')+'">'+status+'</button><button type="button" class="sale-finance-more">⚙</button><button type="button" class="sale-finance-remove">▥</button></div>'}).join('');distribute()};window.setPlan=function(n){parts=Array.from({length:n},(_,i)=>({days:i*30,value:0,edited:false,loaded:false}));renderParts();togglePlans()};window.addInstallment=function(){syncPartsFromDOM();const tot=total();const editedParts=parts.filter(p=>p.edited);const sumEdited=editedParts.reduce((s,p)=>s+(Number(p.value)||0),0);parts.push({days:parts.length*30,value:0,edited:false,loaded:false});if(!editedParts.length||sumEdited>=tot){const cents=Math.round(tot*100),count=parts.length,base=count?Math.floor(cents/count):0,rest=count?(cents%count):0;parts.forEach((p,i)=>{p.edited=false;p.loaded=true;p.value=Number(((base+(i<rest?1:0))/100).toFixed(2))})}else{const unedited=parts.filter(p=>!p.edited);const remainCents=Math.max(0,Math.round((tot-sumEdited)*100)),count=unedited.length,base=count?Math.floor(remainCents/count):0,rest=count?(remainCents%count):0;unedited.forEach((p,i)=>{p.loaded=true;p.value=Number(((base+(i<rest?1:0))/100).toFixed(2))})}renderParts()};document.addEventListener('click',function(e){const st=e.target.closest('.sale-status');if(st){st.classList.toggle('sale-finance-due');st.textContent=st.classList.contains('sale-finance-due')?'A receber':'Recebido';syncPartsFromDOM();return}const rm=e.target.closest('.sale-finance-remove');if(rm){const rs=rows();if(rs.length>1){syncPartsFromDOM();const removeIdx=rs.indexOf(rm.closest('.installment'));parts.splice(removeIdx,1);const tot=total(),editedParts=parts.filter(p=>p.edited),sumEdited=editedParts.reduce((s,p)=>s+(Number(p.value)||0),0);if(!editedParts.length){const cents=Math.round(tot*100),count=parts.length,base=count?Math.floor(cents/count):0,rest=count?(cents%count):0;parts.forEach((p,i)=>{p.value=Number(((base+(i<rest?1:0))/100).toFixed(2));p.loaded=true})}else{const unedited=parts.filter(p=>!p.edited);if(unedited.length){const remainCents=Math.max(0,Math.round((tot-sumEdited)*100)),count=unedited.length,base=Math.floor(remainCents/count),rest=remainCents%count;unedited.forEach((p,i)=>{p.value=Number(((base+(i<rest?1:0))/100).toFixed(2));p.loaded=true})}else if(parts.length>0){const lastIdx=parts.length-1;let sumBeforeLast=0;for(let i=0;i<lastIdx;i++)sumBeforeLast+=Number(parts[i].value)||0;parts[lastIdx].value=Number(Math.max(0,tot-sumBeforeLast).toFixed(2))}}renderParts()}return}const more=e.target.closest('.sale-finance-more');if(more){const row=more.closest('.installment'),old=row.querySelector('.sale-row-options');if(old){old.remove();return}const p=document.createElement('div');p.className='sale-row-options';p.innerHTML='<b>Mais opções</b><label>Plano de contas<select><option>Vendas</option><option>Receitas de vendas</option><option>Outras receitas</option></select></label><label>Forma de pagamento<select><option>Dinheiro</option><option>Cheque</option><option>Boleto</option><option>Cartão crédito</option><option>Cartão débito</option><option>Pix</option><option>Sem documento</option></select></label><label>Número do documento<input></label><button type="button">✓</button> <button type="button">×</button>';row.style.position='relative';row.appendChild(p);p.querySelectorAll('button').forEach(b=>b.onclick=()=>p.remove())}});document.addEventListener('input',function(e){const f=e.target;if(!f.closest('.installment'))return;const rs=rows(),idx=rs.indexOf(f.closest('.installment'));if(idx<0)return;if(f.type==='number'){f.dataset.edited='1';const currentVal=Number(f.value)||0;if(parts[idx]){parts[idx].value=currentVal;parts[idx].edited=true;parts[idx].loaded=true}const subsequentCount=rs.length-1-idx;if(subsequentCount>0){let sumPrior=0;for(let i=0;i<=idx;i++){sumPrior+=Number(rs[i]?.querySelector('input[type=number]')?.value)||0}const remain=Math.max(0,total()-sumPrior),remainCents=Math.round(remain*100),base=Math.floor(remainCents/subsequentCount),rest=remainCents%subsequentCount;for(let j=0;j<subsequentCount;j++){const subIdx=idx+1+j,subRow=rs[subIdx],subInput=subRow?.querySelector('input[type=number]'),cents=base+(j<rest?1:0),valStr=(cents/100).toFixed(2);if(subInput){subInput.value=valStr;delete subInput.dataset.edited}if(parts[subIdx]){parts[subIdx].value=Number(valStr);parts[subIdx].edited=false;parts[subIdx].loaded=true}}}const sumAll=rs.reduce((s,r)=>s+(Number(r.querySelector('input[type=number]')?.value)||0),0);const ft=document.getElementById('financeTotal');if(ft)ft.textContent=money(sumAll)}else if(f.type==='date'){f.dataset.edited='1';if(parts[idx]){parts[idx].date=f.value;parts[idx].dateEdited=true}}});document.addEventListener('change',function(e){const f=e.target;if(!f.closest('.installment'))return;const rs=rows(),idx=rs.indexOf(f.closest('.installment'));if(idx>=0&&parts[idx]){if(f.tagName==='SELECT')parts[idx].method=f.value}})});
-document.addEventListener('DOMContentLoaded',function(){const p=document.getElementById('plans');if(!p||p.dataset.entryOptions)return;p.dataset.entryOptions='1';[['Entrada + 15, 30, 60 dias',4],['Entrada + 30, 60, 90 dias',4],['Entrada + 30, 60, 90, 120 dias',5]].forEach(x=>{const b=document.createElement('button');b.type='button';b.textContent=x[0];b.onclick=function(){parts=Array.from({length:x[1]},(_,i)=>({days:i*30}));renderParts();togglePlans()};p.appendChild(b)})});
-document.addEventListener('DOMContentLoaded',function(){document.addEventListener('click',function(e){const b=e.target.closest('.sale-status');if(!b)return;e.preventDefault();e.stopImmediatePropagation();const row=b.closest('.installment'),amount=Number(row?.querySelector('input[type=number]')?.value)||0,key='salePaid:'+[...document.querySelectorAll('#installments .installment')].indexOf(row),paid=JSON.parse(localStorage.getItem('salePaidRows')||'{}');if(paid[key]){delete paid[key];localStorage.setItem('localCashBalance',String((Number(localStorage.getItem('localCashBalance')||0)-amount)));b.textContent='A receber';b.classList.add('sale-finance-due')}else{paid[key]=true;localStorage.setItem('salePaidRows',JSON.stringify(paid));localStorage.setItem('localCashBalance',String((Number(localStorage.getItem('localCashBalance')||0)+amount)));b.textContent='Recebido';b.classList.remove('sale-finance-due')}localStorage.setItem('salePaidRows',JSON.stringify(paid))},true)});
+document.addEventListener('DOMContentLoaded',function(){const css=document.createElement('style');css.textContent='.installment{display:grid;grid-template-columns:.55fr 1fr 1fr 1.3fr 1fr 34px 34px;gap:8px;align-items:center;margin:5px 0}.installment input,.installment select{height:28px;border:1px solid #cbd1d4;color:#496a79;padding:4px}.sale-finance-more,.sale-finance-remove{height:28px;border:0;border-radius:3px}.sale-finance-more{background:#fff;color:#587383}.sale-finance-remove{background:#e94e50;color:#fff}.sale-finance-due{background:#ddd!important;color:#587383!important}.sale-row-options{position:absolute;z-index:30;background:#fff;border:1px solid #aaa;box-shadow:0 3px 8px #888;padding:0 10px 10px;width:230px}.sale-row-options b{display:block;background:#238eaa;color:#fff;margin:0 -10px 8px;padding:7px}.sale-row-options label{display:block;margin:5px 0;font-size:11px}.sale-row-options select,.sale-row-options input{display:block;width:100%;height:27px;margin-top:3px}';document.head.appendChild(css);function addDaysToIso(isoDate,days){try{const partsD=(isoDate||todayValue()).split('-'),dt=new Date(Number(partsD[0]),Number(partsD[1])-1,Number(partsD[2]));dt.setDate(dt.getDate()+(Number(days)||0));return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0')}catch(e){return isoDate||todayValue()}}function rows(){return [...document.querySelectorAll('#installments .installment')]}function syncPartsFromDOM(){const rs=rows();rs.forEach((r,i)=>{if(!parts[i])parts[i]={days:i*30};const num=r.querySelector('input[type=number]'),dt=r.querySelector('input[type=date]'),sel=r.querySelector('select'),st=r.querySelector('.sale-status');if(num){parts[i].value=Number(num.value)||0;parts[i].edited=num.dataset.edited==='1'}if(dt){parts[i].date=dt.value;if(dt.dataset.edited==='1')parts[i].dateEdited=true}if(sel)parts[i].method=sel.value;if(st)parts[i].status=st.textContent.trim()})}function distribute(){const rs=rows();if(!rs.length)return;const v=total();const needsInitialSplit=parts.every(p=>!p.edited&&!p.loaded&&(!p.value||Number(p.value)===0));if(needsInitialSplit){const cents=Math.round(v*100),count=rs.length,base=count?Math.floor(cents/count):0,rest=count?(cents%count):0;rs.forEach((r,i)=>{const f=r.querySelector('input[type=number]');const valStr=((base+(i<rest?1:0))/100).toFixed(2);if(f)f.value=valStr;if(parts[i])parts[i].value=Number(valStr)})}const formDate=document.querySelector('.form-grid input[type="date"]')?.value||todayValue();rs.forEach((r,i)=>{const span=r.querySelector('span');if(span)span.textContent=(i+1)+'/'+rs.length;const d=r.querySelector('input[type=date]');if(d&&!d.dataset.edited&&!d.value){const offDays=(parts[i]&&parts[i].days!==undefined)?parts[i].days:(i*30);d.value=addDaysToIso(formDate,offDays)}if(parts[i]){if(d)parts[i].date=d.value;const sel=r.querySelector('select');if(sel)parts[i].method=sel.value;const st=r.querySelector('.sale-status');if(st)parts[i].status=st.textContent.trim()}});const sumAll=rs.reduce((s,r)=>s+(Number(r.querySelector('input[type=number]')?.value)||0),0);const ft=document.getElementById('financeTotal');if(ft)ft.textContent=money(sumAll)}window.renderParts=function(){if(!parts.length)parts=[{days:0,value:total(),edited:false}];const el=document.getElementById('installments');if(!el)return;const formDate=document.querySelector('.form-grid input[type="date"]')?.value||todayValue();const methods=['Dinheiro','Cheque','Boleto','Cartão crédito','Cartão débito','Pix','Transferência eletrônica'];el.innerHTML=parts.map((p,i)=>{const isEdited=Boolean(p.edited);const val=(p.value!==undefined&&p.value!==null)?Number(p.value).toFixed(2):'0.00';const offDays=p.days!==undefined?p.days:(i*30);const dateVal=p.date||addDaysToIso(formDate,offDays);const method=p.method||'Dinheiro';const status=p.status||'A receber';const isDue=status!=='Recebido';return '<div class="installment"><span>'+(i+1)+'/'+parts.length+'</span><input type="number" step=".01" value="'+val+'"'+(isEdited?' data-edited="1"':'')+'><input type="date" value="'+dateVal+'"'+(p.dateEdited||p.date?' data-edited="1"':'')+'><select>'+methods.map(m=>'<option'+(m===method?' selected':'')+'>'+m+'</option>').join('')+'</select><button type="button" class="sale-status'+(isDue?' sale-finance-due':'')+'">'+status+'</button><button type="button" class="sale-finance-more">⚙</button><button type="button" class="sale-finance-remove">▥</button></div>'}).join('');distribute()};window.setPlan=function(nOrDays){const daysList=Array.isArray(nOrDays)?nOrDays:Array.from({length:Math.max(1,Number(nOrDays)||1)},(_,i)=>i*30);const formDate=document.querySelector('.form-grid input[type="date"]')?.value||todayValue();parts=daysList.map(d=>({days:Number(d)||0,date:addDaysToIso(formDate,Number(d)||0),value:0,edited:false,loaded:false,status:'A receber'}));renderParts();togglePlans()};window.addInstallment=function(){syncPartsFromDOM();const tot=total();const editedParts=parts.filter(p=>p.edited);const sumEdited=editedParts.reduce((s,p)=>s+(Number(p.value)||0),0);parts.push({days:parts.length*30,value:0,edited:false,loaded:false});if(!editedParts.length||sumEdited>=tot){const cents=Math.round(tot*100),count=parts.length,base=count?Math.floor(cents/count):0,rest=count?(cents%count):0;parts.forEach((p,i)=>{p.edited=false;p.loaded=true;p.value=Number(((base+(i<rest?1:0))/100).toFixed(2))})}else{const unedited=parts.filter(p=>!p.edited);const remainCents=Math.max(0,Math.round((tot-sumEdited)*100)),count=unedited.length,base=count?Math.floor(remainCents/count):0,rest=count?(remainCents%count):0;unedited.forEach((p,i)=>{p.loaded=true;p.value=Number(((base+(i<rest?1:0))/100).toFixed(2))})}renderParts()};document.addEventListener('click',function(e){const st=e.target.closest('.sale-status');if(st){const row=st.closest('.installment'),idx=rows().indexOf(row),amount=Number(row?.querySelector('input[type=number]')?.value)||0;const willBePaid=st.classList.contains('sale-finance-due');st.classList.toggle('sale-finance-due',!willBePaid);st.textContent=willBePaid?'Recebido':'A receber';syncPartsFromDOM();try{const saleId=String(editingCode||'draft'),key='salePaid:'+saleId+':'+idx,paid=JSON.parse(localStorage.getItem('salePaidRows')||'{}');const curBal=Number(localStorage.getItem('localCashBalance')||0);if(willBePaid&&!paid[key]){paid[key]=amount;localStorage.setItem('localCashBalance',String(Number((curBal+amount).toFixed(2))))}else if(!willBePaid&&paid[key]){const prevAmt=typeof paid[key]==='number'?paid[key]:amount;delete paid[key];localStorage.setItem('localCashBalance',String(Number((curBal-prevAmt).toFixed(2))))}localStorage.setItem('salePaidRows',JSON.stringify(paid))}catch(err){}return}const rm=e.target.closest('.sale-finance-remove');if(rm){const rs=rows();if(rs.length>1){syncPartsFromDOM();const removeIdx=rs.indexOf(rm.closest('.installment'));parts.splice(removeIdx,1);const tot=total(),editedParts=parts.filter(p=>p.edited),sumEdited=editedParts.reduce((s,p)=>s+(Number(p.value)||0),0);if(!editedParts.length){const cents=Math.round(tot*100),count=parts.length,base=count?Math.floor(cents/count):0,rest=count?(cents%count):0;parts.forEach((p,i)=>{p.value=Number(((base+(i<rest?1:0))/100).toFixed(2));p.loaded=true})}else{const unedited=parts.filter(p=>!p.edited);if(unedited.length){const remainCents=Math.max(0,Math.round((tot-sumEdited)*100)),count=unedited.length,base=Math.floor(remainCents/count),rest=remainCents%count;unedited.forEach((p,i)=>{p.value=Number(((base+(i<rest?1:0))/100).toFixed(2));p.loaded=true})}else if(parts.length>0){const lastIdx=parts.length-1;let sumBeforeLast=0;for(let i=0;i<lastIdx;i++)sumBeforeLast+=Number(parts[i].value)||0;parts[lastIdx].value=Number(Math.max(0,tot-sumBeforeLast).toFixed(2))}}renderParts()}return}const more=e.target.closest('.sale-finance-more');if(more){const row=more.closest('.installment'),old=row.querySelector('.sale-row-options');if(old){old.remove();return}const p=document.createElement('div');p.className='sale-row-options';p.innerHTML='<b>Mais opções</b><label>Plano de contas<select><option>Vendas</option><option>Receitas de vendas</option><option>Outras receitas</option></select></label><label>Forma de pagamento<select><option>Dinheiro</option><option>Cheque</option><option>Boleto</option><option>Cartão crédito</option><option>Cartão débito</option><option>Pix</option><option>Sem documento</option></select></label><label>Número do documento<input></label><button type="button">✓</button> <button type="button">×</button>';row.style.position='relative';row.appendChild(p);p.querySelectorAll('button').forEach(b=>b.onclick=()=>p.remove())}});document.addEventListener('input',function(e){const f=e.target;if(!f.closest('.installment'))return;const rs=rows(),idx=rs.indexOf(f.closest('.installment'));if(idx<0)return;if(f.type==='number'){f.dataset.edited='1';const currentVal=Number(f.value)||0;if(parts[idx]){parts[idx].value=currentVal;parts[idx].edited=true;parts[idx].loaded=true}const subsequentCount=rs.length-1-idx;if(subsequentCount>0){let sumPrior=0;for(let i=0;i<=idx;i++){sumPrior+=Number(rs[i]?.querySelector('input[type=number]')?.value)||0}const remain=Math.max(0,total()-sumPrior),remainCents=Math.round(remain*100),base=Math.floor(remainCents/subsequentCount),rest=remainCents%subsequentCount;for(let j=0;j<subsequentCount;j++){const subIdx=idx+1+j,subRow=rs[subIdx],subInput=subRow?.querySelector('input[type=number]'),cents=base+(j<rest?1:0),valStr=(cents/100).toFixed(2);if(subInput){subInput.value=valStr;delete subInput.dataset.edited}if(parts[subIdx]){parts[subIdx].value=Number(valStr);parts[subIdx].edited=false;parts[subIdx].loaded=true}}}const sumAll=rs.reduce((s,r)=>s+(Number(r.querySelector('input[type=number]')?.value)||0),0);const ft=document.getElementById('financeTotal');if(ft)ft.textContent=money(sumAll)}else if(f.type==='date'){f.dataset.edited='1';if(parts[idx]){parts[idx].date=f.value;parts[idx].dateEdited=true}}});document.addEventListener('change',function(e){const f=e.target;if(!f.closest('.installment'))return;const rs=rows(),idx=rs.indexOf(f.closest('.installment'));if(idx>=0&&parts[idx]){if(f.tagName==='SELECT')parts[idx].method=f.value}})});
+document.addEventListener('DOMContentLoaded',function(){const p=document.getElementById('plans');if(!p||p.dataset.entryOptions)return;p.dataset.entryOptions='1';[['Entrada + 15, 30, 60 dias',[0,15,30,60]],['Entrada + 30, 60, 90 dias',[0,30,60,90]],['Entrada + 30, 60, 90, 120 dias',[0,30,60,90,120]]].forEach(x=>{const b=document.createElement('button');b.type='button';b.textContent=x[0];b.onclick=function(){if(typeof window.setPlan==='function')window.setPlan(x[1])};p.appendChild(b)})});
+/* Calculadora de Troco (F9) */
+(function(){
+  window.openTrocoModal=function(){
+    document.getElementById('pmxTrocoModal')?.remove();
+    const saleTotal=typeof total==='function'?Number(total()||0):0;
+    const ov=document.createElement('div');
+    ov.id='pmxTrocoModal';
+    ov.style.cssText='position:fixed;inset:0;z-index:2147480000;background:rgba(15,29,58,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+    ov.innerHTML='<div style="width:min(380px,94vw);background:#fff;border-radius:8px;box-shadow:0 12px 32px rgba(0,0,0,.3);overflow:hidden;font-family:Arial,sans-serif">'
+      +'<div style="background:#132e68;color:#fff;padding:12px 16px;font-weight:700;display:flex;justify-content:space-between;align-items:center"><span>Calculadora de Troco (F9)</span><button type="button" data-close style="background:transparent;border:0;color:#fff;font-size:18px;cursor:pointer">×</button></div>'
+      +'<div style="padding:16px;display:grid;gap:12px;color:#334e5b">'
+      +'<div style="display:flex;justify-content:space-between;font-size:14px"><span>Total da venda:</span><strong>'+money(saleTotal)+'</strong></div>'
+      +'<label style="display:grid;gap:4px;font-size:13px">Valor recebido (R$)<input id="pmxTrocoRecebido" type="number" step="0.01" min="0" value="'+saleTotal.toFixed(2)+'" style="height:36px;padding:0 10px;border:1px solid #b9c6cd;border-radius:4px;font-size:15px"></label>'
+      +'<div style="background:#eef7f5;border:1px solid #b8dfd9;border-radius:6px;padding:12px;display:flex;justify-content:space-between;align-items:center"><span style="font-weight:600">Troco a devolver:</span><strong id="pmxTrocoValor" style="font-size:18px;color:#0e7a78">R$ 0,00</strong></div>'
+      +'<div style="text-align:right"><button type="button" data-close style="height:34px;padding:0 16px;border:0;border-radius:4px;background:#132e68;color:#fff;cursor:pointer;font-weight:600">Fechar</button></div>'
+      +'</div></div>';
+    document.body.appendChild(ov);
+    const inp=ov.querySelector('#pmxTrocoRecebido'),out=ov.querySelector('#pmxTrocoValor');
+    const calc=function(){const rec=Number(inp.value)||0,diff=rec-saleTotal;out.textContent=money(Math.max(0,diff));out.style.color=diff<0?'#c62828':'#0e7a78'};
+    inp.addEventListener('input',calc);
+    ov.addEventListener('click',function(e){if(e.target===ov||e.target.hasAttribute('data-close'))ov.remove()});
+    inp.focus();inp.select();calc();
+  };
+  document.addEventListener('keydown',function(e){
+    if(e.key==='F9'){
+      const ns=document.getElementById('newSale');
+      if(ns&&!ns.classList.contains('hidden')){e.preventDefault();window.openTrocoModal()}
+    }
+  });
+})();
 document.addEventListener('DOMContentLoaded',function(){const s=document.createElement('style');s.textContent='.finance-head span:nth-child(3){font-size:0}.finance-head span:nth-child(3):after{content:"Data de pagamento";font-size:12px}.sale-status{height:28px!important;border:0!important;border-radius:3px!important;background:#337fba!important;color:#fff!important;text-align:center;cursor:pointer}.sale-finance-due{background:#ddd!important;color:#587383!important}';document.head.appendChild(s);const h=document.querySelector('.finance-head');if(h){const spans=h.querySelectorAll('span');if(spans[3])spans[3].textContent='Conta de origem';if(spans[4])spans[4].textContent='Status'}});
 document.addEventListener('DOMContentLoaded',function(){const a=[...document.querySelectorAll('.sidebar nav a')].find(x=>x.textContent.includes('Clientes'));if(a)a.href='clientes.html'});
 document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){const body=document.getElementById('saleRows'),table=document.querySelector('.sales-table');if(!body||body.children.length||table?.dataset.returnsView==='1')return;const delSet=ensureDeletedSalesNormalized();const source=(window.importedSales||[]).filter(s=>!delSet.has(String(s.code)));const saved=JSON.parse(localStorage.getItem('localSales')||'[]').filter(s=>!delSet.has(String(s.code)));const rows=[...saved,...source.map(s=>({code:s.code,client:s.client,vendor:s.vendor||'Diego Miranda',date:(s.date||'2026-10-15').split('-').reverse().join('/'),type:s.type||'Venda',total:s.total||0}))];if(!rows.length)return;body.innerHTML=rows.map(s=>'<tr><td><input type="checkbox" class="sale-select"></td><td>'+s.code+'</td><td>'+s.client+'</td><td>'+s.vendor+'</td><td>'+s.date+'</td><td>'+s.type+'</td><td>'+money(s.total)+'</td></tr>').join('');if(typeof installSelection==='function')installSelection();if(typeof filterSalesRows==='function')filterSalesRows(localStorage.getItem('activeSalesTab')==='quotes'?'quotes':'sales')},350)});
@@ -1299,9 +1321,11 @@ function normalizedSaleItems(sale,fallbackTotal){
   return[{code:'',name:sale?.description||sale?.item||'Registro importado',type:'Produto',price:total,qty:total?1:0,total,selected:true}];
 }
 function returnProducts(sale){
-  const saleItems=Array.isArray(sale?.items)?sale.items:sale?.items?[sale.items]:[];
-  if(saleItems.length)return saleItems.map((x,i)=>{const qty=Math.max(0,Number(x.qty)||0),unit=Number(x.price)||0,total=Number(x.total)||(unit*qty);return{code:x.code||String(i+1),item:x.name||'Produto',originalQty:qty,total,returnQty:0}}).filter(x=>x.originalQty>0);
-  return[{code:'1',item:'175/70/r13',originalQty:10,total:Number(sale?.total)||0,returnQty:0}]
+  const saleItems=normalizedSaleItems(sale,Number(sale?.total)||0);
+  return saleItems.map((x,i)=>{
+    const qty=Math.max(1,Number(x.qty)||1),unit=Number(x.price)||0,total=Number(x.total)||(unit*qty);
+    return{code:x.code||String(i+1),item:x.name||'Item da venda #'+(sale?.code||''),originalQty:qty,total,returnQty:0};
+  });
 }
 function returnWizardRoot(){let root=document.getElementById('returnWizard');if(!root){root=document.createElement('section');root.id='returnWizard';root.className='return-wizard hidden';document.querySelector('main')?.append(root)}return root}
 function showReturn(){document.querySelector('.sales-content')?.classList.add('hidden');document.getElementById('newSale')?.classList.add('hidden');const root=returnWizardRoot();root.classList.remove('hidden');returnWizardState={step:1,sale:null,products:[],keywords:'',notes:'',finance:'receivables'};renderReturnStep1()}
@@ -1352,8 +1376,29 @@ function returnFinanceEffect(sale,entry){
   const transactions=JSON.parse(localStorage.getItem('localCashTransactions')||'[]');
   transactions.unshift({id,type:'deduction',category:'Devoluções de vendas',description:'Dedução referente à devolução da venda '+sale.code,saleCode:String(sale.code),amount:-amount,createdAt:now});
   localStorage.setItem('localCashTransactions',JSON.stringify(transactions));
-  const balance=(Number(localStorage.getItem('localCashBalance')||0)-amount);localStorage.setItem('localCashBalance',String(balance));
-  return{mode:'deduction',label:'Dedução lançada no caixa',amount};
+  const balance=(Number(localStorage.getItem('localCashBalance')||0)-amount);localStorage.setItem('localCashBalance',String(Number(balance.toFixed(2))));
+  // Cria lançamento correspondente em Contas a Pagar
+  try{
+    const payId='DEV-PAG-'+id;
+    const payables=JSON.parse(localStorage.getItem('piremaxx_contas_pagar')||'[]');
+    const filteredPay=(Array.isArray(payables)?payables:[]).filter(p=>String(p.id||p.code||'')!==payId);
+    filteredPay.unshift({
+      id:payId,
+      code:payId,
+      description:'Dedução devolução '+id+' (Venda #'+sale.code+')',
+      category:'Devoluções de vendas',
+      contact:sale.client||'Cliente',
+      client:sale.client||'Cliente',
+      date:todayValue(),
+      dueDate:todayValue(),
+      value:Number(amount.toFixed(2)),
+      method:'Dinheiro',
+      status:'Aberta',
+      notes:entry.notes||''
+    });
+    localStorage.setItem('piremaxx_contas_pagar',JSON.stringify(filteredPay));
+  }catch(e){}
+  return{mode:'deduction',label:'Dedução lançada em Pagamentos e no caixa',amount};
 }
 function renderReturnStep3(){const root=returnWizardRoot(),s=returnWizardState.sale,total=returnTotal();root.innerHTML=returnHeader()+'<div class="return-panel return-step-three">'+returnSaleInfo()+'<div class="return-product-head"><span>Cód</span><span>Item</span><span>Quant atual</span><span>Quant devol.</span><span>Quant restante</span><span>Valor da devol.</span></div><div class="return-product-list">'+returnWizardState.products.filter(p=>(p.returnQty||0)>0).map(p=>'<div class="return-product-row return-confirm-row"><span>'+p.code+'</span><span>'+p.item+'</span><span>'+p.originalQty+'</span><span>'+p.returnQty+'</span><span>'+(p.originalQty-p.returnQty)+'</span><label class="return-value"><span>$</span><input type="text" value="'+returnMoney((p.total/(p.originalQty||1))*p.returnQty).replace(/^R\$\s*/,'').replace(/^R\$\u00a0*/,'')+'" readonly></label></div>').join('')+'</div><div class="return-detail-fields"><label>Palavras-chave<div class="return-field-with-icon"><span>▰</span><input class="return-keywords" value="'+returnWizardState.keywords+'"></div></label><label>Observações<textarea class="return-notes">'+returnWizardState.notes+'</textarea></label><div class="return-total"><b>Valor total da devolução:</b><strong>'+returnMoney(total)+'</strong></div></div><h2>Financeiro</h2><div class="return-finance"><label><input type="radio" name="returnFinance" value="receivables" '+(returnWizardState.finance==='receivables'?'checked':'')+'> <b>Alterar recebimentos da venda</b> (abater automaticamente das parcelas em aberto)</label><label><input type="radio" name="returnFinance" value="deduction" '+(returnWizardState.finance==='deduction'?'checked':'')+'> Criar dedução (lançamento em Pagamentos)</label><label><input type="radio" name="returnFinance" value="none" '+(returnWizardState.finance==='none'?'checked':'')+'> Não alterar valores financeiros</label></div></div><div class="return-actions"><button type="button" class="return-confirm">Confirmar devolução</button><button type="button" class="return-back">Voltar</button></div>';wireReturnStep3(root)}
 function wireReturnStep3(root){root.querySelector('.return-close').onclick=closeReturnWizard;root.querySelector('.return-back').onclick=function(){if(returnWizardState.savedReturnCode){closeReturnWizard();if(typeof window.showReturnsTab==='function')window.showReturnsTab()}else{renderReturnStep2()}};root.querySelector('.return-keywords').oninput=e=>returnWizardState.keywords=e.target.value;root.querySelector('.return-notes').oninput=e=>returnWizardState.notes=e.target.value;root.querySelectorAll('input[name=returnFinance]').forEach(x=>x.onchange=()=>returnWizardState.finance=x.value);root.querySelector('.return-confirm').onclick=confirmReturn}
@@ -1394,15 +1439,18 @@ function confirmReturn(){
     return Object.assign({},item,{qty:newQty,total:unitPrice*newQty});
   }).filter(it=>it.qty>0||currentItems.length===1);
 
+  const originalSaleTotal=Number(saleRecord.total)||currentItems.reduce((sum,it)=>sum+(Number(it.price)||0)*(Number(it.qty)||0),0);
   const newSaleTotal=updatedItems.reduce((sum,it)=>sum+(Number(it.price)||0)*(Number(it.qty)||0),0);
-  saleRecord.items=updatedItems;
-  saleRecord.total=newSaleTotal;
-  saleRecord.source='userOverride';
+  // Inicializa financial com o valor ORIGINAL antes da devolução para evitar dedução dupla em returnFinanceEffect
   if(!Array.isArray(saleRecord.financial)||!saleRecord.financial.length){
-    saleRecord.financial=Array.isArray(saleRecord.parts)&&saleRecord.parts.length?saleRecord.parts:[{index:1,totalParts:1,value:newSaleTotal,date:saleRecord.date||todayValue(),method:'Dinheiro',status:'A receber',edited:true}];
+    saleRecord.financial=Array.isArray(saleRecord.parts)&&saleRecord.parts.length
+      ?JSON.parse(JSON.stringify(saleRecord.parts))
+      :[{index:1,totalParts:1,value:Number(originalSaleTotal.toFixed(2)),date:saleRecord.date||todayValue(),method:'Dinheiro',status:'A receber',edited:true}];
   }
+  saleRecord.items=updatedItems;
+  saleRecord.total=Number(newSaleTotal.toFixed(2));
+  saleRecord.source='userOverride';
   if(returnWizardState.finance==='none'){
-    // Ajusta proporcionalmente as parcelas se havia 1 parcela para manter consistência com o novo total do protocolo
     if(saleRecord.financial.length===1){
       saleRecord.financial[0].value=Number(newSaleTotal.toFixed(2));
       saleRecord.parts=saleRecord.financial;
@@ -1412,7 +1460,7 @@ function confirmReturn(){
   else allSavedSales.unshift(saleRecord);
   localStorage.setItem('localSales',JSON.stringify(allSavedSales));
 
-  // Atualiza também o ledger de estoque para essa venda refletir a nova quantidade restante
+  // Atualiza também o ledger de estoque preservando pool ('used' ou 'main')
   try{
     const ledger=JSON.parse(localStorage.getItem('piremaxx_stock_ledger')||'{}');
     const nextMap={};
@@ -1422,7 +1470,7 @@ function confirmReturn(){
       const nm=String(it.name||'').trim();
       if(!nm||q<=0)return;
       const k=String(it.code||'')+'|'+nm.toLowerCase();
-      nextMap[k]={code:it.code||'',name:nm,qty:(nextMap[k]?.qty||0)+q};
+      nextMap[k]={code:it.code||'',name:nm,qty:(nextMap[k]?.qty||0)+q,pool:isUsedReturn?'used':'main'};
     });
     ledger[String(saleRecord.code)]=nextMap;
     localStorage.setItem('piremaxx_stock_ledger',JSON.stringify(ledger));
@@ -1436,9 +1484,10 @@ function confirmReturn(){
   const entry={
     code:'DEV-'+s.code+'-'+Date.now().toString().slice(-4),
     saleCode:String(s.code),
+    saleType:String(s.type||'Venda'),
     client:s.client||'',
     vendor:s.vendor||'',
-    date:s.date||todayValue(),
+    date:todayValue(),
     type:'Devolução',
     description:returnedItems.map(x=>x.name).join(', '),
     keywords:returnWizardState.keywords,
@@ -1516,21 +1565,63 @@ function showReturnDetail(item){
       if(toolbar)toolbar.innerHTML='<button class="new-btn" type="button">⊞ Nova</button><button class="returns-delete-btn" title="Excluir devoluções selecionadas" aria-label="Excluir devoluções selecionadas"><img src="public/icons/icons8-trash.gif" alt="Excluir" class="local-action-icon"></button><button class="returns-print-btn" title="Imprimir lista" aria-label="Imprimir lista"><img src="public/icons/icons8-print.gif" alt="Imprimir lista" class="local-action-icon"></button><button class="returns-search-btn" title="Pesquisar devoluções" aria-label="Pesquisar devoluções">⌕</button>';
       if(head)head.innerHTML='<th>□</th><th>Cód</th><th>Descrição</th><th>Cliente</th><th>Palavras-chave</th><th>Anotações</th><th>Valor total</th><th>Data <span class="returns-sort">↕</span></th>';
     const normalize=function(value){return String(value||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')};
-    const saved=JSON.parse(localStorage.getItem('localSales')||'[]'),savedReturns=JSON.parse(localStorage.getItem('localReturns')||'[]'),returns=[...(window.importedReturns||[]),...savedReturns.filter(x=>['devolucao','devolucoes','return'].includes(normalize(x.type))),...saved.filter(x=>['devolucao','devolucoes','return'].includes(normalize(x.type)))];
-    window.currentReturns=returns;
-    body.innerHTML=returns.map(function(item){const date=item.date?String(item.date).split('-').reverse().join('/'):'',description=item.description||item.name||'Devolução';return '<tr data-return-row="1"><td><input type="checkbox" class="sale-select"></td><td>'+String(item.code||'')+'</td><td>'+description+'</td><td>'+String(item.client||'')+'</td><td>'+String(item.keywords||'')+'</td><td>'+String(item.notes||item.observations||'')+'</td><td>'+money(item.total||item.value||0)+'</td><td>'+date+'</td></tr>'}).join('');
-    if(!returns.length)body.innerHTML='<tr id="returnsEmptyRow"><td colspan="8" class="sales-empty">Nenhuma devolução encontrada. <a href="#" class="returns-previous-link">Veja no mês anterior</a></td></tr>';
-    document.querySelector('.returns-pagination')?.remove();
-      const pagination=document.createElement('div');pagination.className='returns-pagination';pagination.innerHTML='<button type="button" class="returns-page-size">100 linhas por página⌃</button><span class="returns-page-nav"><button type="button" disabled>◀◀</button><button type="button" disabled>◀</button><a href="#">1/1</a><button type="button">▶</button><button type="button">▶▶</button></span>';document.querySelector('.sales-table')?.after(pagination);
-      const quotesTab=document.getElementById('quotesTab');if(quotesTab)quotesTab.hidden=false;
-      tabs.forEach(function(x){x.classList.remove('active')});tab.classList.add('active');
+    const deletedRetCodes=new Set((JSON.parse(localStorage.getItem('deletedReturnCodes')||'[]')).map(String));
+    const saved=JSON.parse(localStorage.getItem('localSales')||'[]'),savedReturns=JSON.parse(localStorage.getItem('localReturns')||'[]');
+    const allReturnsRaw=[...(window.importedReturns||[]),...savedReturns.filter(x=>['devolucao','devolucoes','return'].includes(normalize(x.type))),...saved.filter(x=>['devolucao','devolucoes','return'].includes(normalize(x.type)))].filter(x=>!deletedRetCodes.has(String(x.code||'')));
+    let retSearchQuery='', retSortAsc=false, retPage=1, retPageSize=100;
+    function renderReturnsTable(){
+      let filtered=allReturnsRaw.filter(function(item){
+        if(!retSearchQuery)return true;
+        const hay=normalize([item.code,item.description,item.name,item.client,item.keywords,item.notes,item.observations,item.date].join(' '));
+        return hay.includes(retSearchQuery);
+      });
+      filtered.sort(function(a,b){
+        const da=String(a.date||''),db=String(b.date||'');
+        return retSortAsc?da.localeCompare(db):db.localeCompare(da);
+      });
+      window.currentReturns=filtered;
+      const totalPages=Math.max(1,Math.ceil(filtered.length/retPageSize));
+      retPage=Math.max(1,Math.min(retPage,totalPages));
+      const slice=filtered.slice((retPage-1)*retPageSize,retPage*retPageSize);
+      body.innerHTML=slice.map(function(item){const date=item.date?String(item.date).split('-').reverse().join('/'):'',description=escapeReturnHtml(item.description||item.name||'Devolução');return '<tr data-return-row="1"><td><input type="checkbox" class="sale-select"></td><td>'+escapeReturnHtml(String(item.code||''))+'</td><td>'+description+'</td><td>'+escapeReturnHtml(String(item.client||''))+'</td><td>'+escapeReturnHtml(String(item.keywords||''))+'</td><td>'+escapeReturnHtml(String(item.notes||item.observations||''))+'</td><td>'+money(item.total||item.value||0)+'</td><td>'+escapeReturnHtml(date)+'</td></tr>'}).join('');
+      if(!slice.length)body.innerHTML='<tr id="returnsEmptyRow"><td colspan="8" class="sales-empty">Nenhuma devolução encontrada.</td></tr>';
+      document.querySelector('.returns-pagination')?.remove();
+      const pagination=document.createElement('div');pagination.className='returns-pagination';
+      pagination.innerHTML='<button type="button" class="returns-page-size">'+retPageSize+' linhas por página</button><span class="returns-page-nav"><button type="button" data-ret-nav="first" '+(retPage<=1?'disabled':'')+'>◀◀</button><button type="button" data-ret-nav="prev" '+(retPage<=1?'disabled':'')+'>◀</button><span>'+retPage+'/'+totalPages+'</span><button type="button" data-ret-nav="next" '+(retPage>=totalPages?'disabled':'')+'>▶</button><button type="button" data-ret-nav="last" '+(retPage>=totalPages?'disabled':'')+'>▶▶</button></span>';
+      document.querySelector('.sales-table')?.after(pagination);
+      pagination.querySelectorAll('[data-ret-nav]').forEach(function(btn){
+        btn.onclick=function(){
+          const act=btn.dataset.retNav;
+          if(act==='first')retPage=1;
+          else if(act==='prev')retPage=Math.max(1,retPage-1);
+          else if(act==='next')retPage=Math.min(totalPages,retPage+1);
+          else if(act==='last')retPage=totalPages;
+          renderReturnsTable();
+        };
+      });
+      if(window.installSalesCheckboxes)window.installSalesCheckboxes();
+    }
+    renderReturnsTable();
+    const sortBtn=head?.querySelector('.returns-sort');
+    if(sortBtn){sortBtn.style.cursor='pointer';sortBtn.onclick=function(){retSortAsc=!retSortAsc;renderReturnsTable()}}
+    const searchBtn=toolbar?.querySelector('.returns-search-btn');
+    if(searchBtn){
+      const retInput=document.createElement('input');
+      retInput.type='search';retInput.placeholder='Pesquisar devoluções...';retInput.className='hidden';
+      retInput.style.cssText='height:28px;padding:0 8px;border:1px solid #b9c6cd;border-radius:3px;margin-left:6px';
+      searchBtn.after(retInput);
+      searchBtn.onclick=function(){const opening=retInput.classList.contains('hidden');retInput.classList.toggle('hidden',!opening);if(opening)retInput.focus();else{retInput.value='';retSearchQuery='';renderReturnsTable()}};
+      retInput.oninput=function(){retSearchQuery=normalize(retInput.value);retPage=1;renderReturnsTable()};
+    }
+    const quotesTab=document.getElementById('quotesTab');if(quotesTab)quotesTab.hidden=false;
+    tabs.forEach(function(x){x.classList.remove('active')});tab.classList.add('active');
     const print=toolbar?.querySelector('.returns-print-btn');if(print)print.onclick=function(){const checked=[...document.querySelectorAll('#saleRows tr[data-return-row] .sale-select:checked')].map(c=>c.closest('tr'));const all=[...document.querySelectorAll('#saleRows tr[data-return-row]')];const rowsToPrint=checked.length?checked:all;if(!rowsToPrint.length){appMessage('Nenhuma devolução encontrada para imprimir.');return}const trs=rowsToPrint.map(r=>'<tr><td>'+(r.children[1]?.textContent||'')+'</td><td>'+(r.children[2]?.textContent||'')+'</td><td>'+(r.children[3]?.textContent||'')+'</td><td>'+(r.children[6]?.textContent||'')+'</td><td>'+(r.children[7]?.textContent||'')+'</td></tr>').join('');const w=window.open('','_blank','width=900,height=800');if(!w)return;w.document.write('<!doctype html><html><head><title>Devoluções - Piremaxx</title><style>@page{size:A4;margin:0}body{font:12px Arial;color:#243746}h1{color:#1b2886;border-bottom:2px solid #1b2886;padding-bottom:10px;font-size:18px;text-transform:uppercase}table{width:100%;border-collapse:collapse}th{background:#1b2886;color:#fff;text-align:left}td,th{padding:8px;border-bottom:1px solid #ddd}</style></head><body><h1>Relatório de Devoluções</h1><table><thead><tr><th>Cód</th><th>Descrição</th><th>Cliente</th><th>Valor total</th><th>Data</th></tr></thead><tbody>'+trs+'</tbody></table><script>window.onload=function(){window.print()}<\/script></body></html>');w.document.close()};
     const delRet=toolbar?.querySelector('.returns-delete-btn');
     if(delRet)delRet.onclick=function(){
       const checked=[...document.querySelectorAll('#saleRows tr[data-return-row] .sale-select:checked')].map(c=>c.closest('tr'));
       if(!checked.length){appMessage('Selecione ao menos uma devolução para excluir.');return}
       const confirmFn=typeof window.piremaxxConfirm==='function'?window.piremaxxConfirm:function(m){return Promise.resolve(window.confirm(m))};
-      confirmFn('Deseja realmente excluir '+checked.length+' devolução(ões) selecionada(s)?',{
+      confirmFn('Deseja realmente excluir '+checked.length+' devolução(ões) selecionada(s)? Os estoques e lançamentos financeiros serão estornados.',{
         title:'Gestão Piremaxx — Excluir Devoluções',
         confirmText:'Sim, excluir',
         cancelText:'Cancelar'
@@ -1538,15 +1629,72 @@ function showReturnDetail(item){
         if(!confirmed)return;
         const codes=new Set(checked.map(r=>String(r.children[1]?.textContent.trim())));
         const allRet=JSON.parse(localStorage.getItem('localReturns')||'[]');
+        const allSavedSales=JSON.parse(localStorage.getItem('localSales')||'[]');
+        let salesModified=false;
         allRet.filter(x=>codes.has(String(x.code))).forEach(function(retObj){
           const origSale=findReturnSale(retObj.saleCode);
           const wasUsed=String(origSale?.type||retObj.saleType||'').trim()==='Pneus usados';
+          // 1. Estorna estoque
           (Array.isArray(retObj.items)?retObj.items:[]).forEach(function(it){
             adjustProductStockSingle(it.code,it.name,-Number(it.qty||0),wasUsed);
           });
+          // 2. Restaura itens e valor na venda original
+          const sIdx=allSavedSales.findIndex(s=>String(s.code).trim()===String(retObj.saleCode||'').trim());
+          if(sIdx>=0){
+            const sObj=allSavedSales[sIdx];
+            const sItems=Array.isArray(sObj.items)?sObj.items:[];
+            (Array.isArray(retObj.items)?retObj.items:[]).forEach(function(it){
+              const hit=sItems.find(x=>String(x.name||'').trim().toLowerCase()===String(it.name||'').trim().toLowerCase());
+              const qtyNum=Number(it.qty)||0;
+              if(hit){hit.qty=(Number(hit.qty)||0)+qtyNum;hit.total=Number(((Number(hit.price)||0)*hit.qty).toFixed(2))}
+              else if(qtyNum>0){sItems.push({code:it.code||'',name:it.name||'Produto',type:'Produto',price:(Number(it.total)||0)/qtyNum,qty:qtyNum,total:Number(it.total)||0})}
+            });
+            sObj.items=sItems;
+            const restoredTotal=sItems.reduce((sum,it)=>sum+(Number(it.price)||0)*(Number(it.qty)||0),0);
+            sObj.total=Number(restoredTotal.toFixed(2));
+            if(retObj.finance==='receivables'&&Array.isArray(sObj.financial)&&sObj.financial.length){
+              sObj.receivableReduction=Math.max(0,(Number(sObj.receivableReduction)||0)-(Number(retObj.total)||0));
+              const lastPart=sObj.financial[sObj.financial.length-1];
+              if(lastPart){
+                lastPart.value=Number(((Number(lastPart.value)||0)+(Number(retObj.total)||0)).toFixed(2));
+                if(String(lastPart.status||'').toLowerCase().includes('cancelada'))lastPart.status='A receber';
+              }
+              sObj.parts=sObj.financial;
+              syncReceivablesForSale(sObj);
+            }
+            salesModified=true;
+          }
+          // 3. Estorna dedução no caixa e em Contas a Pagar
+          if(retObj.finance==='deduction'){
+            const amt=Number(retObj.total)||0;
+            const bal=Number(localStorage.getItem('localCashBalance')||0)+amt;
+            localStorage.setItem('localCashBalance',String(Number(bal.toFixed(2))));
+            try{
+              const txs=JSON.parse(localStorage.getItem('localCashTransactions')||'[]').filter(t=>String(t.id)!==String(retObj.code));
+              localStorage.setItem('localCashTransactions',JSON.stringify(txs));
+            }catch(e){}
+            try{
+              const payId='DEV-PAG-'+retObj.code;
+              const pays=JSON.parse(localStorage.getItem('piremaxx_contas_pagar')||'[]').filter(p=>String(p.id||p.code||'')!==payId);
+              localStorage.setItem('piremaxx_contas_pagar',JSON.stringify(pays));
+              const delPay=new Set(JSON.parse(localStorage.getItem('deletedPayableCodes')||'[]').map(String));
+              delPay.add(payId);
+              localStorage.setItem('deletedPayableCodes',JSON.stringify(Array.from(delPay)));
+            }catch(e){}
+          }
+          // 4. Remove ajuste de recebível
+          try{
+            const adj=JSON.parse(localStorage.getItem('returnReceivableAdjustments')||'[]').filter(a=>String(a.id)!==String(retObj.code));
+            localStorage.setItem('returnReceivableAdjustments',JSON.stringify(adj));
+          }catch(e){}
         });
+        if(salesModified)localStorage.setItem('localSales',JSON.stringify(allSavedSales));
         const savedRet=allRet.filter(x=>!codes.has(String(x.code)));
         localStorage.setItem('localReturns',JSON.stringify(savedRet));
+        // Persiste exclusão inclusive para devoluções importadas
+        const nextDelRet=new Set(JSON.parse(localStorage.getItem('deletedReturnCodes')||'[]').map(String));
+        codes.forEach(c=>nextDelRet.add(c));
+        localStorage.setItem('deletedReturnCodes',JSON.stringify(Array.from(nextDelRet)));
         showReturns();
       });
     };
@@ -1560,29 +1708,49 @@ function showReturnDetail(item){
   document.addEventListener('DOMContentLoaded',function(){const body=document.getElementById('saleRows');if(body&&!body.dataset.returnsGuard){body.dataset.returnsGuard='1';new MutationObserver(function(){if(document.querySelector('.sales-table')?.dataset.returnsView!=='1')return;if(body.querySelector('tr:not([data-return-row]):not(#returnsEmptyRow)'))setTimeout(showReturns,0)}).observe(body,{childList:true})}if(location.hash==='#devolVendas'&&localStorage.getItem('activeSalesTab')==='returns'){setTimeout(showReturns,20);setTimeout(function(){if(window.showReturnsTab)window.showReturnsTab()},1500)}});
 })();
 
-/* Pesquisa da lista: localiza protocolo, cliente, vendedor, data ou total. */
+/* Pesquisa em todas as páginas + Seletor de Mês funcional. */
 (function(){
-  function normalize(value){return String(value||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim()}
+  const MONTHS_PT=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+  let activeMonth=''; // '' = todos os meses, ou 'YYYY-MM'
+  let cursorDate=new Date();
+  cursorDate.setDate(1);
+  function fmtMonthKey(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
+  function fmtMonthLabel(d){return MONTHS_PT[d.getMonth()]+' '+d.getFullYear()}
   function applySalesSearch(){
-    const input=document.querySelector('.sales-search-input'),query=normalize(input?.value);
+    const input=document.querySelector('.sales-search-input');
+    const query=String(input?.value||'').trim();
     if(document.querySelector('.sales-table')?.dataset.returnsView==='1')return;
-    const rawM=localStorage.getItem('activeSalesTab');
-    const mode=rawM==='quotes'?'quotes':(rawM==='used_tires'?'used_tires':'sales');
-    document.querySelectorAll('#saleRows tr').forEach(function(row){
-      if(row.id==='returnsEmptyRow')return;
-      const type=normalize(row.cells[5]?.textContent),inCurrentTab=mode==='quotes'?type==='orcamento':(mode==='used_tires'?type==='pneus usados':type==='venda');
-      const content=normalize([...row.cells].map(cell=>cell.textContent).join(' '));
-      const visible=inCurrentTab&&(!query||content.includes(query));
-      row.hidden=!visible;row.classList.toggle('hidden',!visible);row.style.display=visible?'':'none';
-    });
+    if(typeof window.setSalesFilters==='function'){
+      window.setSalesFilters({query,month:activeMonth});
+    }
   }
   function installSalesSearch(){
-    const toolbar=document.querySelector('.sales-content:not(.returns-view) .toolbar'),period=toolbar?.querySelector(':scope > span:last-child');
+    const toolbar=document.querySelector('.sales-content:not(.returns-view) .toolbar'),period=toolbar?.querySelector('#salesPeriodControls')||toolbar?.querySelector(':scope > span:last-child');
     if(!toolbar||!period||period.dataset.searchReady)return;
-    period.dataset.searchReady='1';period.classList.add('sales-period');period.childNodes.forEach(function(node){if(node.nodeType===3)node.nodeValue=node.nodeValue.replace(/🔍\s*$/,'')});
+    period.dataset.searchReady='1';period.classList.add('sales-period');
+    period.innerHTML='';
+    const btnAll=document.createElement('button');btnAll.type='button';btnAll.className='sales-period-btn';btnAll.textContent='Todos';
+    const btnCur=document.createElement('button');btnCur.type='button';btnCur.className='sales-period-btn';btnCur.textContent='Mês Atual';
+    const btnPrev=document.createElement('button');btnPrev.type='button';btnPrev.className='sales-period-nav';btnPrev.textContent='‹';btnPrev.title='Mês anterior';
+    const lbl=document.createElement('span');lbl.className='sales-period-label';lbl.style.cssText='min-width:110px;text-align:center;display:inline-block;font-weight:600';
+    const btnNext=document.createElement('button');btnNext.type='button';btnNext.className='sales-period-nav';btnNext.textContent='›';btnNext.title='Próximo mês';
     const button=document.createElement('button');button.type='button';button.className='sales-search-btn';button.title='Pesquisar venda';button.setAttribute('aria-label','Pesquisar venda');button.textContent='🔍';
     const input=document.createElement('input');input.type='search';input.className='sales-search-input hidden';input.placeholder='Pesquisar protocolo ou cliente';input.setAttribute('aria-label','Pesquisar protocolo ou cliente');
-    period.append(button,input);
+    [btnAll,btnCur,btnPrev,btnNext].forEach(function(b){b.style.cssText='height:26px;padding:0 7px;border:1px solid #c5d1d8;background:#fff;color:#405d6d;border-radius:3px;cursor:pointer;font-size:12px;margin:0 2px'});
+    function refreshPeriodUI(){
+      lbl.textContent=activeMonth?fmtMonthLabel(cursorDate):'Todos os meses';
+      btnAll.style.background=activeMonth?'#fff':'#132e68';
+      btnAll.style.color=activeMonth?'#405d6d':'#fff';
+      const nowKey=fmtMonthKey(new Date());
+      btnCur.style.background=activeMonth===nowKey?'#132e68':'#fff';
+      btnCur.style.color=activeMonth===nowKey?'#fff':'#405d6d';
+    }
+    btnAll.onclick=function(){activeMonth='';refreshPeriodUI();applySalesSearch()};
+    btnCur.onclick=function(){cursorDate=new Date();cursorDate.setDate(1);activeMonth=fmtMonthKey(cursorDate);refreshPeriodUI();applySalesSearch()};
+    btnPrev.onclick=function(){if(!activeMonth){cursorDate=new Date();cursorDate.setDate(1)}else{cursorDate.setMonth(cursorDate.getMonth()-1)}activeMonth=fmtMonthKey(cursorDate);refreshPeriodUI();applySalesSearch()};
+    btnNext.onclick=function(){if(!activeMonth){cursorDate=new Date();cursorDate.setDate(1)}else{cursorDate.setMonth(cursorDate.getMonth()+1)}activeMonth=fmtMonthKey(cursorDate);refreshPeriodUI();applySalesSearch()};
+    period.append(btnAll,btnCur,btnPrev,lbl,btnNext,button,input);
+    refreshPeriodUI();
     button.onclick=function(){const opening=input.classList.contains('hidden');input.classList.toggle('hidden',!opening);if(opening){input.focus();input.select()}else{input.value='';applySalesSearch()}};
     input.oninput=applySalesSearch;
     input.onkeydown=function(e){if(e.key==='Escape'){input.value='';input.classList.add('hidden');applySalesSearch()}};

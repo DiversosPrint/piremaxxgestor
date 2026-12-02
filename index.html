@@ -227,7 +227,7 @@
         </section>
 
         <section class="dash-panel">
-          <h3><span>★ Produtos mais vendidos no mês</span><small>Outubro 2026</small></h3>
+          <h3><span>★ Produtos mais vendidos no mês</span><small id="dash-top-products-month"></small></h3>
           <table class="dash-top-products">
             <thead>
               <tr>
@@ -243,7 +243,7 @@
 
       <div>
         <section class="dash-panel">
-          <h3><span>◉ Vendas por categoria & Posição de Caixa</span><small>Outubro 2026</small></h3>
+          <h3><span>◉ Vendas por categoria & Posição de Caixa</span><small id="dash-category-month"></small></h3>
           <div class="dash-cat-box">
             <div class="dash-pie" id="dash-category-pie"></div>
             <div class="dash-cat-legend" id="dash-category-legend"></div>
@@ -786,6 +786,13 @@
   }
 
   window.buildDashboard=buildDashboard;
+  (function(){
+    var monthsPt=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+    var now=new Date(), label=monthsPt[now.getMonth()]+' '+now.getFullYear();
+    var m1=document.getElementById('dash-top-products-month'), m2=document.getElementById('dash-category-month');
+    if(m1)m1.textContent=label;
+    if(m2)m2.textContent=label;
+  })();
   buildDashboard();
   if(document.readyState==='loading'){
     document.addEventListener('DOMContentLoaded',buildDashboard);

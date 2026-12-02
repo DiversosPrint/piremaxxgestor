@@ -2470,6 +2470,9 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
 (function(){
   const SYNC_KEYS = [
     'piremaxx_contatos',
+    'piremaxx_clientes_compras',
+    'piremaxx_compradores',
+    'piremaxx_medidas_compras',
     'piremaxx_fornecedores',
     'deletedContactCodes',
     'localSales',
@@ -2478,17 +2481,45 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
     'deletedSalesCodes',
     'localProducts',
     'deletedProductCodes',
+    'archivedProductCodes',
     'localServices',
     'deletedServiceCodes',
     'piremaxx_compras',
+    'piremaxx_coletas',
+    'deletedCollectionCodes',
     'piremaxx_contas_receber',
+    'deletedReceivableCodes',
     'piremaxx_contas_pagar',
+    'deletedPayableCodes',
+    'piremaxx_transferencias',
+    'deletedTransferCodes',
+    'piremaxx_recorrencias',
+    'deletedRecurrenceCodes',
+    'piremaxx_recibos',
+    'deletedReceiptCodes',
+    'piremaxx_conciliacoes',
+    'deletedConciliationCodes',
     'localCashBalance',
     'localCashTransactions',
-    'returnReceivableAdjustments'
+    'returnReceivableAdjustments',
+    'piremaxx_usuarios',
+    'piremaxx_avatares',
+    'piremaxx_config_geral',
+    'piremaxx_logomarca_impressao',
+    'piremaxx_frota',
+    'piremaxx_gcr_api_config',
+    'piremaxx_estoque_usados',
+    'piremaxx_ajustes_estoque',
+    'piremaxx_examinadores',
+    'piremaxx_stock_ledger',
+    'piremaxx_auditoria',
+    'pixConfigSaved',
+    'piremaxx_pix_config',
+    'piremaxx_pix_cobrancas'
   ];
 
-  const origSetItem = Storage.prototype.setItem.bind(localStorage);
+  const rawSetItem = Storage.prototype.setItem;
+  const origSetItem = rawSetItem.bind(localStorage);
   const origGetItem = Storage.prototype.getItem.bind(localStorage);
 
   function extractReceivableSaleCode(r) {
@@ -2511,42 +2542,6 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
       );
 
       let changed = (Array.isArray(d1) ? d1.length : 0) !== delSet.size || (Array.isArray(d2) ? d2.length : 0) !== delSet.size;
-
-      // Caso o usuário tenha selecionado " todas " na Página 1 (100 linhas) e desmarcado apenas algumas vendas (ex.: 98 excluídas),
-      // propaga a exclusão para as páginas anteriores do histórico importado para manter apenas os registros preservados pelo usuário.
-      const imported = Array.isArray(window.importedSales) ? window.importedSales : ((window.cloneData && Array.isArray(window.cloneData.sales)) ? window.cloneData.sales : []);
-      if (imported.length > 100 && delSet.size >= 50) {
-        let localArr = [];
-        try { localArr = JSON.parse(origGetItem('localSales') || '[]'); } catch (e) { localArr = []; }
-        const orderedSalesCodes = [];
-        const seenCodes = new Set();
-        (Array.isArray(localArr) ? localArr : []).forEach(function(s) {
-          const t = String(s.type || 'Venda').toLowerCase();
-          if (t.includes('orçamento') || t.includes('orcamento') || t.includes('devolu')) return;
-          const c = String(s.code || '').trim();
-          if (c && !seenCodes.has(c)) { seenCodes.add(c); orderedSalesCodes.push(c); }
-        });
-        imported.forEach(function(s) {
-          const t = String(s.type || 'Venda').toLowerCase();
-          if (t.includes('orçamento') || t.includes('orcamento') || t.includes('devolu')) return;
-          const c = String(s.code || '').trim();
-          if (c && !seenCodes.has(c)) { seenCodes.add(c); orderedSalesCodes.push(c); }
-        });
-
-        const page1Codes = orderedSalesCodes.slice(0, 100);
-        const restCodes = orderedSalesCodes.slice(100);
-        const deletedInPage1 = page1Codes.filter(function(c) { return delSet.has(c); }).length;
-        const deletedInRest = restCodes.filter(function(c) { return delSet.has(c); }).length;
-
-        if (deletedInPage1 >= 80 && restCodes.length > 0 && deletedInRest < 10) {
-          restCodes.forEach(function(c) {
-            if (!delSet.has(c)) {
-              delSet.add(c);
-              changed = true;
-            }
-          });
-        }
-      }
 
       if (delSet.size > 0) {
         try {
@@ -2666,10 +2661,11 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
   window.syncSupplierMirror = syncSupplierMirror;
 
   Storage.prototype.setItem = function(key, value) {
-    origSetItem(key, value);
+    rawSetItem.call(this, key, value);
+    if (this !== localStorage) return;
     if (key === 'deletedSaleCodes') origSetItem('deletedSalesCodes', value);
     else if (key === 'deletedSalesCodes') origSetItem('deletedSaleCodes', value);
-    if (this === localStorage && SYNC_KEYS.includes(key)) {
+    if (SYNC_KEYS.includes(key)) {
       pushKeyToServer(key, value);
     }
   };
