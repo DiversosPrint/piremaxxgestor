@@ -10,17 +10,61 @@
   var PAGE_SIZES=[10,20,30,40,50,100],MIN_DATE='2026-08-01',states=new WeakMap();
   function dateKey(text){var s=String(text||'').trim(),m=s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(m)return m[3]+'-'+m[2]+'-'+m[1];m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[1]+'-'+m[2]+'-'+m[3]:''}
   function esc(value){return String(value==null?'':value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-  function pageSize(container){var select=container.querySelector('.finance-page-size');return PAGE_SIZES.indexOf(Number(select&&select.value))>=0?Number(select.value):10}
+  function money(value){return new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(Number(value||0))}
+  function deletedSetFor(kind){try{var arr=JSON.parse(localStorage.getItem(kind==='payables'?'deletedPayableCodes':'deletedReceivableCodes')||'[]');return new Set((Array.isArray(arr)?arr:[]).map(function(x){return String(x||'').trim()}).filter(Boolean))}catch(e){return new Set()}}
+  function pageSize(container){var select=container&&container.querySelector('.finance-page-size');return PAGE_SIZES.indexOf(Number(select&&select.value))>=0?Number(select.value):10}
   function ensureSizeSelector(container){var footer=container&&container.querySelector('.finance-footer'),old=footer&&footer.querySelector('button:not(.pages button)');if(!footer)return;var select=footer.querySelector('.finance-page-size');if(!select){select=document.createElement('select');select.className='finance-page-size';select.setAttribute('aria-label','Linhas por página');select.innerHTML=PAGE_SIZES.map(function(n){return '<option value="'+n+'">'+n+' linhas por página</option>'}).join('');select.value='10';if(old)old.replaceWith(select);else footer.insertBefore(select,footer.firstChild)}}
-  function renderRemote(container,page){var kind=container.id==='finance-other'?'payables':'receivables',size=pageSize(container);return fetch('/api/finance-page?kind='+kind+'&page='+page+'&pageSize='+size,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('finance page request failed');return r.json()}).then(function(data){var table=container.querySelector('table'),body=table&&table.tBodies[0],footer=container.querySelector('.finance-footer');if(!body||!footer)return;body.innerHTML=data.items.map(function(item){var date=item.date||item.dueDate||item.vencimento||'',value=Number(item.value||item.valor||item.amount||0),status=String(item.status||'A Receber'),received=/recebid|pago|quitad/i.test(status);return '<tr><td><input type="checkbox" class="finance-list-check"></td><td>'+esc(item.id||item.code)+'</td><td>'+esc(item.description||item.descricao)+'</td><td>'+esc(item.contact||item.contato)+'</td><td>'+esc(item.account||'Caixa interno')+'</td><td>'+esc(date)+'</td>'+(kind==='payables'?'':'<td class="'+(received?'received':'receive')+'">'+esc(status)+'</td>')+'<td>'+new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(value)+'</td></tr>'}).join('');var info=footer.querySelector('span:not(.pages)'),buttons=footer.querySelectorAll('.pages button');if(info)info.textContent=data.total+' registros encontrados';if(buttons.length>=5){buttons[0].disabled=buttons[1].disabled=page<=1;buttons[2].textContent=page+'/'+data.pages;buttons[2].disabled=true;buttons[3].disabled=buttons[4].disabled=page>=data.pages;[0,1,3,4].forEach(function(i){buttons[i].dataset.financePageAction=['first','prev','','next','last'][i]});}ensureSizeSelector(container);container.dataset.remotePage=String(page);container.dataset.remotePages=String(data.pages);container.dataset.remoteTotal=String(data.total)})}
+  function updateContainerTotal(container,count,sum){
+    if(!container)return;
+    var totalEl=container.querySelector('.finance-total,.finance-payable-total,.finance-payables-total');
+    if(!totalEl)return;
+    var spans=totalEl.querySelectorAll('span');
+    if(spans[0]&&/LISTADO/i.test(spans[0].textContent||''))spans[0].textContent='TOTAL LISTADO ('+count+' '+(count===1?'item':'itens')+')';
+    if(spans[1])spans[1].textContent=money(sum);
+  }
+  function renderRemote(container,page){
+    if(!container)return Promise.resolve();
+    var kind=container.id==='finance-other'?'payables':'receivables',size=pageSize(container),targetPage=Math.max(1,Number(page)||1);
+    return fetch('/api/finance-page?kind='+kind+'&page='+targetPage+'&pageSize='+size,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('finance page request failed');return r.json()}).then(function(data){
+      var table=container.querySelector('table'),body=table&&table.tBodies[0],footer=container.querySelector('.finance-footer');
+      if(!body||!footer)return;
+      var items=Array.isArray(data.items)?data.items:[];
+      var actualPage=Math.max(1,Number(data.page)||targetPage);
+      var totalPages=Math.max(1,Number(data.pages)||1);
+      var totalCount=Number(data.total)||0;
+      if(items.length){
+        body.innerHTML=items.map(function(item){
+          var date=item.date||item.dueDate||item.vencimento||'',value=Number(item.value||item.valor||item.amount||0),status=String(item.status||'A Receber'),received=/recebid|pago|quitad/i.test(status),contact=item.contact||item.contato||item.client||'';
+          return '<tr><td><input type="checkbox" class="finance-list-check finance-row-check"></td><td>'+esc(item.id||item.code)+'</td><td>'+esc(item.description||item.descricao)+'</td><td>'+esc(contact)+'</td><td>'+esc(item.account||'Caixa interno')+'</td><td>'+esc(date)+'</td>'+(kind==='payables'?'':'<td class="'+(received?'received':'receive')+'">'+esc(status)+'</td>')+'<td>'+money(value)+'</td></tr>';
+        }).join('');
+      }else{
+        var cols=kind==='payables'?7:8;
+        body.innerHTML='<tr><td colspan="'+cols+'" style="text-align:center;padding:36px 12px;background:#eee;color:#587383">Nenhum lançamento encontrado.</td></tr>';
+      }
+      var sum=typeof data.pageTotal==='number'?data.pageTotal:items.reduce(function(acc,it){return acc+(Number(it.value||it.valor||it.amount||0)||0)},0);
+      updateContainerTotal(container,items.length,sum);
+      var master=table.querySelector('.finance-select-all');
+      if(master){master.checked=false;master.indeterminate=false;}
+      var info=footer.querySelector('span:not(.pages)'),buttons=footer.querySelectorAll('.pages button');
+      if(info)info.textContent=totalCount+' registros encontrados';
+      if(buttons.length>=5){buttons[0].disabled=buttons[1].disabled=actualPage<=1;buttons[2].textContent=actualPage+'/'+totalPages;buttons[2].disabled=true;buttons[3].disabled=buttons[4].disabled=actualPage>=totalPages;[0,1,3,4].forEach(function(i){buttons[i].dataset.financePageAction=['first','prev','','next','last'][i]});}
+      ensureSizeSelector(container);
+      container.dataset.remotePage=String(actualPage);container.dataset.remotePages=String(totalPages);container.dataset.remoteTotal=String(totalCount);
+      if(typeof window.installFinanceCheckboxesAll==='function')window.installFinanceCheckboxesAll();
+    });
+  }
   function setup(container){
     var table=container&&container.querySelector('table');if(!table||!table.tBodies.length)return;
     ensureSizeSelector(container);var body=table.tBodies[0],state=states.get(container);if(!state){state={page:1,pageSize:10,rows:[],known:new WeakSet(),rendering:false};states.set(container,state)}state.pageSize=pageSize(container);
-    if(!state.rendering){[].slice.call(body.rows).forEach(function(row){if(!row.querySelector('td[colspan]')&&!state.known.has(row)){state.known.add(row);var cell=row.cells[5],key=dateKey(cell&&cell.textContent);if(key&&key>=MIN_DATE)state.rows.push(row)}})}
+    var kind=container.id==='finance-other'?'payables':'receivables',delSet=deletedSetFor(kind);
+    state.rows=state.rows.filter(function(row){var code=(row.cells[1]&&row.cells[1].textContent||'').replace('♨','').trim();return !code||!delSet.has(code)});
+    if(!state.rendering){[].slice.call(body.rows).forEach(function(row){if(!row.querySelector('td[colspan]')&&!state.known.has(row)){state.known.add(row);var code=(row.cells[1]&&row.cells[1].textContent||'').replace('♨','').trim();if(code&&delSet.has(code))return;var cell=row.cells[5],key=dateKey(cell&&cell.textContent);if(key&&key>=MIN_DATE)state.rows.push(row)}})}
     var footer=container.querySelector('.finance-footer');if(!footer)return;
     var info=footer.querySelector('span:not(.pages)'),pages=footer.querySelector('.pages');if(!info||!pages)return;
-    var count=state.rows.length,totalPages=Math.max(1,Math.ceil(count/state.pageSize));state.page=Math.min(state.page,totalPages);
-    state.rendering=true;var start=(state.page-1)*state.pageSize,fragment=document.createDocumentFragment();state.rows.slice(start,start+state.pageSize).forEach(function(row){fragment.appendChild(row)});body.replaceChildren(fragment);state.rendering=false;
+    var count=state.rows.length,totalPages=Math.max(1,Math.ceil(count/state.pageSize));state.page=Math.min(Math.max(1,state.page),totalPages);
+    state.rendering=true;var start=(state.page-1)*state.pageSize,visible=state.rows.slice(start,start+state.pageSize),fragment=document.createDocumentFragment();visible.forEach(function(row){fragment.appendChild(row)});body.replaceChildren(fragment);state.rendering=false;
+    var sum=visible.reduce(function(acc,row){var cells=row.querySelectorAll('td'),last=cells[cells.length-1];return acc+(parseFloat((last&&last.textContent||'').replace(/[^0-9,-]/g,'').replace(/\./g,'').replace(',','.'))||0)},0);
+    updateContainerTotal(container,visible.length,sum);
     info.textContent=count+' registros encontrados';
     var buttons=pages.querySelectorAll('button');if(buttons.length<5)return;
     buttons[0].disabled=state.page===1;buttons[1].disabled=state.page===1;
@@ -29,6 +73,25 @@
     buttons[0].dataset.financePageAction='first';buttons[1].dataset.financePageAction='prev';buttons[3].dataset.financePageAction='next';buttons[4].dataset.financePageAction='last';
   }
   function apply(){['finance-receivables','finance-other'].forEach(function(id){var c=document.getElementById(id);if(c)setup(c)})}
+  window.financeReloadPage=function(container,page){
+    var target=container||document.getElementById('finance-receivables');
+    if(!target)return Promise.resolve();
+    if(location.protocol!=='file:'){
+      var p=page!=null?page:(Number(target.dataset.remotePage)||1);
+      return renderRemote(target,p);
+    }
+    setup(target);
+    return Promise.resolve();
+  };
+  window.financePaginationRemoveRows=function(container,rows){
+    if(!container||!rows||!rows.length)return;
+    var state=states.get(container);
+    if(state){
+      var removeSet=new Set(rows);
+      state.rows=state.rows.filter(function(r){return !removeSet.has(r)});
+      setup(container);
+    }
+  };
   document.addEventListener('change',function(event){if(!event.target.matches('.finance-page-size'))return;var container=event.target.closest('#finance-receivables,#finance-other');if(!container)return;if(location.protocol!=='file:'){renderRemote(container,1).catch(function(){});return}var state=states.get(container);if(state){state.pageSize=pageSize(container);state.page=1;setup(container)}});
   document.addEventListener('click',function(event){var button=event.target.closest('.finance-footer .pages button[data-finance-page-action]');if(!button||button.disabled)return;var container=button.closest('#finance-receivables,#finance-other');if(!container)return;var action=button.dataset.financePageAction;if(location.protocol!=='file:'){var page=Number(container.dataset.remotePage)||1,totalPages=Number(container.dataset.remotePages)||1;if(action==='first')page=1;else if(action==='prev')page=Math.max(1,page-1);else if(action==='next')page=Math.min(totalPages,page+1);else if(action==='last')page=totalPages;renderRemote(container,page).catch(function(){});return}var state=states.get(container);if(!state)return;var totalPages=Math.max(1,Math.ceil(state.rows.length/state.pageSize));if(action==='first')state.page=1;else if(action==='prev')state.page=Math.max(1,state.page-1);else if(action==='next')state.page=Math.min(totalPages,state.page+1);else if(action==='last')state.page=totalPages;setup(container)});
   var applyTimer;function scheduleApply(){clearTimeout(applyTimer);applyTimer=setTimeout(apply,80)}
@@ -71,7 +134,7 @@
   function closeForm(){if(overlay){overlay.classList.remove('open');overlay.dataset.editingId=''}document.body.style.overflow=''}
   document.addEventListener('click',function(event){var button=event.target.closest('.finance-new');if(button&&panel.classList.contains('payables-mode')){event.preventDefault();event.stopImmediatePropagation();overlay=document.getElementById('finance-receivable-form');openForm()}},true);
   tabs.forEach(function(tab){tab.addEventListener('click',function(){overlay=document.getElementById('finance-receivable-form');if(this.dataset.financeTab==='payables')activatePayables();else if(overlay&&overlay.classList.contains('open'))closeForm()})});
-  document.addEventListener('click',function(event){if(!panel.classList.contains('payables-mode'))return;var target=event.target.closest('.finance-form-actions .save');if(!target)return;overlay=document.getElementById('finance-receivable-form');var desc=overlay&&overlay.querySelector('#finance-description'),field=overlay&&overlay.querySelector('#finance-description-field');if(!desc)return;if(!desc.value.trim()){field.classList.add('invalid');desc.focus();event.preventDefault();event.stopImmediatePropagation();return}var fs=[].slice.call(overlay.querySelectorAll('.finance-form-field')),get=function(label){var f=fs.find(function(x){return (x.textContent||'').indexOf(label)>=0});return f&&f.querySelector('input,select')?f.querySelector('input,select').value:''},value=(overlay.querySelector('.finance-form-inline input')||{}).value||'',date=get('Data de vencimento'),dateBR=date?date.split('-').reverse().join('/'):'',editId=overlay.dataset.editingId||('local-'+Date.now()),item={id:editId,description:desc.value.trim(),value:Number(String(value).replace(/\./g,'').replace(',','.').replace(/[^0-9.-]/g,''))||0,contact:get('Pago a'),account:'Caixa interno',date:dateBR,status:get('Pagar agora')==='Sim'?'Pago':'A pagar',category:get('Categoria')};var list=read(),idx=list.findIndex(function(x){return String(x.id)===String(editId)});if(idx>=0)list[idx]=item;else list.unshift(item);overlay.dataset.editingId=String(editId);save(list);render();if(typeof window.appMessage==='function')window.appMessage('Conta a pagar salva com sucesso.');},true);
+  document.addEventListener('click',function(event){if(!panel.classList.contains('payables-mode'))return;var target=event.target.closest('.finance-form-actions .save');if(!target)return;overlay=document.getElementById('finance-receivable-form');var desc=overlay&&overlay.querySelector('#finance-description'),field=overlay&&overlay.querySelector('#finance-description-field');if(!desc)return;if(!desc.value.trim()){field.classList.add('invalid');desc.focus();event.preventDefault();event.stopImmediatePropagation();return}event.preventDefault();event.stopImmediatePropagation();var fs=[].slice.call(overlay.querySelectorAll('.finance-form-field')),get=function(label){var f=fs.find(function(x){return (x.textContent||'').indexOf(label)>=0});return f&&f.querySelector('input,select')?f.querySelector('input,select').value:''},value=(overlay.querySelector('.finance-form-inline input')||{}).value||'',date=get('Data de vencimento'),dateBR=date?date.split('-').reverse().join('/'):'',isEdit=Boolean(overlay.dataset.editingId),editId=overlay.dataset.editingId||('local-'+Date.now()),item={id:editId,description:desc.value.trim(),value:Number(String(value).replace(/\./g,'').replace(',','.').replace(/[^0-9.-]/g,''))||0,contact:get('Pago a'),account:'Caixa interno',date:dateBR,dueDate:date||'',status:get('Pagar agora')==='Sim'?'Pago':'A pagar',category:get('Categoria')};if(location.protocol!=='file:'&&window.financeApi){window.financeApi.save('payables',item,isEdit).then(function(d){var savedItem=(d&&d.item)||item;overlay.dataset.editingId=String(savedItem.id||savedItem.code);try{var list=read(),idx=list.findIndex(function(x){return String(x.id||x.code)===String(savedItem.id||savedItem.code)});if(idx>=0)list[idx]=savedItem;else list.unshift(savedItem);if(typeof window.piremaxxSetLocalStorageOnly==='function')window.piremaxxSetLocalStorageOnly(key,JSON.stringify(list));else save(list)}catch(e){}if(typeof window.financeReloadPage==='function')window.financeReloadPage(other,isEdit?undefined:1).catch(function(){render()});else render();if(typeof window.appMessage==='function')window.appMessage('Conta a pagar salva com sucesso.');}).catch(function(err){alert('Não foi possível salvar a conta a pagar: '+(err&&err.message?err.message:err))});return}var list=read(),idx=list.findIndex(function(x){return String(x.id)===String(editId)});if(idx>=0)list[idx]=item;else list.unshift(item);overlay.dataset.editingId=String(editId);save(list);render();if(typeof window.appMessage==='function')window.appMessage('Conta a pagar salva com sucesso.');},true);
   document.addEventListener('click',function(event){if(event.target.closest('.finance-form-close,.finance-form-actions .cancel'))closeForm()},true);
   if(location.hash==='#pagar'||location.hash==='#pagamentos')activatePayables();
 })();
@@ -170,11 +233,11 @@
 <style>.finance-panel table th:first-child,.finance-panel table td:first-child{text-align:center}.finance-panel table input.finance-list-check{width:13px;height:13px;margin:0;accent-color:var(--row-accent,#377fb9);cursor:pointer}</style>
 <script>document.addEventListener('DOMContentLoaded',function(){var panel=document.querySelector('.finance-panel');if(!panel)return;function applyChecks(root){(root||panel).querySelectorAll('table').forEach(function(table){var head=table.querySelector('thead tr');if(head){var cell=head.querySelector('th');if(cell&&!cell.querySelector('input.finance-list-check')){cell.textContent='';var all=document.createElement('input');all.type='checkbox';all.className='finance-list-check finance-select-all';all.setAttribute('aria-label','Selecionar todos');cell.appendChild(all)}}table.querySelectorAll('tbody tr').forEach(function(row){var first=row.querySelector('td');if(!first||row.querySelector('td[colspan]')||first.querySelector('input.finance-list-check'))return;first.textContent='';var check=document.createElement('input');check.type='checkbox';check.className='finance-list-check';check.setAttribute('aria-label','Selecionar item');first.appendChild(check)})})}panel.addEventListener('change',function(event){if(!event.target.classList.contains('finance-select-all'))return;var table=event.target.closest('table');if(table)table.querySelectorAll('tbody input.finance-list-check').forEach(function(check){check.checked=event.target.checked})});var observer=new MutationObserver(function(){applyChecks(panel)});observer.observe(panel,{childList:true,subtree:true});applyChecks(panel)});</script>
 <style>.finance-receive-wrap{position:relative;display:inline-block}.finance-receive-menu{display:none;z-index:20}.finance-receive-menu.open{display:block}.finance-receive-menu button{display:block;width:326px;height:29px!important;border:0!important;border-radius:0!important;background:#fff!important;color:#587383!important;text-align:left;padding:0 16px!important;font-size:12px;box-shadow:none!important;white-space:nowrap}.finance-receive-menu button:first-child{border-radius:3px 3px 0 0!important}.finance-receive-menu button:last-child{border-radius:0 0 3px 3px!important}.finance-receive-menu button:hover{background:#f1f3f4!important;color:#3f6477!important}.finance-receive-menu{position:absolute;top:34px;left:0;background:#fff;border:1px solid #d4d8da;border-radius:3px;box-shadow:0 4px 12px rgba(0,0,0,.2);padding:0}.finance-receive-trigger{position:relative!important}.finance-panel:not(.row-receivables) .finance-receive-wrap{display:none!important}</style>
-<script>document.addEventListener('DOMContentLoaded',function(){var panel=document.querySelector('.finance-panel'),toolbar=document.querySelector('.finance-toolbar'),trigger=toolbar&&toolbar.querySelector('button[title="Mais opções"]'),overlay=document.getElementById('finance-receivable-form');if(!panel||!toolbar||!trigger)return;trigger.classList.add('finance-receive-trigger');trigger.title='Receber';var wrap=document.createElement('span');wrap.className='finance-receive-wrap';trigger.parentNode.insertBefore(wrap,trigger);wrap.appendChild(trigger);var menu=document.createElement('div');menu.className='finance-receive-menu';menu.innerHTML='<button type="button">$ Receber selecionado(s)</button><button type="button">$ Receber (Escolher datas, valor e forma de pagamento)</button>';wrap.appendChild(menu);function close(){menu.classList.remove('open');trigger.setAttribute('aria-expanded','false')}function openForm(row){if(!overlay)return;var fields=overlay.querySelectorAll('.finance-form-field'),description=overlay.querySelector('#finance-description'),value=overlay.querySelector('.finance-form-inline input'),received=fields[5]&&fields[5].querySelector('input'),due=fields[3]&&fields[3].querySelector('input'),now=fields[2]&&fields[2].querySelector('select'),cells=row&&row.querySelectorAll('td');overlay.dataset.editingId=row&&cells?(cells[1].textContent||'').trim():'';if(row&&cells){description.value=(cells[2].textContent||'').trim();value.value=(cells[7].textContent||'').replace('R$','').trim();if(received)received.value=(cells[3].textContent||'').trim();if(due){var date=(cells[5].textContent||'').trim().split('/');if(date.length===3)due.value=date[2]+'-'+date[1]+'-'+date[0]}}if(now)now.value='Sim';overlay.classList.add('open');document.body.style.overflow='hidden';if(description)setTimeout(function(){description.focus()},30)}trigger.addEventListener('click',function(event){event.preventDefault();event.stopPropagation();var willOpen=!menu.classList.contains('open');close();if(willOpen){menu.classList.add('open');trigger.setAttribute('aria-expanded','true')}});menu.addEventListener('click',function(event){var option=event.target.closest('button');if(!option)return;var checked=panel.querySelectorAll('#finance-receivables tbody input.finance-list-check:checked'),row=checked.length?checked[0].closest('tr'):null;close();if(option===menu.firstElementChild){if(row)openForm(row);else{trigger.classList.add('chosen');setTimeout(function(){trigger.classList.remove('chosen')},180)}}else{openForm(null)}});document.addEventListener('click',function(event){if(!wrap.contains(event.target))close()});});</script>
-<script>document.addEventListener('DOMContentLoaded',function(){var list=document.querySelector('#finance-receivables'),overlay=document.getElementById('finance-receivable-form');if(!list||!overlay)return;list.addEventListener('click',function(event){if(event.target.closest('input,button,a,select,textarea'))return;var row=event.target.closest('tbody tr');if(!row||row.querySelector('td[colspan]'))return;var fields=overlay.querySelectorAll('.finance-form-field'),description=overlay.querySelector('#finance-description'),value=overlay.querySelector('.finance-form-inline input'),received=fields[5]&&fields[5].querySelector('input'),due=fields[3]&&fields[3].querySelector('input'),now=fields[2]&&fields[2].querySelector('select'),cells=row.querySelectorAll('td');overlay.dataset.editingId=(cells[1].textContent||'').trim();description.value=(cells[2].textContent||'').trim();value.value=(cells[7].textContent||'').replace('R$','').trim();if(received)received.value=(cells[3].textContent||'').trim();if(due){var date=(cells[5].textContent||'').trim().split('/');if(date.length===3)due.value=date[2]+'-'+date[1]+'-'+date[0]}if(now)now.value='Não';overlay.classList.add('open');document.body.style.overflow='hidden';setTimeout(function(){description.focus()},30)});});</script>
+<script>document.addEventListener('DOMContentLoaded',function(){var panel=document.querySelector('.finance-panel'),toolbar=document.querySelector('.finance-toolbar'),trigger=toolbar&&toolbar.querySelector('button[title="Mais opções"]'),overlay=document.getElementById('finance-receivable-form');if(!panel||!toolbar||!trigger)return;trigger.classList.add('finance-receive-trigger');trigger.title='Receber';var wrap=document.createElement('span');wrap.className='finance-receive-wrap';trigger.parentNode.insertBefore(wrap,trigger);wrap.appendChild(trigger);var menu=document.createElement('div');menu.className='finance-receive-menu';menu.innerHTML='<button type="button">$ Receber selecionado(s)</button><button type="button">$ Receber (Escolher datas, valor e forma de pagamento)</button>';wrap.appendChild(menu);function close(){menu.classList.remove('open');trigger.setAttribute('aria-expanded','false')}function openForm(row){if(!overlay)return;var fields=overlay.querySelectorAll('.finance-form-field'),description=overlay.querySelector('#finance-description'),value=overlay.querySelector('.finance-form-inline input'),received=fields[5]&&fields[5].querySelector('input'),due=fields[3]&&fields[3].querySelector('input'),now=fields[2]&&fields[2].querySelector('select'),cells=row&&row.querySelectorAll('td');overlay.dataset.editingId=row&&cells?(cells[1].textContent||'').trim():'';if(row&&cells){description.value=(cells[2].textContent||'').trim();value.value=(cells[7].textContent||'').replace('R$','').trim();if(received)received.value=(cells[3].textContent||'').trim();if(due){var rawDate=(cells[5].textContent||'').trim();if(/^\d{4}-\d{2}-\d{2}/.test(rawDate))due.value=rawDate.slice(0,10);else{var date=rawDate.split('/');if(date.length===3)due.value=date[2]+'-'+date[1]+'-'+date[0]}}}if(now)now.value='Sim';overlay.classList.add('open');document.body.style.overflow='hidden';if(description)setTimeout(function(){description.focus()},30)}trigger.addEventListener('click',function(event){event.preventDefault();event.stopPropagation();var willOpen=!menu.classList.contains('open');close();if(willOpen){menu.classList.add('open');trigger.setAttribute('aria-expanded','true')}});menu.addEventListener('click',function(event){var option=event.target.closest('button');if(!option)return;var checked=panel.querySelectorAll('#finance-receivables tbody input.finance-list-check:checked'),row=checked.length?checked[0].closest('tr'):null;close();if(option===menu.firstElementChild){if(row)openForm(row);else{trigger.classList.add('chosen');setTimeout(function(){trigger.classList.remove('chosen')},180)}}else{openForm(null)}});document.addEventListener('click',function(event){if(!wrap.contains(event.target))close()});});</script>
+<script>document.addEventListener('DOMContentLoaded',function(){var list=document.querySelector('#finance-receivables'),overlay=document.getElementById('finance-receivable-form');if(!list||!overlay)return;list.addEventListener('click',function(event){if(event.target.closest('input,button,a,select,textarea'))return;var row=event.target.closest('tbody tr');if(!row||row.querySelector('td[colspan]'))return;var fields=overlay.querySelectorAll('.finance-form-field'),description=overlay.querySelector('#finance-description'),value=overlay.querySelector('.finance-form-inline input'),received=fields[5]&&fields[5].querySelector('input'),due=fields[3]&&fields[3].querySelector('input'),now=fields[2]&&fields[2].querySelector('select'),cells=row.querySelectorAll('td');overlay.dataset.editingId=(cells[1].textContent||'').trim();description.value=(cells[2].textContent||'').trim();value.value=(cells[7].textContent||'').replace('R$','').trim();if(received)received.value=(cells[3].textContent||'').trim();if(due){var rawDate=(cells[5].textContent||'').trim();if(/^\d{4}-\d{2}-\d{2}/.test(rawDate))due.value=rawDate.slice(0,10);else{var date=rawDate.split('/');if(date.length===3)due.value=date[2]+'-'+date[1]+'-'+date[0]}}if(now)now.value='Não';overlay.classList.add('open');document.body.style.overflow='hidden';setTimeout(function(){description.focus()},30)});});</script>
 <style>.finance-print-dialog{display:none;position:fixed;inset:0;z-index:130;background:rgba(0,0,0,.42);align-items:flex-start;justify-content:center;padding-top:6px}.finance-print-dialog.open{display:flex}.finance-print-box{width:478px;background:#fff;border-radius:4px;box-shadow:0 3px 12px rgba(0,0,0,.4);overflow:hidden}.finance-print-header{height:42px;background:#377fb9;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-weight:bold}.finance-print-header button{border:0;background:transparent;color:#b9d1e5;font-size:18px;cursor:pointer}.finance-print-body{padding:26px 12px 18px;color:#66747d;font-size:12px}.finance-print-actions{border-top:1px solid #e5e5e5;padding:16px 17px;display:flex;justify-content:flex-end;gap:5px}.finance-print-actions button{height:29px;border:0;border-radius:3px;padding:0 13px;color:#fff;font-weight:bold;cursor:pointer}.finance-print-actions .selected{background:#35a968}.finance-print-actions .all{background:#377fb9}.finance-print-sheet{display:none}.finance-print-sheet table{width:100%;border-collapse:collapse;font:10px Arial;color:#111}.finance-print-sheet h3{font:700 14px Arial;margin:0 0 8px}.finance-print-sheet th,.finance-print-sheet td{padding:7px 9px;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}.finance-print-sheet th{font-weight:bold;border-top:1px solid #7dbb97}.finance-print-sheet .print-total td{font-weight:bold;border-bottom:0}.finance-print-sheet .right{text-align:right}@media print{body.finance-printing>*{display:none!important}body.finance-printing .finance-print-sheet{display:block!important;position:static!important;width:auto!important;margin:0!important;padding:12px!important;background:#fff!important}body.finance-printing{background:#fff!important}}
 </style><script>document.addEventListener('DOMContentLoaded',function(){var toolbar=document.querySelector('.finance-toolbar'),printButton=toolbar&&toolbar.querySelector('button[title="Imprimir"]'),list=document.querySelector('#finance-receivables');if(!toolbar||!printButton||!list)return;var dialog=document.createElement('div');dialog.className='finance-print-dialog';dialog.innerHTML='<div class="finance-print-box"><div class="finance-print-header"><span>▣ Impressão da listagem</span><button type="button" aria-label="Fechar">×</button></div><div class="finance-print-body">Selecione o tipo de impressão.</div><div class="finance-print-actions"><button type="button" class="selected">Imprimir selecionadas</button><button type="button" class="all">Imprimir tudo</button></div></div>';document.body.appendChild(dialog);var sheet=document.createElement('div');sheet.className='finance-print-sheet';document.body.appendChild(sheet);function close(){dialog.classList.remove('open')}function rows(selected){return Array.from(list.querySelectorAll('tbody tr')).filter(function(row){return !row.querySelector('td[colspan]')&&(!selected||row.querySelector('input.finance-list-check:checked'))})}function printRows(selected){var data=rows(selected);if(!data.length){close();return}var html='<h3>↪ RECEBIMENTOS</h3><table><thead><tr><th>CÓD</th><th>DESCRIÇÃO</th><th>CONTATO</th><th>CONTA</th><th>DATA</th><th>SITUAÇÃO</th><th class="right">VALOR</th></tr></thead><tbody>',total=0;data.forEach(function(row){var cells=row.querySelectorAll('td'),value=(cells[7].textContent||'').trim(),number=parseFloat(value.replace(/[^0-9,-]/g,'').replace(/\./g,'').replace(',','.'))||0;total+=number;html+='<tr><td>'+cells[1].textContent.trim()+'</td><td>'+cells[2].textContent.trim()+'</td><td>'+cells[3].textContent.trim()+'</td><td>'+cells[4].textContent.trim()+'</td><td>'+cells[5].textContent.trim()+'</td><td>'+cells[6].textContent.trim()+'</td><td class="right">'+value+'</td></tr>'});html+='</tbody><tfoot><tr class="print-total"><td></td><td colspan="5">TOTAL LISTADO ('+data.length+' item'+(data.length===1?'':'s')+')</td><td class="right">R$ '+total.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'</td></tr></tfoot></table>';sheet.innerHTML=html;close();document.body.classList.add('finance-printing');window.addEventListener('afterprint',function(){document.body.classList.remove('finance-printing');sheet.innerHTML=''}, {once:true});setTimeout(function(){window.print()},80)}printButton.addEventListener('click',function(event){event.preventDefault();event.stopPropagation();dialog.classList.add('open')});dialog.querySelector('.finance-print-header button').addEventListener('click',close);dialog.addEventListener('click',function(event){if(event.target===dialog)close()});dialog.querySelector('.selected').addEventListener('click',function(){printRows(true)});dialog.querySelector('.all').addEventListener('click',function(){printRows(false)});});</script>
-<script>document.addEventListener('DOMContentLoaded',function(){var other=document.getElementById('finance-other'),overlay=document.getElementById('finance-receipt-form');if(!other||!overlay)return;var action=overlay.querySelector('.receipt-form-actions'),historyButton=document.createElement('button');historyButton.type='button';historyButton.className='history';historyButton.textContent='▦ Ver histórico';var history=document.createElement('div');history.className='receipt-history-overlay';history.innerHTML='<div class="receipt-history-header"><span>Histórico de eventos</span><button type="button">×</button></div><div class="receipt-history-body"><h2>Histórico do registro nº <span data-history-code>10</span></h2><table class="receipt-history-table"><thead><tr><th>Horário</th><th>Usuário</th><th>Ação</th><th>Módulo</th><th>Registro</th><th>Descrição</th></tr></thead><tbody><tr><td>20:45:40</td><td>diego</td><td class="inserted">Inseriu</td><td>recibos</td><td data-history-code>10</td><td>TipoEmissor: empresa; Vias: 1; Código do contato: 509; Nome: 2 FEIO BORRACHARIA LTDA; CPF/CNPJ: 0940882000104; Valor: 1425; Data: 05/10/2026; Referência: Venda a prazo, código 3113, parcela 2/4. (cód fin 4851).</td></tr><tr><td>20:45:41</td><td>diego</td><td>Abriu tela de impressão</td><td>recibos</td><td data-history-code>10</td><td>Vias 1; Emissor: empresa</td></tr></tbody></table><div class="receipt-history-footer"><button type="button">Fechar</button></div></div>';document.body.appendChild(history);function closeHistory(){history.classList.remove('open')}history.querySelector('.receipt-history-header button').addEventListener('click',closeHistory);history.querySelector('.receipt-history-footer button').addEventListener('click',closeHistory);function openReceipt(row){var cells=row.querySelectorAll('td'),code=(cells[1].textContent||'').trim().split(/\s+/)[0],contact=(cells[2].textContent||'').trim(),reference=(cells[3].textContent||'').trim(),date=(cells[4].textContent||'').trim(),value=(cells[5].textContent||'').replace('R$','').trim(),inputs=overlay.querySelectorAll('.receipt-field input');overlay.querySelector('.receipt-form-header span').textContent='Recibo código '+code;inputs[0].value=contact;inputs[1].value=code==='10'?'0940882000104':'';inputs[2].value=value;inputs[3].value=date.split('/').reverse().join('-');inputs[4].value=reference;if(!historyButton.parentNode)action.insertBefore(historyButton,action.firstChild);historyButton.onclick=function(){history.querySelectorAll('[data-history-code]').forEach(function(el){el.textContent=code});history.classList.add('open')};overlay.classList.add('open');document.body.style.overflow='hidden'}other.addEventListener('click',function(event){var row=event.target.closest('.finance-receipts-list tbody tr');if(row)openReceipt(row)});});</script>
+<script>document.addEventListener('DOMContentLoaded',function(){var other=document.getElementById('finance-other'),overlay=document.getElementById('finance-receipt-form');if(!other||!overlay)return;var action=overlay.querySelector('.receipt-form-actions'),historyButton=document.createElement('button');historyButton.type='button';historyButton.className='history';historyButton.textContent='▦ Ver histórico';var history=document.createElement('div');history.className='receipt-history-overlay';history.innerHTML='<div class="receipt-history-header"><span>Histórico de eventos</span><button type="button">×</button></div><div class="receipt-history-body"><h2>Histórico do registro nº <span data-history-code>10</span></h2><table class="receipt-history-table"><thead><tr><th>Horário</th><th>Usuário</th><th>Ação</th><th>Módulo</th><th>Registro</th><th>Descrição</th></tr></thead><tbody><tr><td>20:45:40</td><td>diego</td><td class="inserted">Inseriu</td><td>recibos</td><td data-history-code>10</td><td>TipoEmissor: empresa; Vias: 1; Código do contato: 509; Nome: 2 FEIO BORRACHARIA LTDA; CPF/CNPJ: 0940882000104; Valor: 1425; Data: 05/10/2026; Referência: Venda a prazo, código 3113, parcela 2/4. (cód fin 4851).</td></tr><tr><td>20:45:41</td><td>diego</td><td>Abriu tela de impressão</td><td>recibos</td><td data-history-code>10</td><td>Vias 1; Emissor: empresa</td></tr></tbody></table><div class="receipt-history-footer"><button type="button">Fechar</button></div></div>';document.body.appendChild(history);function closeHistory(){history.classList.remove('open')}history.querySelector('.receipt-history-header button').addEventListener('click',closeHistory);history.querySelector('.receipt-history-footer button').addEventListener('click',closeHistory);function openReceipt(row){var cells=row.querySelectorAll('td'),code=(cells[1].textContent||'').trim().split(/\s+/)[0],contact=(cells[2].textContent||'').trim(),reference=(cells[3].textContent||'').trim(),date=(cells[4].textContent||'').trim(),value=(cells[5].textContent||'').replace('R$','').trim(),inputs=overlay.querySelectorAll('.receipt-field input');overlay.querySelector('.receipt-form-header span').textContent='Recibo código '+code;inputs[0].value=contact;inputs[1].value=code==='10'?'0940882000104':'';inputs[2].value=value;inputs[3].value=date.split('/').reverse().join('-');inputs[4].value=reference;if(!historyButton.parentNode)action.insertBefore(historyButton,action.firstChild);historyButton.onclick=function(){history.querySelectorAll('[data-history-code]').forEach(function(el){el.textContent=code});history.classList.add('open')};overlay.classList.add('open');document.body.style.overflow='hidden'}other.addEventListener('click',function(event){if(event.target.closest('input,button,a,select,textarea,.receipt-print'))return;var row=event.target.closest('.finance-receipts-list tbody tr');if(row&&!row.querySelector('td[colspan]'))openReceipt(row)});});</script>
 <script>(function(){var panel=document.querySelector('.finance-panel'),other=document.getElementById('finance-other'),tabs=document.querySelectorAll('[data-finance-tab]'),newButton=document.querySelector('.finance-new');if(!panel||!other||!newButton)return;var list='<div class="finance-receipts-list"><table><thead><tr><th>□</th><th>Cód</th><th>Contato</th><th>Referência</th><th>Data</th><th>Valor</th></tr></thead><tbody><tr><td>□</td><td>10 <span class="receipt-print">♨</span></td><td>2 FELIO BORRACHARIA LTDA</td><td>Venda a prazo, código 3113, parcela 2/4. (cód fin 4851)</td><td>05/10/2026</td><td>R$ 1.425,00</td></tr><tr><td>□</td><td>9 <span class="receipt-print">♨</span></td><td>2 FELIO BORRACHARIA LTDA</td><td>Venda a prazo, código 3113, parcela 1/4. (cód fin 4850)</td><td>05/10/2026</td><td>R$ 1.425,00</td></tr><tr><td>□</td><td>8 <span class="receipt-print">♨</span></td><td>ALLAN DE OLIVEIRA SANTOS | VRJ</td><td>Venda à vista, código 3111. (cód fin 4848)</td><td>05/10/2026</td><td>R$ 179,90</td></tr></tbody></table><div class="finance-receipts-total"><span>TOTAL</span><span>R$ 3.029,90</span></div></div>';window._financeReceiptsHtml=list;function receiptForm(){var el=document.createElement('div');el.className='receipt-form-overlay';el.id='finance-receipt-form';el.innerHTML='<div class="receipt-form-header"><span>Novo recibo</span><button type="button" class="receipt-form-close">×</button></div><div class="receipt-form-body"><div class="receipt-form-card"><label class="receipt-field"><span>Quem emite o recibo</span><select><option>Empresa emite recibo</option><option>Contato emite recibo</option></select></label><label class="receipt-field span2"><span>Vias a imprimir</span><select><option>Apenas uma via</option><option>Duas vias</option><option>Três vias</option></select></label><label class="receipt-field"><span>Recebi de</span><input type="text"></label><label class="receipt-field"><span>CPF ou CNPJ</span><input type="text"></label><label class="receipt-field"><span>O valor de</span><div class="receipt-inline"><span>$</span><input type="text"></div></label><label class="receipt-field"><span>Na data</span><input type="date"></label><label class="receipt-field span2"><span>Referente a</span><input type="text"></label></div></div><div class="receipt-form-actions"><button type="button" class="save">Salvar</button><button type="button" class="cancel">Voltar</button></div>';document.body.appendChild(el);return el}var overlay=receiptForm();function close(){overlay.classList.remove('open');document.body.style.overflow=''}function open(){overlay.classList.add('open');document.body.style.overflow='hidden'}newButton.addEventListener('click',function(){var active=document.querySelector('[data-finance-tab].active');if(active&&active.dataset.financeTab==='receipts')open()});overlay.querySelector('.receipt-form-close').addEventListener('click',close);overlay.querySelector('.receipt-form-actions .cancel').addEventListener('click',close)})();</script>
 <script>(function(){var overlay=document.getElementById('finance-recurrence-form');if(!overlay)return;var unit=overlay.querySelector('[data-recurrence-toggle]'),details=overlay.querySelector('.recurrence-unit-details'),base=overlay.querySelector('.recurrence-base-switches');if(!unit||!details||!base)return;var receipt=base.querySelector('[data-base-receipt]');unit.addEventListener('click',function(event){event.preventDefault();event.stopImmediatePropagation();var on=!unit.classList.contains('on');unit.classList.toggle('on',on);unit.classList.toggle('off',!on);unit.textContent=on?'Sim':'Não';base.classList.toggle('hidden',on);if(receipt&&receipt.parentNode!==base){base.appendChild(receipt);receipt.classList.remove('recurrence-receipt-after-details')}if(on){details.classList.remove('nfse-only');details.classList.add('open')}else{var nfse=base.querySelector('[data-base-nfse] button');if(nfse&&nfse.classList.contains('on')){details.classList.add('nfse-only');details.classList.add('open')}else{details.classList.remove('open');details.classList.remove('nfse-only')}}},true)})();</script>
 <script>(function(){var overlay=document.getElementById('finance-recurrence-form');if(!overlay)return;overlay.querySelectorAll('.recurrence-toggle').forEach(function(button){var on=button.classList.contains('on')||button.textContent.trim()==='Sim';button.classList.toggle('on',on);button.classList.toggle('off',!on);button.textContent=on?'Sim':'Não';button.addEventListener('click',function(){setTimeout(function(){var active=button.classList.contains('on')||button.textContent.trim()==='Sim';button.classList.toggle('on',active);button.classList.toggle('off',!active);button.textContent=active?'Sim':'Não'},0)})})})();</script>
@@ -220,14 +283,15 @@
 </script>
 <script id="finance-dashboard-sync">
 (function(){
+  if(location.protocol!=='file:')return;
   function read(key){try{var v=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(v)?v:[]}catch(e){return []}}
   function num(value){var s=String(value==null?'':value).replace(/R\$|\s/g,'');if(s.indexOf(',')>=0)s=s.replace(/\./g,'').replace(',','.');return Number(s.replace(/[^0-9.-]/g,''))||0}
   function harvest(){
-    var table=document.querySelector('#finance-receivables .finance-table');if(table){var rows=[].slice.call(table.querySelectorAll('tbody tr')).filter(function(row){return row.querySelectorAll('td').length>=8});var current=read('piremaxx_contas_receber'),byId={};current.forEach(function(x){byId[String(x.id||x.code)]=x});rows.forEach(function(row){var c=row.querySelectorAll('td'),id=(c[1].textContent||'').trim();byId[id]={id:id,description:(c[2].textContent||'').trim(),contact:(c[3].textContent||'').trim(),account:(c[4].textContent||'').trim(),date:(c[5].textContent||'').trim(),status:(c[6].textContent||'').trim(),value:num(c[7].textContent)} });localStorage.setItem('piremaxx_contas_receber',JSON.stringify(Object.keys(byId).map(function(k){return byId[k]})))}
-    var payTable=document.querySelector('#finance-payables .finance-table');if(payTable){var pays=[].slice.call(payTable.querySelectorAll('tbody tr')).filter(function(row){return row.querySelectorAll('td').length>=8}).map(function(row){var c=row.querySelectorAll('td');return {id:(c[1].textContent||'').trim(),description:(c[2].textContent||'').trim(),contact:(c[3].textContent||'').trim(),account:(c[4].textContent||'').trim(),date:(c[5].textContent||'').trim(),status:(c[6].textContent||'').trim(),value:num(c[7].textContent)}});if(pays.length)localStorage.setItem('piremaxx_contas_pagar',JSON.stringify(pays))}
+    var delRec=new Set(read('deletedReceivableCodes').map(function(x){return String(x||'').trim()}).filter(Boolean));
+    var table=document.querySelector('#finance-receivables .finance-table');if(table){var rows=[].slice.call(table.querySelectorAll('tbody tr')).filter(function(row){return row.querySelectorAll('td').length>=8});var current=read('piremaxx_contas_receber'),byId={};current.forEach(function(x){var xid=String(x.id||x.code||'').trim();if(xid&&!delRec.has(xid))byId[xid]=x});rows.forEach(function(row){var c=row.querySelectorAll('td'),id=(c[1].textContent||'').trim();if(!id||delRec.has(id))return;byId[id]={id:id,description:(c[2].textContent||'').trim(),contact:(c[3].textContent||'').trim(),account:(c[4].textContent||'').trim(),date:(c[5].textContent||'').trim(),status:(c[6].textContent||'').trim(),value:num(c[7].textContent)} });localStorage.setItem('piremaxx_contas_receber',JSON.stringify(Object.keys(byId).map(function(k){return byId[k]})))}
+    var payTable=document.querySelector('#finance-payables .finance-table');if(payTable){var delPay=new Set(read('deletedPayableCodes').map(function(x){return String(x||'').trim()}).filter(Boolean));var pays=[].slice.call(payTable.querySelectorAll('tbody tr')).filter(function(row){return row.querySelectorAll('td').length>=8}).map(function(row){var c=row.querySelectorAll('td');return {id:(c[1].textContent||'').trim(),description:(c[2].textContent||'').trim(),contact:(c[3].textContent||'').trim(),account:(c[4].textContent||'').trim(),date:(c[5].textContent||'').trim(),status:(c[6].textContent||'').trim(),value:num(c[7].textContent)}}).filter(function(p){return p.id&&!delPay.has(p.id)});if(pays.length)localStorage.setItem('piremaxx_contas_pagar',JSON.stringify(pays))}
   }
-  function watchNewAccount(){var overlay=document.getElementById('finance-receivable-form'),save=overlay&&overlay.querySelector('.finance-form-actions .save');if(!save||save.dataset.dashboardSync)return;save.dataset.dashboardSync='1';save.addEventListener('click',function(){setTimeout(function(){var fields=[].slice.call(overlay.querySelectorAll('.finance-form-field')),get=function(label){var f=fields.find(function(x){return (x.textContent||'').indexOf(label)>=0});return f&&f.querySelector('input,select')?.value||''},payment=overlay.classList.contains('payment-mode'),entry={id:'local-'+Date.now(),description:get('Descrição'),value:num((overlay.querySelector('.finance-form-inline input')||{}).value),date:get('Data de vencimento'),contact:get(payment?'Pago a':'Recebido de'),status:get(payment?'Pagar agora':'Receber agora')==='Sim'?(payment?'Pago':'Recebida'):(payment?'A pagar':'A receber')};if(!entry.description&&!entry.value)return;var key=payment?'piremaxx_contas_pagar':'piremaxx_contas_receber',list=read(key);list.unshift(entry);localStorage.setItem(key,JSON.stringify(list))},50)})}
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){harvest();watchNewAccount()});else{harvest();watchNewAccount()}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',harvest);else harvest();
 })();
 </script>
 <style>
@@ -452,6 +516,12 @@ document.addEventListener('DOMContentLoaded',function(){
       if(location.protocol!=='file:')return;
       var tbody=document.querySelector('#finance-receivables .finance-table tbody');
       if(!tbody)return;
+      var delRec=new Set((JSON.parse(localStorage.getItem('deletedReceivableCodes')||'[]')||[]).map(function(x){return String(x||'').trim()}).filter(Boolean));
+      [].slice.call(tbody.querySelectorAll('tr')).forEach(function(tr){
+        var td=tr.querySelector('td:nth-child(2)');
+        var id=td?(td.textContent||'').trim():'';
+        if(id&&delRec.has(id))tr.remove();
+      });
       var existingIds={};
       [].slice.call(tbody.querySelectorAll('tr td:nth-child(2)')).forEach(function(td){
         existingIds[(td.textContent||'').trim()]=true;
@@ -460,10 +530,11 @@ document.addEventListener('DOMContentLoaded',function(){
       if(!Array.isArray(saved))return;
       saved.slice().reverse().forEach(function(item){
         var id=String(item.id||item.code||'').trim();
-        if(!id||existingIds[id]||(!item.description&&!item.value))return;
+        if(!id||delRec.has(id)||existingIds[id]||(!item.description&&!item.value))return;
         existingIds[id]=true;
         appendReceivableRow(item);
       });
+      updateReceivablesTotal();
     }catch(err){}
   }
 
@@ -530,22 +601,38 @@ document.addEventListener('DOMContentLoaded',function(){
         if (newBtn) newBtn.textContent = '⊞ Novo';
       } else if (tabName === 'transfers') {
         panel.classList.add('transfers-mode');
-        otherBox.innerHTML = window._financeTransfersHtml || '';
+        if (window.financeTabStore && typeof window.financeTabStore.renderTab === 'function') {
+          window.financeTabStore.renderTab('transfers');
+        } else {
+          otherBox.innerHTML = window._financeTransfersHtml || '';
+        }
         if (newBtn) newBtn.textContent = '⊞ Nova';
       } else if (tabName === 'recurrence') {
         panel.classList.add('recurrence-mode');
-        otherBox.innerHTML = window._financeRecurrenceHtml || '';
+        if (window.financeTabStore && typeof window.financeTabStore.renderTab === 'function') {
+          window.financeTabStore.renderTab('recurrence');
+        } else {
+          otherBox.innerHTML = window._financeRecurrenceHtml || '';
+        }
         if (newBtn) newBtn.textContent = '⊞ Nova';
       } else if (tabName === 'receipts') {
         panel.classList.add('receipt-mode');
-        otherBox.innerHTML = window._financeReceiptsHtml || '';
+        if (window.financeTabStore && typeof window.financeTabStore.renderTab === 'function') {
+          window.financeTabStore.renderTab('receipts');
+        } else {
+          otherBox.innerHTML = window._financeReceiptsHtml || '';
+        }
         if (newBtn) newBtn.textContent = '⊞ Novo';
       } else if (tabName === 'conciliation') {
         panel.classList.add('conciliation-mode');
         if (!window._financeOriginalToolbar) window._financeOriginalToolbar = toolbar.innerHTML;
         window._financeWasConciliation = true;
         toolbar.innerHTML = '<button class="finance-new" title="Nova conciliação" style="font-size:12px;min-width:144px"><img class="finance-button-icon" src="public/icons/icons8-add-48.png" alt="" style="width:16px;height:16px;object-fit:contain"> Nova conciliação</button><button title="Importar" style="font-size:12px"><img class="finance-button-icon" src="public/icons/icons8-to-do-list.gif" alt="" style="width:18px;height:18px;object-fit:contain"> Importar</button><button title="Excluir"><img class="finance-button-icon" src="public/icons/icons8-trash.gif" alt="" style="width:18px;height:18px;object-fit:contain"></button><button title="Imprimir"><img class="finance-button-icon" src="public/icons/icons8-print.gif" alt="" style="width:18px;height:18px;object-fit:contain"></button><button class="finance-month">Mês Atual</button><button class="finance-arrows">‹</button><span>Outubro 2026</span><button class="finance-arrows">›</button><button style="background:#377fb9;color:#fff">⌕</button>';
-        otherBox.innerHTML = window._financeConciliationHtml || '';
+        if (window.financeTabStore && typeof window.financeTabStore.renderTab === 'function') {
+          window.financeTabStore.renderTab('conciliation');
+        } else {
+          otherBox.innerHTML = window._financeConciliationHtml || '';
+        }
       }
     }
 
@@ -635,13 +722,40 @@ document.addEventListener('DOMContentLoaded',function(){
       }
       var newItem={
         id:String(nextCode),
+        code:String(nextCode),
         description:desc.value.trim(),
         contact:contactVal.trim(),
         account:'Caixa interno',
         date:dateBR,
+        dueDate:dueVal||'',
         status:recNow==='Sim'?'Recebida':'A Receber',
         value:parseMoney(valInput?valInput.value:0)
       };
+      if(location.protocol!=='file:'&&window.financeApi){
+        window.financeApi.save('receivables',newItem,Boolean(editId)).then(function(d){
+          var savedItem=(d&&d.item)||newItem;
+          overlay.dataset.editingId=String(savedItem.id||savedItem.code);
+          try{
+            var rawLocal=localStorage.getItem('piremaxx_contas_receber');
+            if(rawLocal){
+              var savedArr=JSON.parse(rawLocal);
+              if(Array.isArray(savedArr)){
+                var sIdx=savedArr.findIndex(function(x){return String(x.id||x.code)===String(savedItem.id||savedItem.code)});
+                if(sIdx>=0)savedArr[sIdx]=savedItem;else savedArr.unshift(savedItem);
+                if(typeof window.piremaxxSetLocalStorageOnly==='function')window.piremaxxSetLocalStorageOnly('piremaxx_contas_receber',JSON.stringify(savedArr));
+              }
+            }
+          }catch(err){}
+          var recBox=document.getElementById('finance-receivables');
+          if(typeof window.financeReloadPage==='function'){
+            window.financeReloadPage(recBox,editId?undefined:1).catch(function(){});
+          }
+          if(typeof window.appMessage==='function')window.appMessage('Conta a receber salva com sucesso.');
+        }).catch(function(err){
+          alert('Não foi possível salvar a conta a receber: '+(err&&err.message?err.message:err));
+        });
+        return;
+      }
       var existingRow=editId?[].slice.call(document.querySelectorAll('#finance-receivables .finance-table tbody tr')).find(function(r){var td=r.querySelector('td:nth-child(2)');return td&&(td.textContent||'').trim()===String(editId)}):null;
       if(existingRow){
         var rCells=existingRow.querySelectorAll('td');
@@ -668,11 +782,15 @@ document.addEventListener('DOMContentLoaded',function(){
       return;
     }
 
-    var otherSaveBtn=e.target.closest('#finance-transfer-form .finance-form-actions .save, #finance-recurrence-form .recurrence-form-actions .save, #finance-receipt-form .receipt-form-actions .save');
+    var otherSaveBtn=e.target.closest('#finance-transfer-form .finance-form-actions .save, #finance-recurrence-form .recurrence-form-actions .save, #finance-receipt-form .receipt-form-actions .save, .conciliation-upload-overlay .conciliation-upload-actions .send');
     if(otherSaveBtn){
       e.preventDefault();
       e.stopImmediatePropagation();
-      if(typeof window.appMessage==='function')window.appMessage('Registro salvo com sucesso.');
+      if(window.financeTabStore&&typeof window.financeTabStore.saveFromModal==='function'){
+        window.financeTabStore.saveFromModal(otherSaveBtn);
+      }else if(typeof window.appMessage==='function'){
+        window.appMessage('Registro salvo com sucesso.');
+      }
       return;
     }
 
@@ -724,10 +842,13 @@ document.addEventListener('DOMContentLoaded',function(){
           head.textContent='';
           master=document.createElement('input');
           master.type='checkbox';
-          master.className='finance-select-all';
+          master.className='finance-list-check finance-select-all';
           master.title='Selecionar todos os registros visíveis';
           master.setAttribute('aria-label','Selecionar todos os registros visíveis');
           head.appendChild(master);
+        }
+        if(!master.dataset.pmxBound){
+          master.dataset.pmxBound='1';
           master.addEventListener('change',function(){
             table.querySelectorAll('tbody tr').forEach(function(row){
               if(row.querySelector('td[colspan]')||row.style.display==='none'||row.hidden)return;
@@ -765,6 +886,7 @@ document.addEventListener('DOMContentLoaded',function(){
       });
     });
   }
+  window.installFinanceCheckboxesAll=installFinanceCheckboxesAll;
 
   function getVisibleTable(){
     var panel=document.querySelector('.finance-panel');
@@ -776,8 +898,397 @@ document.addEventListener('DOMContentLoaded',function(){
     var table=getVisibleTable();
     if(!table)return [];
     return Array.from(table.querySelectorAll('tbody tr')).filter(function(row){
-      return !row.querySelector('td[colspan]')&&row.querySelector('input.finance-list-check:checked');
+      return !row.querySelector('td[colspan]')&&row.querySelector('input[type="checkbox"]:checked');
     });
+  }
+
+  function getActiveTabKey(){
+    var active=document.querySelector('.finance-tabs button.active');
+    return (active&&active.dataset&&active.dataset.financeTab)||'receivables';
+  }
+
+  var TAB_STORE_MAP={
+    receivables:{store:'piremaxx_contas_receber',deleted:'deletedReceivableCodes',label:'recebimento(s)'},
+    payables:{store:'piremaxx_contas_pagar',deleted:'deletedPayableCodes',label:'pagamento(s)'},
+    transfers:{store:'piremaxx_transferencias',deleted:'deletedTransferCodes',label:'transferência(s)'},
+    recurrence:{store:'piremaxx_recorrencias',deleted:'deletedRecurrenceCodes',label:'recorrência(s)'},
+    receipts:{store:'piremaxx_recibos',deleted:'deletedReceiptCodes',label:'recibo(s)'},
+    conciliation:{store:'piremaxx_conciliacoes',deleted:'deletedConciliationCodes',label:'conciliação(ões)'}
+  };
+
+  var DEFAULT_RECEIPTS=[
+    {id:'10',code:'10',contact:'2 FELIO BORRACHARIA LTDA',reference:'Venda a prazo, código 3113, parcela 2/4. (cód fin 4851)',date:'05/10/2026',value:1425.00},
+    {id:'9',code:'9',contact:'2 FELIO BORRACHARIA LTDA',reference:'Venda a prazo, código 3113, parcela 1/4. (cód fin 4850)',date:'05/10/2026',value:1425.00},
+    {id:'8',code:'8',contact:'ALLAN DE OLIVEIRA SANTOS | VRJ',reference:'Venda à vista, código 3111. (cód fin 4848)',date:'05/10/2026',value:179.90}
+  ];
+
+  function escHtml(v){
+    return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]});
+  }
+  function fmtMoney(n){
+    return 'R$ '+Number(n||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  }
+  function parseMoney(v){
+    var s=String(v==null?'':v).replace(/R\$|\s/g,'');
+    if(s.indexOf(',')>=0)s=s.replace(/\./g,'').replace(',','.');
+    return Number(s.replace(/[^0-9.-]/g,''))||0;
+  }
+  function parseSafeJson(r){
+    return r.text().then(function(t){
+      var d=null;
+      try{d=JSON.parse(t);}catch(e){}
+      return {ok:r.ok,status:r.status,data:d,text:t};
+    });
+  }
+  function readJsonArr(key){
+    try{
+      var arr=JSON.parse(localStorage.getItem(key)||'[]');
+      return Array.isArray(arr)?arr:[];
+    }catch(e){return [];}
+  }
+  function setLocalOnly(key,value){
+    if(typeof window.piremaxxSetLocalStorageOnly==='function'){
+      window.piremaxxSetLocalStorageOnly(key,value);
+    }else{
+      try{localStorage.setItem(key,value);}catch(err){}
+    }
+  }
+  function syncDeletedIdsLocalCache(storeKey,deletedKey,codes,useLocalOnly){
+    var writer=useLocalOnly?setLocalOnly:function(k,v){try{localStorage.setItem(k,v);}catch(err){}};
+    try{
+      var delArr=readJsonArr(deletedKey);
+      var delSet=new Set(delArr.map(function(x){return String(x||'').trim()}).filter(Boolean));
+      codes.forEach(function(c){if(c)delSet.add(c)});
+      writer(deletedKey,JSON.stringify(Array.from(delSet)));
+    }catch(err){}
+    try{
+      var raw=localStorage.getItem(storeKey);
+      if(raw){
+        var arr=JSON.parse(raw);
+        if(Array.isArray(arr)){
+          var filtered=arr.filter(function(x){
+            if(!x||typeof x!=='object')return false;
+            var id=String(x.id!=null?x.id:'').trim();
+            var code=String(x.code!=null?x.code:'').trim();
+            return !(codes.has(id)||codes.has(code));
+          });
+          writer(storeKey,JSON.stringify(filtered));
+        }
+      }
+    }catch(err){}
+  }
+
+  function storageFallbackDelete(kind,codesSet){
+    var meta=TAB_STORE_MAP[kind]||TAB_STORE_MAP.receivables;
+    return fetch('/api/storage',{cache:'no-store'}).then(function(r){
+      if(!r.ok)throw new Error('Falha ao ler banco do servidor ('+r.status+').');
+      return r.json();
+    }).then(function(db){
+      var list=[];
+      try{list=JSON.parse((db&&db[meta.store])||'[]');}catch(e){}
+      if(!Array.isArray(list))list=[];
+      var filtered=list.filter(function(item){
+        if(!item||typeof item!=='object')return false;
+        var id=String(item.id!=null?item.id:'').trim();
+        var code=String(item.code!=null?item.code:'').trim();
+        return !(codesSet.has(id)||codesSet.has(code));
+      });
+      var delArr=[];
+      try{delArr=JSON.parse((db&&db[meta.deleted])||'[]');}catch(e){}
+      var delSet=new Set((Array.isArray(delArr)?delArr:[]).map(function(x){return String(x||'').trim()}).filter(Boolean));
+      codesSet.forEach(function(c){delSet.add(c);});
+      var payload={};
+      payload[meta.store]=JSON.stringify(filtered);
+      payload[meta.deleted]=JSON.stringify(Array.from(delSet));
+      return fetch('/api/storage',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(payload)
+      }).then(parseSafeJson).then(function(res){
+        if(!res.ok||(res.data&&res.data.ok===false))throw new Error((res.data&&res.data.error)||res.text||'Falha ao gravar exclusão.');
+        return {ok:true,deletedCount:list.length-filtered.length,remaining:filtered.length};
+      });
+    });
+  }
+
+  function storageFallbackSave(kind,item,isEdit){
+    var meta=TAB_STORE_MAP[kind]||TAB_STORE_MAP.receivables;
+    return fetch('/api/storage',{cache:'no-store'}).then(function(r){
+      if(!r.ok)throw new Error('Falha ao ler banco do servidor ('+r.status+').');
+      return r.json();
+    }).then(function(db){
+      var list=[];
+      try{list=JSON.parse((db&&db[meta.store])||'[]');}catch(e){}
+      if(!Array.isArray(list))list=[];
+      var delArr=[];
+      try{delArr=JSON.parse((db&&db[meta.deleted])||'[]');}catch(e){}
+      var delSet=new Set((Array.isArray(delArr)?delArr:[]).map(function(x){return String(x||'').trim()}).filter(Boolean));
+      var itemId=String(item.id!=null?item.id:(item.code!=null?item.code:'')).trim();
+      if(!isEdit||!itemId){
+        var maxNum=kind==='receivables'?4758:(kind==='receipts'?10:0);
+        list.forEach(function(x){var n=parseInt(String(x&&(x.id!=null?x.id:x.code)||''),10);if(!isNaN(n)&&n>maxNum)maxNum=n;});
+        delSet.forEach(function(x){var n=parseInt(String(x||''),10);if(!isNaN(n)&&n>maxNum)maxNum=n;});
+        itemId=String(maxNum+1);
+      }
+      var savedItem=Object.assign({},item,{id:itemId,code:itemId});
+      var idx=list.findIndex(function(x){return x&&(String(x.id!=null?x.id:'').trim()===itemId||String(x.code!=null?x.code:'').trim()===itemId)});
+      if(idx>=0)list[idx]=Object.assign({},list[idx],savedItem);
+      else list.unshift(savedItem);
+      delSet.delete(itemId);
+      var payload={};
+      payload[meta.store]=JSON.stringify(list);
+      payload[meta.deleted]=JSON.stringify(Array.from(delSet));
+      return fetch('/api/storage',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(payload)
+      }).then(parseSafeJson).then(function(res){
+        if(!res.ok||(res.data&&res.data.ok===false))throw new Error((res.data&&res.data.error)||res.text||'Falha ao salvar registro.');
+        return {ok:true,item:idx>=0?list[idx]:savedItem};
+      });
+    });
+  }
+
+  function storageFallbackStatus(kind,idsArr,status){
+    var meta=TAB_STORE_MAP[kind]||TAB_STORE_MAP.receivables;
+    var idSet=new Set(idsArr.map(function(x){return String(x||'').trim()}).filter(Boolean));
+    return fetch('/api/storage',{cache:'no-store'}).then(function(r){
+      if(!r.ok)throw new Error('Falha ao ler banco do servidor ('+r.status+').');
+      return r.json();
+    }).then(function(db){
+      var list=[];
+      try{list=JSON.parse((db&&db[meta.store])||'[]');}catch(e){}
+      if(!Array.isArray(list))list=[];
+      list.forEach(function(item){
+        if(!item||typeof item!=='object')return;
+        var id=String(item.id!=null?item.id:'').trim();
+        var code=String(item.code!=null?item.code:'').trim();
+        if(idSet.has(id)||idSet.has(code))item.status=status;
+      });
+      var payload={};
+      payload[meta.store]=JSON.stringify(list);
+      return fetch('/api/storage',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(payload)
+      }).then(parseSafeJson).then(function(res){
+        if(!res.ok||(res.data&&res.data.ok===false))throw new Error((res.data&&res.data.error)||res.text||'Falha ao atualizar status.');
+        return {ok:true};
+      });
+    });
+  }
+
+  window.financeApi={
+    delete:function(kind,codesSetOrArr){
+      var arr=Array.isArray(codesSetOrArr)?codesSetOrArr:Array.from(codesSetOrArr||[]);
+      var codesSet=new Set(arr.map(function(x){return String(x||'').replace('♨','').trim().split(/\s+/)[0]}).filter(Boolean));
+      if(location.protocol==='file:')return Promise.resolve({ok:true,local:true});
+      return fetch('/api/finance-delete',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({kind:kind,ids:Array.from(codesSet)})
+      }).then(parseSafeJson).then(function(res){
+        if(res.status===404)return storageFallbackDelete(kind,codesSet);
+        if(!res.ok||!res.data||!res.data.ok)throw new Error((res.data&&res.data.error)||res.text||'Falha ao excluir no servidor.');
+        return res.data;
+      });
+    },
+    save:function(kind,item,isEdit){
+      if(location.protocol==='file:')return Promise.resolve({ok:true,item:item,local:true});
+      return fetch('/api/finance-save',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({kind:kind,item:item,isEdit:Boolean(isEdit)})
+      }).then(parseSafeJson).then(function(res){
+        if(res.status===404)return storageFallbackSave(kind,item,Boolean(isEdit));
+        if(!res.ok||!res.data||!res.data.ok)throw new Error((res.data&&res.data.error)||res.text||'Falha ao salvar no servidor.');
+        return res.data;
+      });
+    },
+    status:function(kind,idsArr,status){
+      if(location.protocol==='file:')return Promise.resolve({ok:true,local:true});
+      return fetch('/api/finance-status',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({kind:kind,ids:idsArr,status:status})
+      }).then(parseSafeJson).then(function(res){
+        if(res.status===404)return storageFallbackStatus(kind,idsArr,status);
+        if(!res.ok||!res.data||!res.data.ok)throw new Error((res.data&&res.data.error)||res.text||'Falha ao atualizar status.');
+        return res.data;
+      });
+    }
+  };
+
+  var hydratedExtraTabs={};
+  function getTabItemsLocal(kind){
+    var meta=TAB_STORE_MAP[kind];
+    if(!meta)return [];
+    var delSet=new Set(readJsonArr(meta.deleted).map(function(x){return String(x||'').trim()}).filter(Boolean));
+    var list=readJsonArr(meta.store);
+    if(kind==='receipts'){
+      var byId={};
+      DEFAULT_RECEIPTS.forEach(function(r){
+        if(!delSet.has(String(r.id)))byId[String(r.id)]=r;
+      });
+      list.forEach(function(r){
+        var id=String(r&&(r.id!=null?r.id:r.code)||'').trim();
+        if(id&&!delSet.has(id))byId[id]=r;
+      });
+      return Object.keys(byId).map(function(k){return byId[k]}).sort(function(a,b){return (parseInt(b.id||b.code,10)||0)-(parseInt(a.id||a.code,10)||0)});
+    }
+    return list.filter(function(item){
+      if(!item||typeof item!=='object')return false;
+      var id=String(item.id!=null?item.id:(item.code!=null?item.code:'')).trim();
+      return !id||!delSet.has(id);
+    });
+  }
+
+  function hydrateExtraTabsOnce(kind){
+    if(location.protocol==='file:'||hydratedExtraTabs[kind])return Promise.resolve();
+    hydratedExtraTabs[kind]=true;
+    var meta=TAB_STORE_MAP[kind];
+    if(!meta)return Promise.resolve();
+    return fetch('/api/storage',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(db){
+      if(!db||typeof db!=='object')return;
+      if(db[meta.deleted]){
+        var locDel=readJsonArr(meta.deleted);
+        var srvDel=[];
+        try{srvDel=JSON.parse(db[meta.deleted]||'[]')}catch(e){}
+        var mergedDel=Array.from(new Set(locDel.concat(Array.isArray(srvDel)?srvDel:[]).map(function(x){return String(x||'').trim()}).filter(Boolean)));
+        setLocalOnly(meta.deleted,JSON.stringify(mergedDel));
+      }
+      if(db[meta.store]){
+        setLocalOnly(meta.store,db[meta.store]);
+      }
+      if(getActiveTabKey()===kind)renderExtraTabNow(kind);
+    }).catch(function(){});
+  }
+
+  function renderExtraTabNow(kind){
+    var otherBox=document.getElementById('finance-other');
+    if(!otherBox)return;
+    var items=getTabItemsLocal(kind);
+    var html='';
+    if(kind==='transfers'){
+      var sumT=items.reduce(function(s,it){return s+(Number(it.value)||0)},0);
+      html='<div class="finance-transfers-list"><table><thead><tr><th>□</th><th>Cód</th><th>Origem</th><th>Destino</th><th>Data ↕</th><th>Tipo Doc.</th><th>Valor</th></tr></thead><tbody>'+
+        (items.length?items.map(function(it){
+          return '<tr><td><input type="checkbox" class="finance-list-check finance-row-check"></td><td>'+escHtml(it.id||it.code)+'</td><td>'+escHtml(it.origin||'Caixa interno')+'</td><td>'+escHtml(it.destination||'')+'</td><td>'+escHtml(it.date||'')+'</td><td>'+escHtml(it.docType||'')+'</td><td>'+fmtMoney(it.value)+'</td></tr>';
+        }).join(''):'<tr><td colspan="7" class="finance-transfers-empty">Nenhuma transferência encontrada.<br><span style="color:#1675c4">Veja no mês anterior</span></td></tr>')+
+        '</tbody></table><div class="finance-transfers-total"><span>TOTAL</span><span>'+fmtMoney(sumT)+'</span></div></div>';
+    }else if(kind==='recurrence'){
+      var sumR=items.reduce(function(s,it){return s+(Number(it.value)||0)},0);
+      html='<div class="finance-recurrence-list"><table><thead><tr><th>□</th><th>Cód</th><th>Contato</th><th>A cada</th><th>Criar</th><th>Início</th><th>Último</th><th>Próximo</th><th>Situação</th><th>Valor</th></tr></thead><tbody>'+
+        (items.length?items.map(function(it){
+          return '<tr><td><input type="checkbox" class="finance-list-check finance-row-check"></td><td>'+escHtml(it.id||it.code)+'</td><td>'+escHtml(it.contact||'')+'</td><td>'+escHtml(it.every||'Mês')+'</td><td>'+escHtml(it.createType||'')+'</td><td>'+escHtml(it.startDate||'')+'</td><td>'+escHtml(it.lastDate||'-')+'</td><td>'+escHtml(it.nextDate||it.startDate||'')+'</td><td>'+escHtml(it.status||'Ativa')+'</td><td>'+fmtMoney(it.value)+'</td></tr>';
+        }).join(''):'<tr><td colspan="10" class="finance-recurrence-empty">Nenhuma recorrência encontrada.</td></tr>')+
+        '</tbody></table><div class="finance-recurrence-total"><span>TOTAL</span><span>'+fmtMoney(sumR)+'</span></div><div class="finance-footer"><button>100 linhas por página⌃</button><span>'+items.length+' registros encontrados</span><span class="pages"><button>⏮</button><button>‹</button><button>1/1</button><button>›</button><button>⏭</button></span></div></div>';
+    }else if(kind==='receipts'){
+      var sumRc=items.reduce(function(s,it){return s+(Number(it.value)||0)},0);
+      html='<div class="finance-receipts-list"><table><thead><tr><th>□</th><th>Cód</th><th>Contato</th><th>Referência</th><th>Data</th><th>Valor</th></tr></thead><tbody>'+
+        (items.length?items.map(function(it){
+          return '<tr><td><input type="checkbox" class="finance-list-check finance-row-check"></td><td>'+escHtml(it.id||it.code)+' <span class="receipt-print">♨</span></td><td>'+escHtml(it.contact||'')+'</td><td>'+escHtml(it.reference||'')+'</td><td>'+escHtml(it.date||'')+'</td><td>'+fmtMoney(it.value)+'</td></tr>';
+        }).join(''):'<tr><td colspan="6" style="text-align:center;padding:48px 12px;background:#eee;color:#587383">Nenhum recibo encontrado.</td></tr>')+
+        '</tbody></table><div class="finance-receipts-total"><span>TOTAL</span><span>'+fmtMoney(sumRc)+'</span></div></div>';
+    }else if(kind==='conciliation'){
+      html='<div class="finance-conciliation-list"><table><thead><tr><th>□</th><th>Cód</th><th>Arquivo</th><th>Banco</th><th>Identificação</th><th>Conta</th><th>Data arquivo</th><th>Concluído</th></tr></thead><tbody>'+
+        (items.length?items.map(function(it){
+          return '<tr><td><input type="checkbox" class="finance-list-check finance-row-check"></td><td>'+escHtml(it.id||it.code)+'</td><td>'+escHtml(it.file||'')+'</td><td>'+escHtml(it.bank||'-')+'</td><td>'+escHtml(it.identification||'-')+'</td><td>'+escHtml(it.account||'Caixa interno')+'</td><td>'+escHtml(it.date||'')+'</td><td>'+escHtml(it.status||'Sim')+'</td></tr>';
+        }).join(''):'<tr><td colspan="8" class="finance-conciliation-empty">Nenhuma conciliação encontrada.<span>Veja no mês anterior</span></td></tr>')+
+        '</tbody></table></div>';
+    }
+    if(html){
+      otherBox.innerHTML=html;
+      installFinanceCheckboxesAll();
+    }
+  }
+
+  window.financeTabStore={
+    renderTab:function(kind){
+      renderExtraTabNow(kind);
+      hydrateExtraTabsOnce(kind);
+    },
+    saveFromModal:function(btn){
+      var todayBR=new Date().toLocaleDateString('pt-BR');
+      var saveKind='',item=null,closeOverlay=null;
+      if(btn.closest('#finance-transfer-form')){
+        saveKind='transfers';
+        var tOv=document.getElementById('finance-transfer-form');
+        var tVal=parseMoney((tOv.querySelector('.finance-form-inline input')||{}).value);
+        var tSelects=tOv.querySelectorAll('select');
+        var tDate=(tOv.querySelector('input[type="date"]')||{}).value||'';
+        item={origin:(tSelects[0]&&tSelects[0].value)||'Caixa interno',destination:(tSelects[1]&&tSelects[1].value)||'Caixa interno',date:tDate?tDate.split('-').reverse().join('/'):todayBR,docType:(tSelects[2]&&tSelects[2].value)||'',value:tVal};
+        closeOverlay=tOv;
+      }else if(btn.closest('#finance-recurrence-form')){
+        saveKind='recurrence';
+        var rOv=document.getElementById('finance-recurrence-form');
+        var rInputs=rOv.querySelectorAll('.recurrence-form-body > .recurrence-form-grid input');
+        var rSelects=rOv.querySelectorAll('.recurrence-form-body > .recurrence-form-grid select');
+        var startIso=(rInputs[2]&&rInputs[2].value)||'';
+        item={contact:(rInputs[0]&&rInputs[0].value||'').trim()||'Recorrência',createType:(rSelects[0]&&rSelects[0].value)||'Financeiro a receber',every:(rSelects[1]&&rSelects[1].value)||'Mês',value:parseMoney(rInputs[1]&&rInputs[1].value),startDate:startIso?startIso.split('-').reverse().join('/'):todayBR,lastDate:'-',nextDate:startIso?startIso.split('-').reverse().join('/'):todayBR,status:'Ativa'};
+        closeOverlay=rOv;
+      }else if(btn.closest('#finance-receipt-form')){
+        saveKind='receipts';
+        var rcOv=document.getElementById('finance-receipt-form');
+        var rcInputs=rcOv.querySelectorAll('.receipt-field input');
+        var dtIso=(rcInputs[3]&&rcInputs[3].value)||'';
+        item={contact:(rcInputs[0]&&rcInputs[0].value||'').trim()||'Cliente',doc:(rcInputs[1]&&rcInputs[1].value||'').trim(),value:parseMoney(rcInputs[2]&&rcInputs[2].value),date:dtIso?dtIso.split('-').reverse().join('/'):todayBR,reference:(rcInputs[4]&&rcInputs[4].value||'').trim()||'Recibo avulso'};
+        closeOverlay=rcOv;
+      }else if(btn.closest('.conciliation-upload-overlay')){
+        saveKind='conciliation';
+        var cOv=document.querySelector('.conciliation-upload-overlay');
+        var fInput=cOv.querySelector('input[type="file"]');
+        var fName=(fInput&&fInput.files&&fInput.files[0]&&fInput.files[0].name)||'extrato.ofx';
+        var cAcc=(cOv.querySelector('select')&&cOv.querySelector('select').value)||'Caixa interno';
+        item={file:fName,bank:'Banco',identification:'OFX',account:cAcc==='Selecione a conta'?'Caixa interno':cAcc,date:todayBR,status:'Sim'};
+        closeOverlay=cOv;
+      }
+      if(!saveKind||!item)return;
+      var meta=TAB_STORE_MAP[saveKind];
+      var finishSave=function(savedItem){
+        var list=readJsonArr(meta.store);
+        var sid=String(savedItem.id||savedItem.code||Date.now());
+        savedItem.id=sid;savedItem.code=sid;
+        var idx=list.findIndex(function(x){return String(x.id||x.code)===sid});
+        if(idx>=0)list[idx]=savedItem;else list.unshift(savedItem);
+        if(location.protocol!=='file:')setLocalOnly(meta.store,JSON.stringify(list));
+        else try{localStorage.setItem(meta.store,JSON.stringify(list));}catch(e){}
+        if(closeOverlay){closeOverlay.classList.remove('open');document.body.style.overflow='';}
+        if(getActiveTabKey()===saveKind)renderExtraTabNow(saveKind);
+        if(typeof window.appMessage==='function')window.appMessage('Registro salvo com sucesso.');
+      };
+      if(location.protocol!=='file:'){
+        window.financeApi.save(saveKind,item,false).then(function(res){
+          finishSave((res&&res.item)||item);
+        }).catch(function(err){
+          alert('Não foi possível salvar o registro: '+(err&&err.message?err.message:err));
+        });
+      }else{
+        var cur=getTabItemsLocal(saveKind);
+        var maxId=saveKind==='receipts'?10:0;
+        cur.forEach(function(x){var n=parseInt(x.id||x.code,10);if(!isNaN(n)&&n>maxId)maxId=n;});
+        item.id=String(maxId+1);item.code=item.id;
+        finishSave(item);
+      }
+    }
+  };
+
+  function recalculateVisibleTotal(){
+    var table=getVisibleTable();
+    if(!table)return;
+    var container=table.closest('#finance-receivables,#finance-other')||document.querySelector('.finance-panel');
+    if(!container)return;
+    var rows=Array.from(table.querySelectorAll('tbody tr')).filter(function(r){return !r.querySelector('td[colspan]')});
+    var sum=rows.reduce(function(acc,row){
+      var cells=row.querySelectorAll('td'),last=cells[cells.length-1];
+      return acc+(parseFloat((last&&last.textContent||'').replace(/[^0-9,-]/g,'').replace(/\./g,'').replace(',','.'))||0);
+    },0);
+    var totalEl=container.querySelector('.finance-total,.finance-payable-total,.finance-payables-total,.finance-transfers-total,.finance-recurrence-total,.finance-receipts-total');
+    if(totalEl){
+      var spans=totalEl.querySelectorAll('span');
+      if(spans[0]&&/LISTADO/i.test(spans[0].textContent||''))spans[0].textContent='TOTAL LISTADO ('+rows.length+' '+(rows.length===1?'item':'itens')+')';
+      if(spans[1])spans[1].textContent='R$ '+sum.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+    }
   }
 
   function getActiveTabTitle(){
@@ -826,7 +1337,7 @@ document.addEventListener('DOMContentLoaded',function(){
       return;
     }
 
-    // Botão Excluir na barra do Financeiro
+    // Botão Excluir na barra do Financeiro (funciona em todas as 6 abas)
     var delBtn=e.target.closest('.finance-toolbar button[title="Excluir"]');
     if(delBtn){
       e.preventDefault();
@@ -838,17 +1349,64 @@ document.addEventListener('DOMContentLoaded',function(){
         title:'Gestão Piremaxx — Excluir Lançamentos'
       }).then(function(ok){
         if(!ok)return;
-        var codes=new Set(sel.map(function(r){return (r.cells[1]?.textContent||'').replace('♨','').trim()}));
-        ['piremaxx_contas_receber','piremaxx_contas_pagar'].forEach(function(k){
-          try{
-            var arr=JSON.parse(localStorage.getItem(k)||'[]');
-            if(Array.isArray(arr))localStorage.setItem(k,JSON.stringify(arr.filter(function(x){return !codes.has(String(x.id||x.code))})));
-          }catch(err){}
-        });
-        sel.forEach(function(r){r.remove()});
+        var tabKey=getActiveTabKey();
+        var meta=TAB_STORE_MAP[tabKey]||TAB_STORE_MAP.receivables;
+        var codes=new Set(sel.map(function(r){return (r.cells[1]?.textContent||'').replace('♨','').trim().split(/\s+/)[0]}).filter(Boolean));
         var table=getVisibleTable();
-        var master=table&&table.querySelector('.finance-select-all');
+        var container=table&&table.closest('#finance-receivables,#finance-other');
+        var isPaginatedTab=(tabKey==='receivables'||tabKey==='payables');
+
+        if(location.protocol!=='file:'){
+          window.financeApi.delete(tabKey,codes).then(function(){
+            syncDeletedIdsLocalCache(meta.store,meta.deleted,codes,true);
+            if(typeof window.piremaxxAudit==='object'&&typeof window.piremaxxAudit.log==='function'){
+              window.piremaxxAudit.log({
+                module:'Financeiro',
+                action:'Excluiu '+meta.label,
+                detail:'Códigos: '+Array.from(codes).slice(0,8).join(', ')
+              });
+            }
+            if(isPaginatedTab&&typeof window.financeReloadPage==='function'&&container){
+              return window.financeReloadPage(container).catch(function(){
+                sel.forEach(function(r){r.remove()});
+                recalculateVisibleTotal();
+              });
+            }
+            if(!isPaginatedTab){
+              renderExtraTabNow(tabKey);
+              return;
+            }
+            sel.forEach(function(r){r.remove()});
+            recalculateVisibleTotal();
+          }).then(function(){
+            var tbl=getVisibleTable();
+            var master=tbl&&tbl.querySelector('.finance-select-all');
+            if(master){master.checked=false;master.indeterminate=false;}
+            if(typeof window.appMessage==='function'){
+              window.appMessage(sel.length+' lançamento(s) excluído(s) com sucesso.');
+            }
+          }).catch(function(err){
+            alert('Não foi possível excluir os lançamentos selecionados: '+(err&&err.message?err.message:err));
+          });
+          return;
+        }
+
+        syncDeletedIdsLocalCache(meta.store,meta.deleted,codes,false);
+        if(!isPaginatedTab){
+          renderExtraTabNow(tabKey);
+        }else{
+          if(typeof window.financePaginationRemoveRows==='function'&&container){
+            window.financePaginationRemoveRows(container,sel);
+          }
+          sel.forEach(function(r){r.remove()});
+          recalculateVisibleTotal();
+        }
+        var tbl2=getVisibleTable();
+        var master=tbl2&&tbl2.querySelector('.finance-select-all');
         if(master){master.checked=false;master.indeterminate=false;}
+        if(typeof window.appMessage==='function'){
+          window.appMessage(sel.length+' lançamento(s) excluído(s) com sucesso.');
+        }
       });
       return;
     }
@@ -885,10 +1443,14 @@ document.addEventListener('DOMContentLoaded',function(){
       if(sel.length>1){
         e.preventDefault();
         e.stopImmediatePropagation();
+        var recIds=sel.map(function(r){return (r.cells[1]?.textContent||'').replace('♨','').trim()}).filter(Boolean);
         sel.forEach(function(r){
           var st=r.cells[6];
           if(st){st.textContent='Recebida';st.className='received';}
         });
+        if(location.protocol!=='file:'&&recIds.length){
+          window.financeApi.status('receivables',recIds,'Recebida').catch(function(){});
+        }
         document.querySelector('.finance-receive-menu')?.classList.remove('open');
       }
       return;
@@ -901,10 +1463,14 @@ document.addEventListener('DOMContentLoaded',function(){
       e.stopImmediatePropagation();
       var sel=getSelectedRows();
       if(!sel.length){alert('Selecione ao menos um item para reabrir.');return}
+      var reopenIds=sel.map(function(r){return (r.cells[1]?.textContent||'').replace('♨','').trim()}).filter(Boolean);
       sel.forEach(function(r){
         var st=r.cells[6];
         if(st){st.textContent='A Receber';st.className='receive';}
       });
+      if(location.protocol!=='file:'&&reopenIds.length){
+        window.financeApi.status(getActiveTabKey()==='payables'?'payables':'receivables',reopenIds,'A Receber').catch(function(){});
+      }
       document.querySelector('.finance-edit-menu')?.classList.remove('open');
       return;
     }
@@ -943,6 +1509,10 @@ document.addEventListener('DOMContentLoaded',function(){
 
   document.addEventListener('DOMContentLoaded',function(){
     installFinanceCheckboxesAll();
+    var curTab=getActiveTabKey();
+    if(curTab==='transfers'||curTab==='recurrence'||curTab==='receipts'||curTab==='conciliation'){
+      window.financeTabStore.renderTab(curTab);
+    }
     var panel=document.querySelector('.finance-panel');
     if(panel)new MutationObserver(installFinanceCheckboxesAll).observe(panel,{childList:true,subtree:true});
     setTimeout(installFinanceCheckboxesAll,120);

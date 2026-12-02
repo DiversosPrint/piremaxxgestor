@@ -321,10 +321,23 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  const FINANCE_STORE_MAP = {
+    receivables: ['piremaxx_contas_receber', 'deletedReceivableCodes'],
+    payables: ['piremaxx_contas_pagar', 'deletedPayableCodes'],
+    transfers: ['piremaxx_transferencias', 'deletedTransferCodes'],
+    recurrence: ['piremaxx_recorrencias', 'deletedRecurrenceCodes'],
+    receipts: ['piremaxx_recibos', 'deletedReceiptCodes'],
+    conciliation: ['piremaxx_conciliacoes', 'deletedConciliationCodes']
+  };
+
   if (requested === '/api/finance-page') {
     const params = new URL(req.url, 'http://localhost').searchParams;
-    const key = params.get('kind') === 'payables' ? 'piremaxx_contas_pagar' : 'piremaxx_contas_receber';
-    const page = Math.max(1, Number.parseInt(params.get('page') || '1', 10) || 1);
+    const kindParam = String(params.get('kind') || 'receivables').toLowerCase();
+    const pair = FINANCE_STORE_MAP[kindParam] || FINANCE_STORE_MAP.receivables;
+    const key = pair[0];
+    const deletedKey = pair[1];
+    const applyMinDate = kindParam === 'receivables' || kindParam === 'payables';
+    const requestedPage = Math.max(1, Number.parseInt(params.get('page') || '1', 10) || 1);
     const allowedPageSizes = [10, 20, 30, 40, 50, 100];
     const requestedPageSize = Number.parseInt(params.get('pageSize') || '10', 10);
     const pageSize = allowedPageSizes.includes(requestedPageSize) ? requestedPageSize : 10;
@@ -339,11 +352,187 @@ const server = http.createServer((req, res) => {
     let records = [];
     try { records = JSON.parse(db[key] || '[]'); } catch (e) {}
     if (!Array.isArray(records)) records = [];
-    records = records.filter(item => dateKey(item.date || item.dueDate || item.vencimento) >= '2026-08-01')
-      .sort((a, b) => dateKey(b.date || b.dueDate || b.vencimento).localeCompare(dateKey(a.date || a.dueDate || a.vencimento)));
+    let deletedIds = new Set();
+    try {
+      const delArr = JSON.parse(db[deletedKey] || '[]');
+      if (Array.isArray(delArr)) {
+        deletedIds = new Set(delArr.map(x => String(x || '').trim()).filter(Boolean));
+      }
+    } catch (e) {}
+    records = records.filter(item => {
+      if (!item || typeof item !== 'object') return false;
+      const itemId = String(item.id ?? '').trim();
+      const itemCode = String(item.code ?? '').trim();
+      if ((itemId && deletedIds.has(itemId)) || (itemCode && deletedIds.has(itemCode))) return false;
+      if (!applyMinDate) return true;
+      return dateKey(item.date || item.dueDate || item.vencimento) >= '2026-08-01';
+    }).sort((a, b) => dateKey(b.date || b.dueDate || b.vencimento).localeCompare(dateKey(a.date || a.dueDate || a.vencimento)));
     const total = records.length;
+    const pages = Math.max(1, Math.ceil(total / pageSize));
+    const page = Math.min(requestedPage, pages);
+    const items = records.slice((page - 1) * pageSize, page * pageSize);
+    const pageTotal = items.reduce((sum, item) => sum + (Number(item.value ?? item.valor ?? item.amount ?? 0) || 0), 0);
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify({ items: records.slice((page - 1) * pageSize, page * pageSize), total, page, pageSize, pages: Math.max(1, Math.ceil(total / pageSize)) }));
+    res.end(JSON.stringify({ items, total, page, pageSize, pages, pageTotal }));
+    return;
+  }
+
+  if (requested === '/api/finance-delete' || requested === '/api/finance-save' || requested === '/api/finance-status') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+    if (req.method !== 'POST') {
+      res.writeHead(405, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: false, error: 'Method not allowed' }));
+      return;
+    }
+    let body = '';
+    req.on('data', chunk => { body += chunk; if (body.length > 5 * 1024 * 1024) req.destroy(); });
+    req.on('end', () => {
+      try {
+        const payload = JSON.parse(body || '{}');
+        const db = readServerDB();
+        const parseArr = raw => {
+          try {
+            const parsed = JSON.parse(raw || '[]');
+            return Array.isArray(parsed) ? parsed : [];
+          } catch (e) {
+            return [];
+          }
+        };
+
+        if (requested === '/api/finance-delete') {
+          const ids = new Set(
+            (Array.isArray(payload.ids) ? payload.ids : [])
+              .map(x => String(x == null ? '' : x).replace('♨', '').trim().split(/\s+/)[0])
+              .filter(Boolean)
+          );
+          if (!ids.size) {
+            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({ ok: false, error: 'Nenhum código informado para exclusão.' }));
+            return;
+          }
+          const kind = String(payload.kind || 'receivables').toLowerCase();
+          const targets = kind === 'both'
+            ? [FINANCE_STORE_MAP.receivables, FINANCE_STORE_MAP.payables]
+            : [FINANCE_STORE_MAP[kind] || FINANCE_STORE_MAP.receivables];
+
+          let deletedCount = 0;
+          let remaining = 0;
+          targets.forEach(([storeKey, deletedKey]) => {
+            const list = parseArr(db[storeKey]);
+            const before = list.length;
+            const filtered = list.filter(item => {
+              if (!item || typeof item !== 'object') return false;
+              const itemId = String(item.id ?? '').trim();
+              const itemCode = String(item.code ?? '').trim();
+              return !(ids.has(itemId) || ids.has(itemCode));
+            });
+            deletedCount += (before - filtered.length);
+            remaining = filtered.length;
+            db[storeKey] = JSON.stringify(filtered);
+
+            const delSet = new Set(
+              parseArr(db[deletedKey]).map(x => String(x || '').trim()).filter(Boolean)
+            );
+            ids.forEach(id => delSet.add(id));
+            db[deletedKey] = JSON.stringify(Array.from(delSet));
+          });
+          writeServerDB(db);
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+          res.end(JSON.stringify({ ok: true, deletedCount, remaining, deletedIds: Array.from(ids) }));
+          return;
+        }
+
+        if (requested === '/api/finance-save') {
+          const kind = String(payload.kind || 'receivables').toLowerCase();
+          const pair = FINANCE_STORE_MAP[kind] || FINANCE_STORE_MAP.receivables;
+          const storeKey = pair[0];
+          const deletedKey = pair[1];
+          const rawItem = payload.item && typeof payload.item === 'object' ? payload.item : null;
+          if (!rawItem) {
+            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({ ok: false, error: 'Lançamento inválido.' }));
+            return;
+          }
+          const list = parseArr(db[storeKey]);
+          const delSet = new Set(parseArr(db[deletedKey]).map(x => String(x || '').trim()).filter(Boolean));
+          let itemId = String(rawItem.id ?? rawItem.code ?? '').trim();
+          const isEdit = Boolean(payload.isEdit && itemId);
+          if (!isEdit) {
+            let maxNum = kind === 'receivables' ? 4758 : (kind === 'receipts' ? 10 : 0);
+            list.forEach(x => {
+              const n = Number.parseInt(String(x && (x.id ?? x.code) || ''), 10);
+              if (!Number.isNaN(n) && n > maxNum) maxNum = n;
+            });
+            delSet.forEach(x => {
+              const n = Number.parseInt(String(x || ''), 10);
+              if (!Number.isNaN(n) && n > maxNum) maxNum = n;
+            });
+            itemId = String(maxNum + 1);
+          }
+          const savedItem = Object.assign({}, rawItem, {
+            id: itemId,
+            code: itemId
+          });
+          const idx = list.findIndex(x => x && (String(x.id ?? '').trim() === itemId || String(x.code ?? '').trim() === itemId));
+          if (idx >= 0) {
+            list[idx] = Object.assign({}, list[idx], savedItem);
+          } else {
+            list.unshift(savedItem);
+          }
+          if (delSet.delete(itemId)) {
+            db[deletedKey] = JSON.stringify(Array.from(delSet));
+          }
+          db[storeKey] = JSON.stringify(list);
+          writeServerDB(db);
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+          res.end(JSON.stringify({ ok: true, item: idx >= 0 ? list[idx] : savedItem, total: list.length }));
+          return;
+        }
+
+        if (requested === '/api/finance-status') {
+          const kind = String(payload.kind || 'receivables').toLowerCase();
+          const pair = FINANCE_STORE_MAP[kind] || FINANCE_STORE_MAP.receivables;
+          const storeKey = pair[0];
+          const ids = new Set(
+            (Array.isArray(payload.ids) ? payload.ids : [])
+              .map(x => String(x == null ? '' : x).replace('♨', '').trim().split(/\s+/)[0])
+              .filter(Boolean)
+          );
+          const status = String(payload.status || '').trim();
+          if (!ids.size || !status) {
+            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({ ok: false, error: 'Dados insuficientes para atualizar status.' }));
+            return;
+          }
+          const list = parseArr(db[storeKey]);
+          let updatedCount = 0;
+          list.forEach(item => {
+            if (!item || typeof item !== 'object') return;
+            const itemId = String(item.id ?? '').trim();
+            const itemCode = String(item.code ?? '').trim();
+            if (ids.has(itemId) || ids.has(itemCode)) {
+              item.status = status;
+              updatedCount++;
+            }
+          });
+          db[storeKey] = JSON.stringify(list);
+          writeServerDB(db);
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+          res.end(JSON.stringify({ ok: true, updatedCount }));
+          return;
+        }
+      } catch (err) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, error: String(err.message || err) }));
+      }
+    });
     return;
   }
 
@@ -369,8 +558,37 @@ const server = http.createServer((req, res) => {
         try {
           const payload = JSON.parse(body || '{}');
           const db = readServerDB();
+          const allFinDeletedKeys = new Set(Object.values(FINANCE_STORE_MAP).map(p => p[1]));
+          const mergeDeletedSet = (key, incomingRaw) => {
+            const cur = (() => { try { const a = JSON.parse(db[key] || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } })();
+            const inc = (() => { try { const a = JSON.parse(incomingRaw || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } })();
+            return new Set([...cur, ...inc].map(x => String(x || '').trim()).filter(Boolean));
+          };
           Object.entries(payload).forEach(([k, v]) => {
-            if (typeof k === 'string') db[k] = v;
+            if (typeof k !== 'string') return;
+            if (allFinDeletedKeys.has(k)) {
+              db[k] = JSON.stringify(Array.from(mergeDeletedSet(k, v)));
+            } else {
+              db[k] = v;
+            }
+          });
+          Object.values(FINANCE_STORE_MAP).forEach(([storeKey, deletedKey]) => {
+            if (Object.prototype.hasOwnProperty.call(payload, storeKey) || Object.prototype.hasOwnProperty.call(payload, deletedKey)) {
+              const delSet = mergeDeletedSet(deletedKey, db[deletedKey]);
+              if (delSet.size && db[storeKey]) {
+                try {
+                  const arr = JSON.parse(db[storeKey]);
+                  if (Array.isArray(arr)) {
+                    db[storeKey] = JSON.stringify(arr.filter(item => {
+                      if (!item || typeof item !== 'object') return false;
+                      const itemId = String(item.id ?? '').trim();
+                      const itemCode = String(item.code ?? '').trim();
+                      return !(delSet.has(itemId) || delSet.has(itemCode));
+                    }));
+                  }
+                } catch (e) {}
+              }
+            }
           });
           writeServerDB(db);
           res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -419,7 +637,7 @@ const server = http.createServer((req, res) => {
           body = body.replace(/<aside class="sidebar[^"]*">[\s\S]*?<\/aside>/i, buildCanonicalSidebar(baseName));
         }
         if (baseName !== 'venda-pdf.html') {
-          const pwaTags = `${criticalFirstPaintCSS}<link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/mobile.css?v=55"><meta name="theme-color" content="#132e68"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><script src="/pwa.js?v=55" defer></script>`;
+          const pwaTags = `${criticalFirstPaintCSS}<link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/mobile.css?v=57"><meta name="theme-color" content="#132e68"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><script src="/pwa.js?v=57" defer></script>`;
           body = body.includes('pwa.js') ? body : body.replace('</head>', `${pwaTags}</head>`);
         }
         res.writeHead(200, { 'Content-Type': types['.html'], 'Cache-Control': 'no-cache, no-store, must-revalidate, max-age=0' });

@@ -2823,7 +2823,17 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
     'piremaxx_coletas',
     'deletedCollectionCodes',
     'piremaxx_contas_receber',
+    'deletedReceivableCodes',
     'piremaxx_contas_pagar',
+    'deletedPayableCodes',
+    'piremaxx_transferencias',
+    'deletedTransferCodes',
+    'piremaxx_recorrencias',
+    'deletedRecurrenceCodes',
+    'piremaxx_recibos',
+    'deletedReceiptCodes',
+    'piremaxx_conciliacoes',
+    'deletedConciliationCodes',
     'localCashBalance',
     'localCashTransactions',
     'returnReceivableAdjustments',
@@ -3030,11 +3040,23 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
 
   window.piremaxxSyncOnline = pushKeyToServer;
   window.syncSupplierMirror = syncSupplierMirror;
+  window.piremaxxSetLocalStorageOnly = function(key, value) {
+    try {
+      origSetItem(key, value);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  };
 
   Storage.prototype.setItem = function(key, value) {
-    origSetItem(key, value);
-    if (key === 'deletedSaleCodes') origSetItem('deletedSalesCodes', value);
-    else if (key === 'deletedSalesCodes') origSetItem('deletedSaleCodes', value);
+    try {
+      origSetItem(key, value);
+    } catch (e) {}
+    try {
+      if (key === 'deletedSaleCodes') origSetItem('deletedSalesCodes', value);
+      else if (key === 'deletedSalesCodes') origSetItem('deletedSaleCodes', value);
+    } catch (e) {}
     if (this === localStorage && SYNC_KEYS.includes(key)) {
       pushKeyToServer(key, value);
     }
@@ -3084,8 +3106,54 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
           }
         }
 
+        // Consolida códigos de lançamentos financeiros excluídos entre navegador e servidor
+        [
+          ['piremaxx_contas_receber', 'deletedReceivableCodes'],
+          ['piremaxx_contas_pagar', 'deletedPayableCodes'],
+          ['piremaxx_transferencias', 'deletedTransferCodes'],
+          ['piremaxx_recorrencias', 'deletedRecurrenceCodes'],
+          ['piremaxx_recibos', 'deletedReceiptCodes'],
+          ['piremaxx_conciliacoes', 'deletedConciliationCodes']
+        ].forEach(function(pair) {
+          const storeKey = pair[0], delKey = pair[1];
+          try {
+            const locDel = JSON.parse(origGetItem(delKey) || '[]');
+            const srvDel = JSON.parse(serverDB[delKey] || '[]');
+            const mergedFinDel = new Set([
+              ...(Array.isArray(locDel) ? locDel : []),
+              ...(Array.isArray(srvDel) ? srvDel : [])
+            ].map(function(x) { return String(x || '').trim(); }).filter(Boolean));
+            if (mergedFinDel.size > 0) {
+              const mergedDelStr = JSON.stringify(Array.from(mergedFinDel));
+              if (origGetItem(delKey) !== mergedDelStr) {
+                try { origSetItem(delKey, mergedDelStr); } catch (e) {}
+                updatedAny = true;
+              }
+              if (serverDB[delKey] !== mergedDelStr) {
+                toPush[delKey] = mergedDelStr;
+              }
+              const locListRaw = origGetItem(storeKey);
+              if (locListRaw) {
+                const locList = JSON.parse(locListRaw || '[]');
+                if (Array.isArray(locList)) {
+                  const filtered = locList.filter(function(item) {
+                    if (!item || typeof item !== 'object') return false;
+                    const id = String(item.id != null ? item.id : '').trim();
+                    const code = String(item.code != null ? item.code : '').trim();
+                    return !(mergedFinDel.has(id) || mergedFinDel.has(code));
+                  });
+                  if (filtered.length !== locList.length) {
+                    try { origSetItem(storeKey, JSON.stringify(filtered)); } catch (e) {}
+                    updatedAny = true;
+                  }
+                }
+              }
+            }
+          } catch (e) {}
+        });
+
         SYNC_KEYS.forEach(function(k) {
-          if (k === 'deletedSaleCodes' || k === 'deletedSalesCodes') return;
+          if (k === 'deletedSaleCodes' || k === 'deletedSalesCodes' || k === 'deletedReceivableCodes' || k === 'deletedPayableCodes' || k === 'deletedTransferCodes' || k === 'deletedRecurrenceCodes' || k === 'deletedReceiptCodes' || k === 'deletedConciliationCodes') return;
           const localVal = origGetItem(k);
           const serverVal = serverDB[k];
           if (k === 'localSales' && serverVal) {
@@ -3799,7 +3867,17 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
     'piremaxx_coletas',
     'deletedCollectionCodes',
     'piremaxx_contas_receber',
+    'deletedReceivableCodes',
     'piremaxx_contas_pagar',
+    'deletedPayableCodes',
+    'piremaxx_transferencias',
+    'deletedTransferCodes',
+    'piremaxx_recorrencias',
+    'deletedRecurrenceCodes',
+    'piremaxx_recibos',
+    'deletedReceiptCodes',
+    'piremaxx_conciliacoes',
+    'deletedConciliationCodes',
     'localCashBalance',
     'localCashTransactions',
     'returnReceivableAdjustments',

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'piremaxx-gestor-v55';
+const CACHE_NAME = 'piremaxx-gestor-v57';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -65,6 +65,7 @@ self.addEventListener('fetch', function (event) {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
 
   event.respondWith(
     fetch(event.request, { cache: 'no-cache' }).then(function (response) {
