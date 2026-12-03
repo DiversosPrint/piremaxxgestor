@@ -6,7 +6,7 @@ const crypto = require('crypto');
 
 const root = __dirname;
 const port = Number(process.env.PORT || 3000);
-const ASSET_VERSION = '63';
+const ASSET_VERSION = '64';
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -603,9 +603,45 @@ const server = http.createServer((req, res) => {
         return;
       }
       const db = readServerDB();
-      const salesList = parseArr(db.localSales);
-      const sale = salesList.find(s => String(s && s.code || '').trim() === codeParam)
-        || salesList.find(s => Number(s && s.code) === Number(codeParam));
+      const kindParam = String(qUrl.searchParams.get('kind') || '').trim().toLowerCase();
+      let sale = null;
+      if (kindParam === 'compra') {
+        const purchasesList = parseArr(db.piremaxx_compras);
+        const pHit = purchasesList.find(p => String(p && p.code || '').trim() === codeParam)
+          || purchasesList.find(p => Number(p && p.code) === Number(codeParam));
+        if (pHit) {
+          const parseMoneyVal = v => typeof v === 'number' ? v : (Number(String(v || '0').replace(/\./g, '').replace(',', '.')) || 0);
+          sale = {
+            code: String(pHit.code || codeParam),
+            voucher: pHit.voucher || '',
+            type: pHit.type === 'Orçamento' ? 'Orçamento de Compra' : 'Compra',
+            client: pHit.supplier || 'Fornecedor',
+            vendor: pHit.buyer || 'Comprador Piremaxx',
+            date: pHit.date || '',
+            status: pHit.status || 'Finalizada',
+            total: Number(pHit.totalNum) || parseMoneyVal(pHit.total),
+            notes: pHit.notes || pHit.note || '',
+            items: Array.isArray(pHit.items) ? pHit.items.map(it => ({
+              type: 'Produto',
+              name: it.product || it.name || 'Produto',
+              qty: Number(String(it.quantity ?? it.qty ?? 1).replace(',', '.')) || 1,
+              price: parseMoneyVal(it.unit ?? it.price ?? 0),
+              discount: parseMoneyVal(it.discount ?? 0)
+            })) : [],
+            financial: Array.isArray(pHit.installments) ? pHit.installments.map(ins => ({
+              value: parseMoneyVal(ins.value),
+              date: ins.date || pHit.date || '',
+              method: ins.paymentMethod || ins.method || 'Dinheiro',
+              status: ins.status || 'A pagar'
+            })) : []
+          };
+        }
+      }
+      if (!sale) {
+        const salesList = parseArr(db.localSales);
+        sale = salesList.find(s => String(s && s.code || '').trim() === codeParam)
+          || salesList.find(s => Number(s && s.code) === Number(codeParam));
+      }
       if (!sale) {
         sendJson(res, 404, { ok: false, error: 'Pedido não encontrado.' });
         return;

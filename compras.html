@@ -4053,6 +4053,11 @@ document.addEventListener('DOMContentLoaded',function(){
     btnWa.className='purchase-btn-wa';
     btnWa.innerHTML='<img src="public/icons/icons8-whatsapp.gif" alt="" class="purchase-action-icon" style="width:16px;height:16px"> Enviar por WhatsApp';
     btnWa.onclick=function(){
+      if(!isCurrentPurchaseSaved()){
+        var msgSave='Salve a compra antes de enviá-la por WhatsApp.';
+        if(typeof window.appMessage==='function')window.appMessage(msgSave);else alert(msgSave);
+        return;
+      }
       var d=getCurrentPurchaseDraft(modal);
       if(typeof window.openPiremaxxWhatsAppModal==='function'){
         window.openPiremaxxWhatsAppModal({

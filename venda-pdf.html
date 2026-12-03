@@ -355,6 +355,19 @@
       padding: 6px 5px;
     }
   }
+  html.public-whatsapp-view .pdf-toolbar {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    overflow: hidden !important;
+  }
+  html.public-whatsapp-view body {
+    background: #fff;
+  }
+  html.public-whatsapp-view .sheet-wrap {
+    margin-top: 0 !important;
+    box-shadow: none;
+  }
   .pwa-bottom-nav,
   .mobile-bottom-bar,
   .mobile-menu-toggle,
@@ -402,6 +415,12 @@
 </style>
 <script>
   (function() {
+    try {
+      var sp = new URLSearchParams(location.search);
+      if (sp.has('key') || sp.has('k')) {
+        document.documentElement.classList.add('public-whatsapp-view');
+      }
+    } catch (e) {}
     function removeExtraneous() {
       document.querySelectorAll('.pwa-bottom-nav, .mobile-bottom-bar, .mobile-menu-toggle, .mobile-menu-backdrop, .mobile-drawer, #pwaInstallBanner').forEach(function(el) {
         el.remove();
@@ -883,8 +902,10 @@
 
   if (location.protocol !== 'file:') {
     const shareKey = params.get('key') || params.get('k') || '';
+    const shareKind = params.get('kind') || '';
     if (code && shareKey) {
-      fetch('/api/public-sale?code=' + encodeURIComponent(code) + '&key=' + encodeURIComponent(shareKey), { cache: 'no-store' })
+      const pubUrl = '/api/public-sale?code=' + encodeURIComponent(code) + '&key=' + encodeURIComponent(shareKey) + (shareKind ? ('&kind=' + encodeURIComponent(shareKind)) : '');
+      fetch(pubUrl, { cache: 'no-store' })
         .then(r => r.ok ? r.json() : null)
         .then(data => {
           if (!data || !data.ok || !data.sale) return;

@@ -1770,10 +1770,12 @@
   function buildPiremaxxPdfUrl(code, opts){
     const codeStr = String(code || '3300').trim();
     const key = generatePiremaxxPdfKey(codeStr);
+    const isPurchaseDoc = /compra/i.test(String((opts && opts.type) || ''));
     if (location.protocol !== 'file:') {
       const cleanUrl = new URL('venda-pdf.html', location.origin + '/');
       cleanUrl.searchParams.set('code', codeStr);
       cleanUrl.searchParams.set('key', key);
+      if (isPurchaseDoc) cleanUrl.searchParams.set('kind', 'compra');
       return cleanUrl.href;
     }
     const urlObj = new URL('venda-pdf.html', location.href);
@@ -2312,7 +2314,8 @@
     const code = String(opts.code || '3300').trim();
     const docTypeRaw = String(opts.type || 'Venda').trim();
     const isQuote = docTypeRaw.toLowerCase().includes('orçamento') || docTypeRaw.toLowerCase().includes('orcamento');
-    const docLabel = opts.docLabel || (isQuote ? ('o orçamento nº ' + code) : ('o pedido de venda nº ' + code));
+    const isPurchase = docTypeRaw.toLowerCase().includes('compra');
+    const docLabel = opts.docLabel || (isQuote ? ('o orçamento nº ' + code) : (isPurchase ? ('o comprovante de compra nº ' + code) : ('o pedido de venda nº ' + code)));
     const openPdfUrl = opts.pdfUrl || buildPiremaxxPdfUrl(code, opts);
     const displayUrl = opts.displayUrl || openPdfUrl;
     const initialPhone = opts.phone != null ? String(opts.phone) : findContactPhone(opts.client || '');
