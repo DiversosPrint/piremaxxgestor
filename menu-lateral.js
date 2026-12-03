@@ -1770,6 +1770,11 @@
   function buildPiremaxxPdfUrl(code, opts){
     const codeStr = String(code || '3300').trim();
     const key = generatePiremaxxPdfKey(codeStr);
+    if (location.protocol !== 'file:') {
+      const shortUrl = new URL('v/' + encodeURIComponent(codeStr), location.origin + '/');
+      shortUrl.searchParams.set('k', key);
+      return shortUrl.href;
+    }
     const urlObj = new URL('venda-pdf.html', location.href);
     urlObj.searchParams.set('code', codeStr);
     urlObj.searchParams.set('key', key);

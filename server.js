@@ -573,6 +573,67 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // ---- Short public link redirect (/v/:code?k=...) ----
+  const shortSaleMatch = requested.match(/^\/v\/([^/]+)$/);
+  if (shortSaleMatch && req.method === 'GET') {
+    const codeParam = decodeURIComponent(shortSaleMatch[1] || '').trim();
+    const qUrl = new URL(req.url || '/', 'http://localhost');
+    const keyParam = String(qUrl.searchParams.get('k') || qUrl.searchParams.get('key') || '').trim();
+    const target = '/venda-pdf.html?code=' + encodeURIComponent(codeParam) + (keyParam ? ('&key=' + encodeURIComponent(keyParam)) : '');
+    res.writeHead(302, { 'Location': target, 'Cache-Control': 'no-store' });
+    res.end();
+    return;
+  }
+
+  // ---- Public read-only single sale endpoint for WhatsApp PDF links ----
+  if (requested === '/api/public-sale' && req.method === 'GET') {
+    try {
+      const qUrl = new URL(req.url || '/', 'http://localhost');
+      const codeParam = String(qUrl.searchParams.get('code') || '').trim();
+      const keyParam = String(qUrl.searchParams.get('key') || qUrl.searchParams.get('k') || '').trim();
+      if (!codeParam || !keyParam) {
+        sendJson(res, 400, { ok: false, error: 'Parâmetros inválidos.' });
+        return;
+      }
+      const digits = codeParam.replace(/\D/g, '') || '3300';
+      const expectedKey = 'pmx.' + digits.padStart(4, '0') + '.d8a4';
+      if (!timingSafeEqualStr(keyParam, expectedKey)) {
+        sendJson(res, 403, { ok: false, error: 'Chave inválida.' });
+        return;
+      }
+      const db = readServerDB();
+      const salesList = parseArr(db.localSales);
+      const sale = salesList.find(s => String(s && s.code || '').trim() === codeParam)
+        || salesList.find(s => Number(s && s.code) === Number(codeParam));
+      if (!sale) {
+        sendJson(res, 404, { ok: false, error: 'Pedido não encontrado.' });
+        return;
+      }
+      const returnsList = parseArr(db.localReturns).filter(r =>
+        String(r && r.saleCode || '').trim() === String(sale.code || '').trim() ||
+        String(r && r.code || '').startsWith('DEV-' + String(sale.code || '').trim() + '-')
+      );
+      let printConfig = null;
+      try {
+        const rawCfg = typeof db.piremaxx_config_geral === 'string'
+          ? JSON.parse(db.piremaxx_config_geral || 'null')
+          : db.piremaxx_config_geral;
+        if (rawCfg && typeof rawCfg === 'object') {
+          printConfig = {
+            cabecalho: rawCfg.cabecalho || '',
+            logomarca: rawCfg.logomarca || '',
+            modoImpressao: rawCfg.modoImpressao || 'egestor'
+          };
+        }
+      } catch (e) {}
+      const logo = typeof db.piremaxx_logomarca_impressao === 'string' ? db.piremaxx_logomarca_impressao : '';
+      sendJson(res, 200, { ok: true, sale, returns: returnsList, printConfig, logo });
+    } catch (err) {
+      sendJson(res, 500, { ok: false, error: 'Erro ao carregar pedido.' });
+    }
+    return;
+  }
+
   // ---- Require session for all remaining /api/* routes ----
   if (requested.startsWith('/api/')) {
     applyCors(req, res, 'GET, POST, OPTIONS', 'Content-Type, Authorization, X-GCR-Base-Url');

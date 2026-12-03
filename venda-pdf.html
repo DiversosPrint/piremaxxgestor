@@ -842,6 +842,28 @@
   }
 
   if (location.protocol !== 'file:') {
+    const shareKey = params.get('key') || params.get('k') || '';
+    if (code && shareKey) {
+      fetch('/api/public-sale?code=' + encodeURIComponent(code) + '&key=' + encodeURIComponent(shareKey), { cache: 'no-store' })
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+          if (!data || !data.ok || !data.sale) return;
+          if (data.logo && !localStorage.getItem('piremaxx_logomarca_impressao')) {
+            try { localStorage.setItem('piremaxx_logomarca_impressao', data.logo); } catch (e) {}
+          }
+          if (data.printConfig) {
+            try {
+              const cur = getPrintConfig();
+              const merged = Object.assign({}, cur, data.printConfig);
+              localStorage.setItem('piremaxx_config_geral', JSON.stringify(merged));
+              activePrintMode = merged.modoImpressao || 'egestor';
+              if (styleSelect) styleSelect.value = activePrintMode;
+            } catch (e) {}
+          }
+          renderDocument(data.sale, Array.isArray(data.returns) ? data.returns : []);
+        })
+        .catch(() => {});
+    }
     fetch('/api/storage', { cache: 'no-store', credentials: 'same-origin' })
       .then(r => r.ok ? r.json() : null)
       .then(db => {
