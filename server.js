@@ -806,7 +806,9 @@ const server = http.createServer((req, res) => {
           const kept = current.filter(item => {
             if (!item || typeof item !== 'object') return false;
             const bySaleCode = String(item.saleCode || '').trim() === saleCode;
-            const byDesc = String(item.description || '').includes('código ' + saleCode);
+            const desc = String(item.description || item.descricao || '');
+            const descMatch = desc.match(/(?:c[óo]digo|venda\s*#?)\s*(\d+)/i);
+            const byDesc = Boolean(descMatch && String(descMatch[1]).trim() === saleCode);
             if (bySaleCode || byDesc) {
               const idStr = String(item.id ?? item.code ?? '').trim();
               if (idStr) removedIds.push(idStr);
@@ -1112,6 +1114,94 @@ const server = http.createServer((req, res) => {
                   return Object.assign({}, u, { senha: finalPass });
                 });
                 db[k] = JSON.stringify(mergedUsers);
+                return;
+              }
+              if (k === 'localSales') {
+                const existingSales = parseArr(db.localSales);
+                const incomingSales = parseArr(v);
+                const explicitDel = new Set([
+                  ...parseArr(payload.deletedSaleCodes),
+                  ...parseArr(payload.deletedSalesCodes)
+                ].map(x => String(x || '').trim()).filter(Boolean));
+                let maxNum = 0;
+                [...existingSales, ...incomingSales].forEach(s => {
+                  const n = Number(s && s.code);
+                  if (!Number.isNaN(n) && n > maxNum) maxNum = n;
+                });
+                const map = new Map();
+                existingSales.forEach(s => {
+                  const c = String(s && s.code || '').trim();
+                  if (c && !explicitDel.has(c)) map.set(c, s);
+                });
+                incomingSales.forEach(s => {
+                  if (!s || typeof s !== 'object') return;
+                  let c = String(s.code || '').trim();
+                  if (!c || explicitDel.has(c)) return;
+                  const existing = map.get(c);
+                  if (existing) {
+                    const sameCreated = Boolean(existing.createdAt && s.createdAt && String(existing.createdAt) === String(s.createdAt));
+                    const sameClient = String(existing.client || '').trim().toLowerCase() === String(s.client || '').trim().toLowerCase();
+                    if (!sameCreated && !sameClient) {
+                      maxNum++;
+                      const oldCode = c;
+                      c = String(maxNum).padStart(2, '0');
+                      s = Object.assign({}, s, { code: c, conflictReassignedFrom: oldCode, isPendingSync: false });
+                    }
+                  }
+                  map.set(c, s);
+                });
+                const mergedSales = Array.from(map.values()).sort((a, b) => (Number(b.code) || 0) - (Number(a.code) || 0));
+                db.localSales = JSON.stringify(mergedSales);
+                if (maxNum > (Number.parseInt(String(db.lastProtocolCode || '0'), 10) || 0)) {
+                  db.lastProtocolCode = String(maxNum).padStart(2, '0');
+                }
+                return;
+              }
+              if (k === 'piremaxx_compras') {
+                const existingPurchases = parseArr(db.piremaxx_compras);
+                const incomingPurchases = parseArr(v);
+                // Se o payload tem menos itens que o servidor e não veio de exclusão explícita, faz merge seguro
+                // (se o usuário excluiu uma compra, incomingPurchases.length < existingPurchases.length e não há novos códigos)
+                const existingCodes = new Set(existingPurchases.map(p => String(p && p.code || '').trim()).filter(Boolean));
+                const incomingHasNew = incomingPurchases.some(p => {
+                  const c = String(p && p.code || '').trim();
+                  return c && !existingCodes.has(c);
+                });
+                if (!incomingHasNew && incomingPurchases.length < existingPurchases.length) {
+                  db.piremaxx_compras = JSON.stringify(incomingPurchases);
+                  return;
+                }
+                let maxP = 0;
+                [...existingPurchases, ...incomingPurchases].forEach(p => {
+                  const raw = String(p && p.code || '').trim();
+                  if (/^\d{1,5}$/.test(raw)) {
+                    const n = Number.parseInt(raw, 10);
+                    if (!Number.isNaN(n) && n > maxP) maxP = n;
+                  }
+                });
+                const pMap = new Map();
+                existingPurchases.forEach(p => {
+                  const c = String(p && p.code || '').trim();
+                  if (c) pMap.set(c, p);
+                });
+                incomingPurchases.forEach(p => {
+                  if (!p || typeof p !== 'object') return;
+                  let c = String(p.code || '').trim();
+                  if (!c) return;
+                  const existing = pMap.get(c);
+                  if (existing) {
+                    const sameSupplier = String(existing.supplier || '').trim().toLowerCase() === String(p.supplier || '').trim().toLowerCase();
+                    const sameDate = String(existing.date || '').trim() === String(p.date || '').trim();
+                    if (!sameSupplier && !sameDate) {
+                      maxP++;
+                      const oldCode = c;
+                      c = String(maxP).padStart(2, '0');
+                      p = Object.assign({}, p, { code: c, conflictReassignedFrom: oldCode });
+                    }
+                  }
+                  pMap.set(c, p);
+                });
+                db.piremaxx_compras = JSON.stringify(Array.from(pMap.values()));
                 return;
               }
               if (allFinDeletedKeys.has(k)) {

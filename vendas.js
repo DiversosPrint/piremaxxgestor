@@ -291,13 +291,20 @@ function syncReceivablesForSale(sale){
   }
   // Atualiza cache local SEM sobrescrever todas as contas a receber do servidor via /api/storage
   setLocalOnly('piremaxx_contas_receber',JSON.stringify(list));
-  if(!isSaleActive&&removedIds.length){
-    try{
-      const delSet=new Set(JSON.parse(localStorage.getItem('deletedReceivableCodes')||'[]').map(String));
-      removedIds.forEach(function(id){delSet.add(id)});
-      localStorage.setItem('deletedReceivableCodes',JSON.stringify(Array.from(delSet)));
-    }catch(e){}
-  }
+  try{
+    const delSet=new Set(JSON.parse(localStorage.getItem('deletedReceivableCodes')||'[]').map(x=>String(x||'').trim()).filter(Boolean));
+    let delChanged=false;
+    if(!isSaleActive&&removedIds.length){
+      removedIds.forEach(function(id){if(!delSet.has(id)){delSet.add(id);delChanged=true}});
+    }else if(isSaleActive&&newEntries.length){
+      newEntries.forEach(function(rec){
+        const rid=String(rec.id||'').trim(),rcd=String(rec.code||'').trim();
+        if(rid&&delSet.delete(rid))delChanged=true;
+        if(rcd&&delSet.delete(rcd))delChanged=true;
+      });
+    }
+    if(delChanged)localStorage.setItem('deletedReceivableCodes',JSON.stringify(Array.from(delSet)));
+  }catch(e){}
   if(location.protocol!=='file:'){
     fetch('/api/sale-receivables-sync',{
       method:'POST',
@@ -746,6 +753,16 @@ function saveSale(){
     isPendingSync:!navigator.onLine
   };
 
+  // Se este código estava na lista de excluídos de um teste anterior, remove para não ocultar a nova venda
+  try{
+    const sc=String(sale.code||'').trim();
+    ['deletedSaleCodes','deletedSalesCodes','deletedSales'].forEach(function(dk){
+      const arr=JSON.parse(localStorage.getItem(dk)||'[]');
+      if(Array.isArray(arr)&&arr.some(x=>String(x||'').trim()===sc)){
+        localStorage.setItem(dk,JSON.stringify(arr.filter(x=>String(x||'').trim()!==sc)));
+      }
+    });
+  }catch(e){}
   // Item 10: Sincroniza o estoque de produtos com a venda
   syncStockForSale(sale.code,sale.items,sale.type,wasEditing?previousSale:null);
   // Item 8: Sincroniza vínculo financeiro em Contas a Receber

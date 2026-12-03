@@ -2646,12 +2646,15 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
       payload['piremaxx_contatos'] = origGetItem('piremaxx_contatos') || '[]';
     }
     try {
-      return fetch('/api/storage', {
+      const bodyStr = JSON.stringify(payload);
+      const opts = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        keepalive: true
-      }).catch(function(){});
+        credentials: 'same-origin',
+        body: bodyStr
+      };
+      if (bodyStr.length < 60000) opts.keepalive = true;
+      return fetch('/api/storage', opts).catch(function(){});
     } catch (e) {
       return Promise.resolve();
     }
@@ -2782,12 +2785,15 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
         normalizePiremaxxDeletedSales();
         syncSupplierMirror();
         if (Object.keys(toPush).length) {
-          fetch('/api/storage', {
+          const pushBody = JSON.stringify(toPush);
+          const pushOpts = {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(toPush),
-            keepalive: true
-          }).catch(function(){});
+            credentials: 'same-origin',
+            body: pushBody
+          };
+          if (pushBody.length < 60000) pushOpts.keepalive = true;
+          fetch('/api/storage', pushOpts).catch(function(){});
         }
         if (updatedAny && typeof window.renderContactsTable === 'function') {
           window.renderContactsTable();

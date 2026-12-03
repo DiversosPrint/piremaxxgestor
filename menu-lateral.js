@@ -3011,12 +3011,15 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
       payload['piremaxx_contatos'] = origGetItem('piremaxx_contatos') || '[]';
     }
     try {
-      return fetch('/api/storage', {
+      const bodyStr = JSON.stringify(payload);
+      const opts = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        keepalive: true
-      }).catch(function(){});
+        credentials: 'same-origin',
+        body: bodyStr
+      };
+      if (bodyStr.length < 60000) opts.keepalive = true;
+      return fetch('/api/storage', opts).catch(function(){});
     } catch (e) {
       return Promise.resolve();
     }
@@ -3050,7 +3053,8 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
   normalizePiremaxxDeletedSales();
   syncSupplierMirror();
 
-  if (location.protocol !== 'file:' && !/financeiro(?:-pagamentos)?\.html$/i.test(location.pathname)) {
+  function runTwoWaySync() {
+    if (location.protocol === 'file:' || /financeiro(?:-pagamentos)?\.html$/i.test(location.pathname)) return;
     const isSalesPage = /vendas\.html$/i.test(location.pathname);
     const excludedSyncKeys = isSalesPage
       ? new Set(['piremaxx_contas_receber', 'piremaxx_fornecedores', 'piremaxx_clientes_compras'])
@@ -3058,7 +3062,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
     const storageUrl = excludedSyncKeys.size
       ? ('/api/storage?exclude=' + encodeURIComponent(Array.from(excludedSyncKeys).join(',')))
       : '/api/storage';
-    fetch(storageUrl, { cache: 'no-store' })
+    fetch(storageUrl, { cache: 'no-store', credentials: 'same-origin' })
       .then(function(r) { return r.ok ? r.json() : null; })
       .then(function(serverDB) {
         if (!serverDB || typeof serverDB !== 'object') return;
@@ -3111,10 +3115,24 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
           try {
             const locDel = JSON.parse(origGetItem(delKey) || '[]');
             const srvDel = JSON.parse(serverDB[delKey] || '[]');
+            const srvDelSet = new Set((Array.isArray(srvDel) ? srvDel : []).map(function(x) { return String(x || '').trim(); }).filter(Boolean));
             const mergedFinDel = new Set([
               ...(Array.isArray(locDel) ? locDel : []),
               ...(Array.isArray(srvDel) ? srvDel : [])
             ].map(function(x) { return String(x || '').trim(); }).filter(Boolean));
+            // Se o servidor já tem o item ativo (ex: venda recriada/reconvertida via /api/sale-receivables-sync) e ele NÃO está excluído no servidor, não re-bloqueia
+            try {
+              const srvItems = JSON.parse(serverDB[storeKey] || '[]');
+              if (Array.isArray(srvItems)) {
+                srvItems.forEach(function(item) {
+                  if (!item || typeof item !== 'object') return;
+                  const id = String(item.id != null ? item.id : '').trim();
+                  const code = String(item.code != null ? item.code : '').trim();
+                  if (id && !srvDelSet.has(id)) mergedFinDel.delete(id);
+                  if (code && !srvDelSet.has(code)) mergedFinDel.delete(code);
+                });
+              }
+            } catch (e) {}
             if (mergedFinDel.size > 0) {
               const mergedDelStr = JSON.stringify(Array.from(mergedFinDel));
               if (origGetItem(delKey) !== mergedDelStr) {
@@ -3159,7 +3177,6 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
                 const n = Number(s.code);
                 if (!isNaN(n) && n > maxCodeNum) maxCodeNum = n;
               });
-              if (maxCodeNum < 3477) maxCodeNum = 3477;
 
               const map = new Map();
               (Array.isArray(srvSales) ? srvSales : []).forEach(function(s) {
@@ -3180,15 +3197,16 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
                   if (!isSame) {
                     maxCodeNum++;
                     const oldCode = c;
-                    c = String(maxCodeNum);
+                    c = String(maxCodeNum).padStart(2, '0');
                     s.code = c;
                     s.conflictReassignedFrom = oldCode;
+                    delete s.isPendingSync;
                     localConflictCount++;
                     console.warn('[Sync] Conflito de protocolo resolvido: Venda #' + oldCode + ' de ' + s.client + ' renomeada para #' + c);
                   }
                 } else if (s.isPendingSync || c.startsWith('OFF-') || c.startsWith('TMP-')) {
                   maxCodeNum++;
-                  c = String(maxCodeNum);
+                  c = String(maxCodeNum).padStart(2, '0');
                   s.code = c;
                   delete s.isPendingSync;
                   localConflictCount++;
@@ -3429,12 +3447,15 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
         normalizePiremaxxDeletedSales();
         syncSupplierMirror();
         if (Object.keys(toPush).length) {
-          fetch('/api/storage', {
+          const pushBody = JSON.stringify(toPush);
+          const pushOpts = {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(toPush),
-            keepalive: true
-          }).catch(function(){});
+            credentials: 'same-origin',
+            body: pushBody
+          };
+          if (pushBody.length < 60000) pushOpts.keepalive = true;
+          fetch('/api/storage', pushOpts).catch(function(){});
         }
         if (updatedAny) {
           if (typeof window.renderContactsTable === 'function') {
@@ -3455,6 +3476,9 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
           if (typeof window.reloadCollectionsFromStorage === 'function') {
             window.reloadCollectionsFromStorage();
           }
+          if (typeof window.renderPurchases === 'function') {
+            window.renderPurchases();
+          }
           if (typeof window.applyAvatarEverywhere === 'function') {
             window.applyAvatarEverywhere();
           }
@@ -3462,6 +3486,9 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
       })
       .catch(function(){});
   }
+  runTwoWaySync();
+  window.piremaxxRunSyncNow = runTwoWaySync;
+  window.addEventListener('online', function() { runTwoWaySync(); });
 })();
 
 // =========================================================================
@@ -4248,8 +4275,8 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
         fetch('/api/storage', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(toPushServer),
-          keepalive: true
+          credentials: 'same-origin',
+          body: JSON.stringify(toPushServer)
         }).catch(() => {});
       }
 
