@@ -1182,9 +1182,31 @@ function setupQuoteControls(){
   wrap.style.display=showQuoteStatus?'':'none';
   convert.style.display=quote?'':'none';
   returnBtn.style.display=isExistingSale?'':'none';
+  const printBtn=actions.querySelector('.sale-print-btn');
+  if(printBtn){
+    const canPrint=isCurrentSaleSaved();
+    printBtn.style.opacity=canPrint?'':'0.55';
+    printBtn.title=canPrint?'Imprimir':'Salve a venda antes de imprimir';
+  }
 }
 document.addEventListener('DOMContentLoaded',setupQuoteControls);
+function isCurrentSaleSaved(){
+  if(isNewRecord||!editingCode)return false;
+  const code=String(editingCode).trim();
+  if(!code)return false;
+  try{
+    const saved=JSON.parse(localStorage.getItem('localSales')||'[]');
+    if(Array.isArray(saved)&&saved.some(s=>String(s&&s.code||'').trim()===code))return true;
+  }catch(e){}
+  if(Array.isArray(window.importedSales)&&window.importedSales.some(s=>String(s&&s.code||'').trim()===code))return true;
+  return false;
+}
 function printSale(){
+  if(!isCurrentSaleSaved()){
+    const docType=document.querySelector('.form-grid select')?.value||'Venda';
+    appMessage(docType==='Orçamento'?'Salve o orçamento antes de imprimir.':'Salve a venda antes de imprimir.');
+    return;
+  }
   const proto=editingCode||document.getElementById('saleProtocolInput')?.value||generateNextProtocolCode();
   const voucher=(document.getElementById('saleVoucherInput')?.value||'').trim();
   const client=document.getElementById('client')?.value||'Consumidor final';
@@ -1227,7 +1249,7 @@ function printSale(){
   window.open('venda-pdf.html?code='+encodeURIComponent(proto)+'&print=1','_blank');
 }
 function showHistory(){alert('Histórico da venda\n\nRegistro criado e mantido no armazenamento local.')}function generateNFe(){alert('Geração de NF-e disponível para integração fiscal.')} 
-document.addEventListener('DOMContentLoaded',function(){const a=document.querySelector('.actions');if(!a)return;const h=document.createElement('button');h.textContent='▣ Ver histórico';h.onclick=showHistory;const p=document.createElement('button');p.textContent='▣ Imprimir';p.onclick=printSale;const n=document.createElement('button');n.textContent='▧ Gerar NFe';n.onclick=generateNFe;a.insertBefore(h,a.firstChild);a.insertBefore(p,a.children[1]);a.insertBefore(n,a.children[2])});
+document.addEventListener('DOMContentLoaded',function(){const a=document.querySelector('.actions');if(!a)return;const h=document.createElement('button');h.textContent='▣ Ver histórico';h.onclick=showHistory;const p=document.createElement('button');p.className='sale-print-btn';p.textContent='▣ Imprimir';p.onclick=printSale;const n=document.createElement('button');n.textContent='▧ Gerar NFe';n.onclick=generateNFe;a.insertBefore(h,a.firstChild);a.insertBefore(p,a.children[1]);a.insertBefore(n,a.children[2]);if(typeof setupQuoteControls==='function')setupQuoteControls()});
 document.addEventListener('click',function(e){
   const row=e.target.closest('#saleRows tr');
   if(!row||row.dataset.returnRow||row.id==='returnsEmptyRow'||e.target.closest('input,button,a'))return;
