@@ -1,4 +1,4 @@
-const CACHE_NAME = 'piremaxx-gestor-v62';
+const CACHE_NAME = 'piremaxx-gestor-v63';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -65,7 +65,7 @@ self.addEventListener('fetch', function (event) {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/')) return;
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/v/')) return;
 
   // Arquivo grande e versionado por query (?v=...): cache-first evita baixar 1,2 MB em toda visita
   if (url.pathname === '/vendas-importadas.js') {

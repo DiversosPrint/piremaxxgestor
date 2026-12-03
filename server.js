@@ -6,7 +6,7 @@ const crypto = require('crypto');
 
 const root = __dirname;
 const port = Number(process.env.PORT || 3000);
-const ASSET_VERSION = '62';
+const ASSET_VERSION = '63';
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -573,15 +573,16 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // ---- Short public link redirect (/v/:code?k=...) ----
+  // ---- Short public link handler (/v/:code?k=...) — uses 200 HTML replace so Service Workers never fail on 302 ----
   const shortSaleMatch = requested.match(/^\/v\/([^/]+)$/);
   if (shortSaleMatch && req.method === 'GET') {
     const codeParam = decodeURIComponent(shortSaleMatch[1] || '').trim();
     const qUrl = new URL(req.url || '/', 'http://localhost');
     const keyParam = String(qUrl.searchParams.get('k') || qUrl.searchParams.get('key') || '').trim();
     const target = '/venda-pdf.html?code=' + encodeURIComponent(codeParam) + (keyParam ? ('&key=' + encodeURIComponent(keyParam)) : '');
-    res.writeHead(302, { 'Location': target, 'Cache-Control': 'no-store' });
-    res.end();
+    const html = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Abrindo pedido...</title><script>location.replace(' + JSON.stringify(target) + ');</script><meta http-equiv="refresh" content="0;url=' + target.replace(/"/g, '&quot;') + '"></head><body style="font-family:sans-serif;padding:24px;color:#243746">Abrindo pedido...</body></html>';
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(html);
     return;
   }
 
