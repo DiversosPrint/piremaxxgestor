@@ -610,6 +610,41 @@ const server = http.createServer((req, res) => {
         sendJson(res, 404, { ok: false, error: 'Pedido não encontrado.' });
         return;
       }
+      const enrichedSale = Object.assign({}, sale);
+      if (enrichedSale.client && !enrichedSale.clientPhone && !enrichedSale.clientAddress) {
+        const rawClient = String(enrichedSale.client).trim();
+        const normClient = rawClient.toLowerCase();
+        const cleanClient = normClient.replace(/^\d+\s*[-–|]\s*/, '').replace(/\s*\|\s*\d+$/, '').trim();
+        const cMatch = rawClient.match(/^(\d+)\s*[-–|]/) || rawClient.match(/\|\s*(\d+)$/);
+        const targetCode = cMatch ? String(cMatch[1]).trim() : '';
+        const contactsPool = [
+          ...parseArr(db.piremaxx_contatos),
+          ...parseArr(db.piremaxx_fornecedores),
+          ...parseArr(db.piremaxx_clientes_compras)
+        ];
+        const hitC = contactsPool.find(x => {
+          if (!x || typeof x !== 'object') return false;
+          const xCode = String(x.codigo || x.code || '').trim();
+          if (targetCode && xCode && xCode === targetCode) return true;
+          const dados = x.dados && typeof x.dados === 'object' ? x.dados : {};
+          const names = [x.nome, x.name, x.fantasia, x.fantasy, dados['Nome'], dados['Nome fantasia']]
+            .map(v => String(v || '').trim().toLowerCase()).filter(Boolean);
+          return names.some(n => n === normClient || n === cleanClient || (cleanClient.length >= 4 && (n.includes(cleanClient) || cleanClient.includes(n))));
+        });
+        if (hitC) {
+          const dados = hitC.dados && typeof hitC.dados === 'object' ? hitC.dados : {};
+          const endObj = hitC.endereco && typeof hitC.endereco === 'object' ? hitC.endereco : {};
+          enrichedSale.clientPhone = String(hitC.telefone || hitC.celular || hitC.fones || hitC.phones || hitC.phone || dados['Telefone(s)'] || dados['Telefone'] || '').trim();
+          enrichedSale.clientEmail = String(hitC.email || dados['E-mail(s)'] || dados['E-mail'] || '').trim();
+          enrichedSale.clientAddress = String((typeof hitC.endereco === 'string' ? hitC.endereco : '') || endObj['Endereço'] || endObj.endereco || endObj.logradouro || hitC.address || hitC.logradouro || '').trim();
+          enrichedSale.clientNumber = String(hitC.numero || hitC.number || endObj['Número'] || endObj.numero || '').trim();
+          enrichedSale.clientComplement = String(hitC.complemento || hitC.complement || endObj['Complemento'] || endObj.complemento || '').trim();
+          enrichedSale.clientNeighborhood = String(hitC.bairro || hitC.neighborhood || endObj['Bairro'] || endObj.bairro || '').trim();
+          enrichedSale.clientCity = String(hitC.cidade || hitC.city || endObj['Cidade'] || endObj.cidade || '').trim();
+          enrichedSale.clientState = String(hitC.uf || hitC.estado || hitC.state || endObj['Estado'] || endObj.uf || '').trim();
+          enrichedSale.clientZip = String(hitC.cep || hitC.zip || endObj['CEP'] || endObj.cep || '').trim();
+        }
+      }
       const returnsList = parseArr(db.localReturns).filter(r =>
         String(r && r.saleCode || '').trim() === String(sale.code || '').trim() ||
         String(r && r.code || '').startsWith('DEV-' + String(sale.code || '').trim() + '-')
@@ -628,7 +663,7 @@ const server = http.createServer((req, res) => {
         }
       } catch (e) {}
       const logo = typeof db.piremaxx_logomarca_impressao === 'string' ? db.piremaxx_logomarca_impressao : '';
-      sendJson(res, 200, { ok: true, sale, returns: returnsList, printConfig, logo });
+      sendJson(res, 200, { ok: true, sale: enrichedSale, returns: returnsList, printConfig, logo });
     } catch (err) {
       sendJson(res, 500, { ok: false, error: 'Erro ao carregar pedido.' });
     }
