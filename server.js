@@ -696,13 +696,17 @@ const server = http.createServer((req, res) => {
     if (requested === '/api/next-protocol') {
       try {
         const db = readServerDB({ strict: true });
-        let max = Math.max(3477, Number.parseInt(String(db.lastProtocolCode || '0'), 10) || 0);
         const sales = parseArr(db.localSales);
+        let max = 0;
         sales.forEach(s => {
           const num = Number(s && s.code);
           if (!Number.isNaN(num) && num > max) max = num;
         });
-        const nextCode = String(max + 1);
+        const lastSaved = Number.parseInt(String(db.lastProtocolCode || '0'), 10) || 0;
+        if (sales.length > 0 && lastSaved > max && lastSaved <= max + 20) {
+          max = lastSaved;
+        }
+        const nextCode = String(max + 1).padStart(2, '0');
         db.lastProtocolCode = nextCode;
         writeServerDB(db);
         sendJson(res, 200, { ok: true, nextCode, maxCode: max });

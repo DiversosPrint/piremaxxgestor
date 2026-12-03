@@ -3441,6 +3441,12 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
           if (typeof window.reloadSalesFromStorage === 'function') {
             window.reloadSalesFromStorage();
           }
+          if (typeof window.refreshCatalogProducts === 'function') {
+            window.refreshCatalogProducts();
+          }
+          if (typeof window.renderProductsTable === 'function') {
+            window.renderProductsTable();
+          }
           if (typeof window.reloadCollectionsFromStorage === 'function') {
             window.reloadCollectionsFromStorage();
           }

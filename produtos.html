@@ -580,6 +580,7 @@
         localStorage.setItem('piremaxx_ajustes_estoque',JSON.stringify(saved));
         var local=[];try{local=JSON.parse(localStorage.getItem('localProducts')||'[]')}catch(e){}
         var uMap={};try{uMap=JSON.parse(localStorage.getItem('piremaxx_estoque_usados')||'{}')||{}}catch(e){}
+        var nowIso=new Date().toISOString();
         changes.forEach(function(change){
           var item=local.find(function(x){return String(x.code)===String(change.code)});
           if(pool==='used'){
@@ -589,14 +590,16 @@
             if(nKey)uMap[nKey]=change.newStock;
             if(item){
               item.usedStock=change.newStock;
+              item.updatedAt=nowIso;
             }else if(change.product){
-              local.unshift(Object.assign({},change.product,{usedStock:change.newStock}));
+              local.unshift(Object.assign({},change.product,{usedStock:change.newStock,updatedAt:nowIso}));
             }
           }else{
             if(item){
               item.stock=change.newStock;
+              item.updatedAt=nowIso;
             }else if(change.product){
-              local.unshift(Object.assign({},change.product,{stock:change.newStock}));
+              local.unshift(Object.assign({},change.product,{stock:change.newStock,updatedAt:nowIso}));
             }
           }
         });
