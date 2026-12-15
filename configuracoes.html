@@ -1458,6 +1458,9 @@ CEP: 21011-130</textarea>
 
       function saveUsers(list){
         localStorage.setItem('piremaxx_usuarios', JSON.stringify(list));
+        localStorage.setItem('piremaxx_permissoes_usuarios', JSON.stringify(list.map(function(u){
+          return {id:u.id, login:u.login, perfil:u.perfil, permissaoLabel:u.permissaoLabel, ativo:u.ativo !== false, permissoes:u.permissoes || {}};
+        })));
         // Se o usuário logado foi atualizado, sincroniza a sessão ativa
         try {
           var sess = JSON.parse(localStorage.getItem('piremaxx_sessao') || 'null');

@@ -652,6 +652,7 @@ function saveSale(){
     financial:financialData,
     source:(window.importedSales||[]).some(s=>String(s.code)===String(nextCode))?'userOverride':'local',
     createdAt:previousSale?.createdAt||new Date().toISOString(),
+    updatedAt:new Date().toISOString(),
     isPendingSync:!navigator.onLine
   };
 

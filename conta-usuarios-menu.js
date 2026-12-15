@@ -549,6 +549,15 @@
       }
     });
   }
+  function enforceModuleAccess(){
+    let sess=null;
+    try{sess=JSON.parse(localStorage.getItem('piremaxx_sessao')||'null')}catch(e){}
+    if(!sess||sess.perfil==='admin'||!sess.permissoes)return;
+    const required=path==='vendas.html'?'vendas':(path==='compras.html'?'compras':'');
+    if(required&&sess.permissoes[required]===false){
+      location.replace('index.html');
+    }
+  }
   function render(){
     if(sidebar.dataset.rendered!=='1'||!sidebar.querySelector('[data-menu-key="frota"]')){
       sidebar.innerHTML='<div class="brand"><strong>Piremaxx Gestor</strong><small>Plano profissional</small></div><nav>'+items.map(x=>'<a class="'+x[4]+' '+(x[0]===active?'active':'')+'" href="'+x[2]+'" data-menu-key="'+x[0]+'"'+(x[0]===active?' aria-current="page"':'')+'><img src="public/icons/'+x[3]+'" alt=""><b>'+x[1]+'</b></a>').join('')+'<a href="#" data-menu-key="suporte"><span>❔</span><b>Suporte online</b></a></nav>';
@@ -563,6 +572,7 @@
     applyBrandStyles();
     normalizeTopbar();
     applySessionPermissions();
+    enforceModuleAccess();
   }
   render();
   if(path==='clientes.html'){
@@ -2469,6 +2479,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
 // =========================================================================
 (function(){
   const SYNC_KEYS = [
+    'piremaxx_permissoes_usuarios',
     'piremaxx_contatos',
     'piremaxx_fornecedores',
     'deletedContactCodes',
@@ -2722,6 +2733,34 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
           if (k === 'deletedSaleCodes' || k === 'deletedSalesCodes') return;
           const localVal = origGetItem(k);
           const serverVal = serverDB[k];
+          if (k === 'piremaxx_permissoes_usuarios' && serverVal) {
+            try {
+              const remotePerms = JSON.parse(serverVal || '[]');
+              const users = JSON.parse(origGetItem('piremaxx_usuarios') || '[]');
+              if (Array.isArray(remotePerms) && Array.isArray(users)) {
+                let changed = false;
+                remotePerms.forEach(function(remote) {
+                  const user = users.find(function(u) {
+                    return String(u.id || '') === String(remote.id || '') ||
+                      String(u.login || '').toLowerCase() === String(remote.login || '').toLowerCase();
+                  });
+                  if (!user) return;
+                  ['perfil', 'permissaoLabel', 'ativo', 'permissoes'].forEach(function(field) {
+                    if (remote[field] !== undefined && JSON.stringify(user[field]) !== JSON.stringify(remote[field])) {
+                      user[field] = remote[field];
+                      changed = true;
+                    }
+                  });
+                });
+                if (changed) {
+                  origSetItem('piremaxx_usuarios', JSON.stringify(users));
+                  updatedAny = true;
+                }
+              }
+              if (localVal !== serverVal) origSetItem(k, serverVal);
+            } catch (e) {}
+            return;
+          }
           if (k === 'localSales' && serverVal) {
             try {
               const srvSales = JSON.parse(serverVal || '[]');
@@ -2733,7 +2772,18 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
               });
               (Array.isArray(locSales) ? locSales : []).forEach(function(s) {
                 const c = String(s.code || '').trim();
-                if (c && !activeDeletedSales.has(c)) map.set(c, s);
+                if (!c || activeDeletedSales.has(c)) return;
+                const serverSale = map.get(c);
+                if (!serverSale) {
+                  map.set(c, s);
+                  return;
+                }
+                // O navegador pode ter uma cópia antiga do registro. O servidor
+                // é a fonte de verdade, exceto quando a cópia local foi alterada
+                // offline ou possui uma data de alteração comprovadamente maior.
+                const localTime = Date.parse(s.updatedAt || s.createdAt || '') || 0;
+                const serverTime = Date.parse(serverSale.updatedAt || serverSale.createdAt || '') || 0;
+                if (s.isPendingSync === true || localTime > serverTime) map.set(c, s);
               });
               const finalSales = Array.from(map.values()).sort(function(a, b) {
                 return (Number(b.code) || 0) - (Number(a.code) || 0);
@@ -2746,6 +2796,39 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
               if (serverVal !== finalStr) {
                 toPush['localSales'] = finalStr;
               }
+            } catch (e) {}
+            return;
+          }
+          if (k === 'piremaxx_compras' && serverVal) {
+            try {
+              const srvPurchases = JSON.parse(serverVal || '[]');
+              const locPurchases = JSON.parse(localVal || '[]');
+              const map = new Map();
+              (Array.isArray(srvPurchases) ? srvPurchases : []).forEach(function(p) {
+                const c = String(p.code || '').trim();
+                if (c) map.set(c, p);
+              });
+              (Array.isArray(locPurchases) ? locPurchases : []).forEach(function(p) {
+                const c = String(p.code || '').trim();
+                if (!c) return;
+                const serverPurchase = map.get(c);
+                if (!serverPurchase) {
+                  map.set(c, p);
+                  return;
+                }
+                const localTime = Date.parse(p.updatedAt || p.createdAt || '') || 0;
+                const serverTime = Date.parse(serverPurchase.updatedAt || serverPurchase.createdAt || '') || 0;
+                if (p.isPendingSync === true || localTime > serverTime) map.set(c, p);
+              });
+              const finalPurchases = Array.from(map.values()).sort(function(a, b) {
+                return (Number(b.code) || 0) - (Number(a.code) || 0);
+              });
+              const finalStr = JSON.stringify(finalPurchases);
+              if (localVal !== finalStr) {
+                origSetItem('piremaxx_compras', finalStr);
+                updatedAny = true;
+              }
+              if (serverVal !== finalStr) toPush['piremaxx_compras'] = finalStr;
             } catch (e) {}
             return;
           }

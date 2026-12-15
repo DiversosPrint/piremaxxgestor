@@ -871,7 +871,9 @@ document.addEventListener('DOMContentLoaded',function(){
       total:total.toLocaleString('pt-BR',{minimumFractionDigits:2}),
       totalQty:totalQtySum,
       items:items,
-      installments:installments
+      installments:installments,
+      updatedAt:new Date().toISOString(),
+      isPendingSync:!navigator.onLine
     };
     const index=list.findIndex(function(x){return String(x.code)===String(record.code)});
     if(index>=0)list[index]=record;else list.unshift(record);
