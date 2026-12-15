@@ -1,5 +1,5 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gestão Piremaxx - Relatórios</title><link rel="stylesheet" href="styles.css"><style>
-.reports-page{min-height:100vh;background:#f2f3f4}.reports-title{height:49px;background:#5e7d89;color:#fff;padding:11px;font-size:16px;display:flex;justify-content:space-between;align-items:center}.reports-title button{border:0;color:#fff;padding:9px 14px;border-radius:3px;margin-left:8px;font-weight:bold}.reports-title .tutorial{background:#f6b33f}.reports-title .new{background:#00d982}.reports-content{display:grid;grid-template-columns:382px 1fr;gap:20px;padding:14px 24px;background:#fff;min-height:calc(100vh - 98px)}.report-left{width:382px}.report-search,.report-card,.report-options{background:#eee;border:1px solid #e1e1e1;border-radius:4px;padding:12px;margin-bottom:20px}.report-search label{display:block;margin-bottom:8px;color:#68757b}.report-search-row{display:flex}.report-search input{height:34px;flex:1;border:1px solid #ccd4d7;padding:0 10px;background:#fff}.report-search button{width:38px;height:34px;margin-left:10px;border:1px solid #ccd4d7;background:#fff;font-weight:bold;color:#344750}.report-card{padding:12px}.report-card h3{margin:0;background:#a7354c;color:#fff;padding:13px 15px;font-size:15px}.report-card p{background:#fff;margin:0;padding:25px 20px 28px;line-height:20px;color:#76848b}.report-options{padding:12px}.report-options-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;color:#657681}.report-options-head a{color:#5c8594;text-decoration:none}.report-option{height:45px;border:0;width:100%;color:#fff;text-align:left;padding:0 17px;font-size:15px;font-weight:bold;margin-bottom:5px;cursor:pointer}.report-option.finance{background:#42bf78}.report-option.sales{background:#269b98}.report-option.purchases{background:#278fb5}.report-option.contacts{background:#62a0ed}.report-option.products{background:#17a89e}.report-option.fiscal{background:#a33591}.report-option.general{background:#0aa6d1}.report-option:hover{filter:brightness(.94)}.report-main{display:flex;align-items:flex-start;justify-content:center;padding-top:52px;color:#879198;font-size:18px;text-align:center}.report-main p{margin:0}.report-category-list{display:none;background:#fff;border:1px solid #ddd;padding:8px 12px;margin-bottom:5px}.report-category-list button{display:block;border:0;background:transparent;color:#507180;padding:7px;text-align:left;width:100%;cursor:pointer}.report-category-list button:hover{background:#eaf3f5}.report-option.open+.report-category-list{display:block}@media(max-width:850px){.reports-content{grid-template-columns:1fr}.report-left{width:100%}.report-main{padding-top:15px}}
+.reports-page{min-height:100vh;background:#f2f3f4}.reports-title{height:49px;background:#5e7d89;color:#fff;padding:11px;font-size:16px;display:flex;justify-content:space-between;align-items:center}.reports-title button{border:0;color:#fff;padding:9px 14px;border-radius:3px;margin-left:8px;font-weight:bold}.reports-content{display:grid;grid-template-columns:360px 1fr;gap:20px;padding:14px 24px;background:#fff;min-height:calc(100vh - 98px)}.report-left{width:360px}.report-search,.report-card,.report-options{background:#eee;border:1px solid #e1e1e1;border-radius:4px;padding:12px;margin-bottom:16px}.report-search label{display:block;margin-bottom:8px;color:#68757b}.report-search-row{display:flex}.report-search input{height:34px;flex:1;border:1px solid #ccd4d7;padding:0 10px;background:#fff}.report-search button{width:38px;height:34px;margin-left:8px;border:1px solid #ccd4d7;background:#fff;font-weight:bold;color:#344750;cursor:pointer}.report-card h3{margin:0;background:#a7354c;color:#fff;padding:11px 14px;font-size:14px}.report-card .fav-body{background:#fff;margin:0;padding:14px;line-height:1.5;color:#76848b;font-size:12px}.report-card .fav-item{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px dashed #e1e5e8}.report-card .fav-item button{border:0;background:transparent;color:#17366f;cursor:pointer;text-align:left;font-size:12px;font-weight:600}.report-options-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;color:#657681}.report-options-head a{color:#5c8594;text-decoration:none}.report-option{height:42px;border:0;width:100%;color:#fff;text-align:left;padding:0 15px;font-size:14px;font-weight:bold;margin-bottom:5px;cursor:pointer}.report-option.finance{background:#42bf78}.report-option.sales{background:#269b98}.report-option.purchases{background:#278fb5}.report-option.contacts{background:#62a0ed}.report-option.products{background:#17a89e}.report-option.fiscal{background:#a33591}.report-option.general{background:#0aa6d1}.report-option:hover{filter:brightness(.94)}.report-category-list{display:none;background:#fff;border:1px solid #ddd;padding:6px 10px;margin-bottom:6px}.report-option.open+.report-category-list{display:block}.report-item-row{display:flex;align-items:center;border-bottom:1px dashed #d5dde0}.report-item-row:last-child{border-bottom:0}.report-fav-toggle{border:0;background:transparent;color:#18a9a7;font-size:17px;cursor:pointer;padding:4px 6px;line-height:1}.report-fav-toggle.is-fav{color:#f59e0b}.report-run-btn{flex:1;border:0;background:transparent;color:#507180;padding:7px 4px;text-align:left;cursor:pointer;font-size:12.5px}.report-run-btn:hover,.report-run-btn.active{background:#eaf3f5;color:#132e68;font-weight:700}.report-main{background:#f8fafb;border:1px solid #dfe6ea;border-radius:4px;padding:20px;color:#344e5c;min-height:460px}.report-empty{padding:48px 16px;text-align:center;color:#7a8d96;font-size:16px}.report-viewer-head{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;border-bottom:2px solid #132e68;padding-bottom:12px;margin-bottom:16px}.report-viewer-head h2{margin:0;color:#132e68;font-size:18px}.report-viewer-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.report-viewer-actions input[type=month]{height:32px;border:1px solid #c5d1d8;border-radius:3px;padding:0 8px}.report-viewer-actions button{height:32px;padding:0 12px;border:0;border-radius:3px;cursor:pointer;font-weight:700;font-size:12px;color:#fff;background:#132e68}.report-viewer-actions button.csv{background:#209c99}.report-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:16px}.report-kpi{background:#fff;border:1px solid #d9e2e7;border-radius:4px;padding:10px 12px}.report-kpi small{display:block;color:#687b86;font-size:11px;margin-bottom:4px}.report-kpi strong{font-size:16px;color:#132e68}.report-table-wrap{overflow:auto;background:#fff;border:1px solid #d9e2e7;border-radius:4px}.report-table{width:100%;border-collapse:collapse;font-size:12px}.report-table th{background:#132e68;color:#fff;text-align:left;padding:9px 10px;white-space:nowrap}.report-table td{padding:8px 10px;border-bottom:1px solid #e7edf0;color:#334e5b}.report-table tr:nth-child(even) td{background:#f7fafb}@media(max-width:900px){.reports-content{grid-template-columns:1fr}.report-left{width:100%}}@media print{body>*{display:none!important}.report-print-only{display:block!important}}
 </style><link rel="stylesheet" href="mobile.css">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#5e7d89">
@@ -8,8 +8,330 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="public/apple-touch-icon.png">
 <script src="pwa.js" defer></script>
-</head><body class="standard-layout reports-page"><aside class="sidebar"><div class="brand"><strong>Piremaxx Gestor</strong><small>Plano profissional</small></div><nav><a href="index.html"><img class="side-icon" src="public/icons/icons8-home-48.png"><b>Indicadores</b></a><a href="index.html"><img class="side-icon" src="public/icons/icons8-financial-64.png"><b>Financeiro</b></a><a href="vendas.html"><img class="side-icon" src="public/icons/icons8-buy-for-cash-48.png"><b>Vendas</b></a><a href="compras.html"><img class="side-icon" src="public/icons/icons8-buy-48.png"><b>Compras</b></a><a href="clientes.html"><img class="side-icon" src="public/icons/icons8-budget-48.png"><b>Clientes</b></a><a href="produtos.html"><img class="side-icon" src="public/icons/icons8-product-48.png"><b>Produtos</b></a><a><img class="side-icon" src="public/icons/icons8-boleto-bancário-48.png"><b>Boletos</b></a><a><img class="side-icon" src="public/icons/icons8-billing-32.png"><b>Cobranças</b></a><a><img class="side-icon" src="public/icons/icons8-pix-48.png"><b>Pix</b></a><a><img class="side-icon" src="public/icons/icons8-fiscal-50.png"><b>NF-e / Fiscal</b></a><a class="active" href="relatorios.html"><img class="side-icon" src="public/icons/icons8-business-report-94.png"><b>Relatórios</b></a><a><img class="side-icon" src="public/icons/icons8-settings-48.png"><b>Configurações</b></a><a>❔ <b>Suporte online</b></a></nav></aside><main><header class="topbar"><div class="brand-mini"><strong>Piremaxx Gestor</strong><small>Plano profissional</small></div><div class="search">Digite sua busca <button>⌕</button></div><div class="user">ODIMAN COSTA<br><small>DNFX - COMERCIO DE PNEUS ◉</small></div></header><div class="reports-title"><span>Relatórios</span></div><section class="reports-content"><aside class="report-left"><div class="report-search"><label for="reportSearch">Buscar relatório</label><div class="report-search-row"><input id="reportSearch"><button id="clearReportSearch">×</button></div></div><div class="report-card"><h3>★ &nbsp; Favoritos</h3><p>Nenhum favorito adicionado.<br>Para adicionar, clique no icone ☆ ao lado do nome do relatório.</p></div><div class="report-options"><div class="report-options-head"><b>OPÇÕES:</b><a href="#" id="showAllReports">Mostrar todos</a></div><button class="report-option finance">$ &nbsp; Financeiro</button><div class="report-category-list"><button>Contas a receber</button><button>Contas a pagar</button></div><button class="report-option sales">▰ &nbsp; Vendas</button><div class="report-category-list"><button>Vendas por período</button><button>Orçamentos</button></div><button class="report-option purchases">▣ &nbsp; Compras</button><div class="report-category-list"><button>Compras por período</button><button>Fornecedores</button></div><button class="report-option contacts">♣ &nbsp; Contatos</button><div class="report-category-list"><button>Clientes</button><button>Fornecedores</button></div><button class="report-option products">♣ &nbsp; Produtos</button><div class="report-category-list"><button>Produtos cadastrados</button><button>Estoque</button></div><button class="report-option fiscal">▧ &nbsp; Fiscal</button><div class="report-category-list"><button>Documentos fiscais</button></div><button class="report-option general">⚙ &nbsp; Geral</button><div class="report-category-list"><button>Atividades do sistema</button></div></div></aside><section class="report-main"><p id="reportMessage">Escolha no menu de opções, o tipo de relatório que você deseja.</p></section></section></main><script>
-document.querySelectorAll('.report-option').forEach(function(btn){btn.addEventListener('click',function(){this.classList.toggle('open')})});document.getElementById('clearReportSearch').onclick=function(){document.getElementById('reportSearch').value='';document.querySelectorAll('.report-option').forEach(function(x){x.style.display=''})};document.getElementById('reportSearch').oninput=function(){var q=this.value.toLowerCase();document.querySelectorAll('.report-option').forEach(function(x){x.style.display=!q||x.textContent.toLowerCase().includes(q)?'':'none'})};document.getElementById('showAllReports').onclick=function(e){e.preventDefault();document.querySelectorAll('.report-option').forEach(function(x){x.style.display='';x.classList.add('open')})};
-</script><style>.report-option.products{min-height:45px!important;height:45px!important}.report-category-list button{border-bottom:1px dashed #c9c9c9}.report-category-list button:before{content:'☆';color:#18a9a7;font-size:17px;margin-right:8px;vertical-align:-1px}</style><script>
-(function(){var lists=[['Extrato financeiro','Fluxo de caixa periódico','Fluxo financeiro','DRE','Fluxo futuro','Fluxo futuro detalhado','Lançamentos cancelados','Financeiro personalizado','Financeiro por vendedor','Financeiro por formas pgto','Comissões por financeiro','Comissões por recorrência','Custos das cobranças','Conciliação bancária','Recorrências','Boletos','Recebimentos por cliente'],['Vendas detalhadas','Detalhes dos produtos vendidos','Comissões de vendas','ABC de produtos vendidos','ABC de vendas por cliente','ABC de vendas por vendedor','Vendas por tipo de documento','Vendas sem valores','Vendas por categoria ou NCM','Resumo de vendas'],['Compras detalhadas','Sugestão de compra','Detalhes dos produtos comprados','ABC dos produtos comprados'],['Histórico de um contato','Personalizado de contatos','Comemorações do mês','Inatividade de clientes','Contatos duplicados'],['Estoque mínimo','Estoque em data específica','Estoque histórico por produto','Movimentação de um produto','Produtos por fornecedor','Produtos duplicados','Personalizado de produtos','Produtos com foto','Produtos sem vendas','Ajuste de estoque','Movimentação de estoque'],['Impostos NFSe','Resumo das NFe','Totais por período NFe'],['Registro de eventos','Registro de acessos','Atividades incomuns','Palavras-chave']];document.querySelectorAll('.report-category-list').forEach(function(list,index){if(!lists[index])return;list.innerHTML=lists[index].map(function(name){return '<button type="button">'+name+'</button>'}).join('')})})();
-</script><script src="menu-lateral.js?v=layout-fixed"></script></body></html>
+</head><body class="standard-layout reports-page"><aside class="sidebar"><div class="brand"><strong>Piremaxx Gestor</strong><small>Plano profissional</small></div><nav></nav></aside><main><header class="topbar"><div class="brand-mini"><strong>Piremaxx Gestor</strong><small>Plano profissional</small></div><div class="search">Digite sua busca <button>⌕</button></div><div class="user">ODIMAN COSTA<br><small>DNFX - COMERCIO DE PNEUS ◉</small></div></header><div class="reports-title"><span>Relatórios</span></div><section class="reports-content"><aside class="report-left"><div class="report-search"><label for="reportSearch">Buscar relatório</label><div class="report-search-row"><input id="reportSearch" placeholder="Digite o nome do relatório..."><button type="button" id="clearReportSearch">×</button></div></div><div class="report-card"><h3>★ &nbsp; Favoritos</h3><div class="fav-body" id="reportFavoritesBody">Nenhum favorito adicionado.<br>Para adicionar, clique no ícone ☆ ao lado do nome do relatório.</div></div><div class="report-options"><div class="report-options-head"><b>OPÇÕES:</b><a href="#" id="showAllReports">Mostrar todos</a></div><button type="button" class="report-option finance" data-cat="finance">$ &nbsp; Financeiro</button><div class="report-category-list" data-cat-list="finance"></div><button type="button" class="report-option sales" data-cat="sales">▰ &nbsp; Vendas</button><div class="report-category-list" data-cat-list="sales"></div><button type="button" class="report-option purchases" data-cat="purchases">▣ &nbsp; Compras</button><div class="report-category-list" data-cat-list="purchases"></div><button type="button" class="report-option contacts" data-cat="contacts">♣ &nbsp; Contatos</button><div class="report-category-list" data-cat-list="contacts"></div><button type="button" class="report-option products" data-cat="products">♣ &nbsp; Produtos</button><div class="report-category-list" data-cat-list="products"></div><button type="button" class="report-option fiscal" data-cat="fiscal">▧ &nbsp; Fiscal</button><div class="report-category-list" data-cat-list="fiscal"></div><button type="button" class="report-option general" data-cat="general">⚙ &nbsp; Geral</button><div class="report-category-list" data-cat-list="general"></div></div></aside><section class="report-main" id="reportViewer"><div class="report-empty">Escolha no menu de opções o relatório que deseja gerar.</div></section></section></main>
+<script src="vendas-importadas.js?v=planilhas-20261202"></script>
+<script src="menu-lateral.js?v=62"></script>
+<script>
+(function(){
+  var CATEGORIES = [
+    { key: 'finance', items: ['Extrato financeiro','Fluxo de caixa periódico','Fluxo financeiro','DRE','Fluxo futuro','Fluxo futuro detalhado','Lançamentos cancelados','Financeiro personalizado','Financeiro por vendedor','Financeiro por formas pgto','Comissões por financeiro','Comissões por recorrência','Custos das cobranças','Conciliação bancária','Recorrências','Boletos','Recebimentos por cliente'] },
+    { key: 'sales', items: ['Vendas detalhadas','Detalhes dos produtos vendidos','Comissões de vendas','ABC de produtos vendidos','ABC de vendas por cliente','ABC de vendas por vendedor','Vendas por tipo de documento','Vendas sem valores','Vendas por categoria ou NCM','Resumo de vendas'] },
+    { key: 'purchases', items: ['Compras detalhadas','Sugestão de compra','Detalhes dos produtos comprados','ABC dos produtos comprados'] },
+    { key: 'contacts', items: ['Histórico de um contato','Personalizado de contatos','Comemorações do mês','Inatividade de clientes','Contatos duplicados'] },
+    { key: 'products', items: ['Estoque mínimo','Estoque em data específica','Estoque histórico por produto','Movimentação de um produto','Produtos por fornecedor','Produtos duplicados','Personalizado de produtos','Produtos com foto','Produtos sem vendas','Ajuste de estoque','Movimentação de estoque'] },
+    { key: 'fiscal', items: ['Impostos NFSe','Resumo das NFe','Totais por período NFe'] },
+    { key: 'general', items: ['Registro de eventos','Registro de acessos','Atividades incomuns','Palavras-chave'] }
+  ];
+
+  var FAV_KEY = 'piremaxx_report_favorites';
+  var activeReport = null;
+  var activeMonth = '';
+
+  function esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function money(v){ return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
+  function parseMoney(v){
+    if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+    var s = String(v == null ? '0' : v).trim().replace(/[R$\s]/g,'');
+    if (s.includes(',') && s.includes('.')) s = s.replace(/\./g,'').replace(',','.');
+    else if (s.includes(',')) s = s.replace(',','.');
+    return Number(s) || 0;
+  }
+  function readJson(k, fb){ try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v != null ? v : fb; } catch(e){ return fb; } }
+  function isoMonth(dateStr){
+    var s = String(dateStr || '').trim();
+    var m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+    if (m) return m[3] + '-' + m[2];
+    m = s.match(/^(\d{4})-(\d{2})/);
+    return m ? (m[1] + '-' + m[2]) : '';
+  }
+  function fmtDate(d){
+    var s = String(d || '').trim();
+    var m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? (m[3] + '/' + m[2] + '/' + m[1]) : (s || '-');
+  }
+
+  function getFavorites(){ var f = readJson(FAV_KEY, []); return Array.isArray(f) ? f : []; }
+  function toggleFavorite(cat, name){
+    var id = cat + '::' + name;
+    var favs = getFavorites();
+    var idx = favs.indexOf(id);
+    if (idx >= 0) favs.splice(idx, 1); else favs.push(id);
+    localStorage.setItem(FAV_KEY, JSON.stringify(favs));
+    renderLists();
+    renderFavorites();
+  }
+
+  function renderFavorites(){
+    var el = document.getElementById('reportFavoritesBody');
+    var favs = getFavorites();
+    if (!favs.length){
+      el.innerHTML = 'Nenhum favorito adicionado.<br>Para adicionar, clique no ícone ☆ ao lado do nome do relatório.';
+      return;
+    }
+    el.innerHTML = favs.map(function(id){
+      var parts = id.split('::');
+      return '<div class="fav-item"><button type="button" data-fav-run="' + esc(id) + '">★ ' + esc(parts[1] || id) + '</button><button type="button" data-fav-rm="' + esc(id) + '" title="Remover">✕</button></div>';
+    }).join('');
+  }
+
+  function loadSystemData(){
+    var delSales = new Set(readJson('deletedSaleCodes', []).map(String));
+    var sales = readJson('localSales', []).filter(function(s){ return s && !delSales.has(String(s.code)); });
+    var delRec = new Set(readJson('deletedReceivableCodes', []).map(String));
+    var receivables = readJson('piremaxx_contas_receber', []).filter(function(r){ return r && !delRec.has(String(r.id || r.code || '')); });
+    var delPay = new Set(readJson('deletedPayableCodes', []).map(String));
+    var payables = readJson('piremaxx_contas_pagar', []).filter(function(p){ return p && !delPay.has(String(p.id || p.code || '')); });
+    var purchases = readJson('piremaxx_compras', []);
+    var delContacts = new Set(readJson('deletedContactCodes', []).map(String));
+    var localContacts = readJson('piremaxx_contatos', []);
+    var importedContacts = (window.importedContacts || []).map(function(c){ return { id: String(c.code), nome: c.name, tipos: ['cliente'], telefone: c.phones || '', cidade: c.city || '', uf: c.state || '' }; });
+    var contacts = localContacts.concat(importedContacts.filter(function(x){ return !localContacts.some(function(y){ return String(y.id) === String(x.id); }); })).filter(function(c){ return !delContacts.has(String(c.id || '')) && !delContacts.has(String(c.nome || '')); });
+    var delProds = new Set(readJson('deletedProductCodes', []).map(String));
+    var localProds = readJson('localProducts', []);
+    var importedProds = (window.cloneData && window.cloneData.products) || window.importedProducts || [];
+    var products = localProds.concat(importedProds.filter(function(x){ return !localProds.some(function(y){ return String(y.code) === String(x.code); }); })).filter(function(p){ return p && !delProds.has(String(p.code)); });
+    var adjustments = readJson('piremaxx_ajustes_estoque', []);
+    var audit = readJson('piremaxx_auditoria', []);
+    var recurrences = readJson('piremaxx_recorrencias', []);
+    var conciliations = readJson('piremaxx_conciliacoes', []);
+    return { sales: sales, receivables: receivables, payables: payables, purchases: purchases, contacts: contacts, products: products, adjustments: adjustments, audit: audit, recurrences: recurrences, conciliations: conciliations };
+  }
+
+  function buildReportDataset(cat, title){
+    var d = loadSystemData();
+    var mFilter = function(dateVal){ return !activeMonth || isoMonth(dateVal) === activeMonth; };
+    var headers = [], rows = [], kpis = [];
+
+    if (cat === 'finance') {
+      if (title === 'Recorrências') {
+        headers = ['Código','Descrição','Contato','Periodicidade','Próx. Venc.','Valor'];
+        rows = d.recurrences.map(function(x){ return [x.id||'-', x.description||'-', x.contact||'-', x.period||'-', fmtDate(x.startDate||x.date), money(x.value)]; });
+        kpis = [{ l: 'Recorrências ativas', v: String(rows.length) }];
+      } else if (title === 'Conciliação bancária') {
+        headers = ['Código','Arquivo','Conta','Data','Status'];
+        rows = d.conciliations.map(function(x){ return [x.id||'-', x.file||'-', x.account||'-', fmtDate(x.date), x.status||'Importado']; });
+        kpis = [{ l: 'Conciliações', v: String(rows.length) }];
+      } else {
+        var recs = d.receivables.filter(function(r){ return mFilter(r.date || r.dueDate); });
+        var pays = d.payables.filter(function(p){ return mFilter(p.date || p.dueDate); });
+        var totRec = recs.reduce(function(s,x){ return s + parseMoney(x.value || x.amount); }, 0);
+        var totPay = pays.reduce(function(s,x){ return s + parseMoney(x.value || x.amount); }, 0);
+        if (title === 'Recebimentos por cliente' || title === 'Financeiro por formas pgto') {
+          var grp = {};
+          recs.forEach(function(r){
+            var k = title === 'Recebimentos por cliente' ? (r.client || r.contact || 'Sem cliente') : (r.method || 'Não informado');
+            if (!grp[k]) grp[k] = { count: 0, total: 0 };
+            grp[k].count++; grp[k].total += parseMoney(r.value || r.amount);
+          });
+          headers = [title === 'Recebimentos por cliente' ? 'Cliente' : 'Forma de pagamento','Lançamentos','Total'];
+          rows = Object.keys(grp).sort(function(a,b){ return grp[b].total - grp[a].total; }).map(function(k){ return [k, String(grp[k].count), money(grp[k].total)]; });
+        } else {
+          headers = ['Tipo','Cód','Descrição','Contato','Vencimento','Status','Valor'];
+          rows = recs.map(function(r){ return ['Receber', r.id||r.code||'-', r.description||'-', r.client||r.contact||'-', fmtDate(r.dueDate||r.date), r.status||'A receber', money(parseMoney(r.value||r.amount))]; })
+            .concat(pays.map(function(p){ return ['Pagar', p.id||p.code||'-', p.description||'-', p.contact||p.client||'-', fmtDate(p.dueDate||p.date), p.status||'Aberta', money(parseMoney(p.value||p.amount))]; }));
+        }
+        kpis = [
+          { l: 'Total a Receber / Recebido', v: money(totRec) },
+          { l: 'Total a Pagar / Pago', v: money(totPay) },
+          { l: 'Saldo Líquido', v: money(totRec - totPay) }
+        ];
+      }
+    } else if (cat === 'sales') {
+      var sList = d.sales.filter(function(s){ return mFilter(s.date); });
+      var sTotal = sList.reduce(function(s,x){ return s + parseMoney(x.total); }, 0);
+      if (title.includes('cliente') || title.includes('vendedor')) {
+        var byClient = title.includes('cliente');
+        var mapS = {};
+        sList.forEach(function(s){
+          var k = byClient ? (s.client || 'Consumidor Final') : (s.vendor || 'Sem vendedor');
+          if (!mapS[k]) mapS[k] = { count: 0, total: 0 };
+          mapS[k].count++; mapS[k].total += parseMoney(s.total);
+        });
+        headers = [byClient ? 'Cliente' : 'Vendedor','Qtd. Vendas','Total Faturado'];
+        rows = Object.keys(mapS).sort(function(a,b){ return mapS[b].total - mapS[a].total; }).map(function(k){ return [k, String(mapS[k].count), money(mapS[k].total)]; });
+      } else if (title.includes('produtos')) {
+        var mapP = {};
+        sList.forEach(function(s){
+          (Array.isArray(s.items) ? s.items : []).forEach(function(it){
+            var k = it.name || 'Produto';
+            if (!mapP[k]) mapP[k] = { qty: 0, total: 0 };
+            mapP[k].qty += Number(it.qty) || 0;
+            mapP[k].total += (Number(it.price) || 0) * (Number(it.qty) || 0);
+          });
+        });
+        headers = ['Produto','Qtd. Vendida','Total Faturado'];
+        rows = Object.keys(mapP).sort(function(a,b){ return mapP[b].total - mapP[a].total; }).map(function(k){ return [k, String(mapP[k].qty), money(mapP[k].total)]; });
+      } else {
+        headers = title === 'Vendas sem valores'
+          ? ['Protocolo','Cliente','Vendedor','Data','Tipo','Qtd. Itens']
+          : ['Protocolo','Cliente','Vendedor','Data','Tipo','Total'];
+        rows = sList.map(function(s){
+          return title === 'Vendas sem valores'
+            ? [s.code, s.client||'-', s.vendor||'-', fmtDate(s.date), s.type||'Venda', String(s.totalQty || (Array.isArray(s.items)?s.items.length:0))]
+            : [s.code, s.client||'-', s.vendor||'-', fmtDate(s.date), s.type||'Venda', money(parseMoney(s.total))];
+        });
+      }
+      kpis = [
+        { l: 'Registros', v: String(sList.length) },
+        { l: 'Faturamento Total', v: money(sTotal) },
+        { l: 'Ticket Médio', v: money(sList.length ? sTotal / sList.length : 0) }
+      ];
+    } else if (cat === 'purchases') {
+      var pList = d.purchases.filter(function(p){ return mFilter(p.date); });
+      var pTotal = pList.reduce(function(s,x){ return s + parseMoney(x.total); }, 0);
+      if (title === 'Sugestão de compra') {
+        var low = d.products.filter(function(p){ return (Number(p.stock)||0) <= (Number(p.minStock)||5); });
+        headers = ['Cód','Produto','Estoque Atual','Estoque Mín.','Custo Unit.'];
+        rows = low.map(function(p){ return [p.code||'-', p.name||'-', String(p.stock||0), String(p.minStock||0), money(p.cost)]; });
+        kpis = [{ l: 'Produtos abaixo do mínimo', v: String(low.length) }];
+      } else {
+        headers = ['Protocolo','Fornecedor','Comprador','Data','Situação','Total'];
+        rows = pList.map(function(p){ return [p.code||'-', p.supplier||'-', p.buyer||'-', fmtDate(p.date), p.status||'Em aberto', money(parseMoney(p.total))]; });
+        kpis = [{ l: 'Compras listadas', v: String(pList.length) }, { l: 'Total de Compras', v: money(pTotal) }];
+      }
+    } else if (cat === 'contacts') {
+      var cList = d.contacts;
+      if (title === 'Contatos duplicados') {
+        var seenC = {}, dups = [];
+        cList.forEach(function(c){
+          var k = String(c.nome || '').trim().toLowerCase();
+          if (seenC[k]) dups.push(c); else seenC[k] = true;
+        });
+        cList = dups;
+      }
+      headers = ['Cód','Nome / Razão Social','Tipo','Telefone','Cidade / UF'];
+      rows = cList.slice(0, 300).map(function(c){ return [c.id||'-', c.nome||'-', (Array.isArray(c.tipos)?c.tipos.join(', '):(c.tipo||'cliente')), c.telefone||'-', (c.cidade||'') + (c.uf ? '/' + c.uf : '')]; });
+      kpis = [{ l: 'Contatos encontrados', v: String(cList.length) }];
+    } else if (cat === 'products') {
+      if (title === 'Ajuste de estoque' || title === 'Movimentação de estoque') {
+        var adj = d.adjustments.filter(function(a){ return mFilter(a.date); });
+        headers = ['Cód','Motivo','Contato','Observações','Data'];
+        rows = adj.map(function(a){ return [String(a.id||'').slice(-5), a.reason||'-', a.contact||'-', a.notes||'-', fmtDate(a.date)]; });
+        kpis = [{ l: 'Ajustes registrados', v: String(adj.length) }];
+      } else {
+        var prodList = d.products;
+        if (title === 'Estoque mínimo') prodList = prodList.filter(function(p){ return (Number(p.stock)||0) <= (Number(p.minStock)||5); });
+        else if (title === 'Produtos com foto') prodList = prodList.filter(function(p){ return Array.isArray(p.photos) && p.photos.length > 0; });
+        headers = ['Cód','Produto','Categoria','Preço Venda','Estoque Principal'];
+        rows = prodList.map(function(p){ return [p.code||'-', p.name||'-', p.category||'-', money(p.price), String(p.stock ?? 0)]; });
+        kpis = [{ l: 'Produtos listados', v: String(prodList.length) }, { l: 'Unidades em estoque', v: String(prodList.reduce(function(s,p){ return s + Math.max(0, Number(p.stock)||0); }, 0)) }];
+      }
+    } else if (cat === 'fiscal') {
+      var fSales = d.sales.filter(function(s){ return mFilter(s.date) && s.type !== 'Orçamento'; });
+      var fTotal = fSales.reduce(function(s,x){ return s + parseMoney(x.total); }, 0);
+      var cfg = readJson('piremaxx_config_geral', {});
+      var aliq = parseMoney(cfg.aliquotaSimples || '4,00');
+      headers = ['Protocolo','Cliente','Data','Tipo','Base de Cálculo','Imposto Est. (' + aliq + '%)'];
+      rows = fSales.map(function(s){ var v = parseMoney(s.total); return [s.code, s.client||'-', fmtDate(s.date), s.type||'Venda', money(v), money(v * aliq / 100)]; });
+      kpis = [{ l: 'Base Tributável', v: money(fTotal) }, { l: 'Imposto Estimado (' + aliq + '%)', v: money(fTotal * aliq / 100) }];
+    } else {
+      var aud = d.audit;
+      if (title === 'Registro de acessos') aud = aud.filter(function(a){ return String(a.module||'').toLowerCase().includes('segur') || String(a.action||'').toLowerCase().includes('login'); });
+      headers = ['Data/Hora','Usuário','Módulo','Ação','Detalhes'];
+      rows = aud.map(function(a){ return [a.dateStr||'-', a.user||'-', a.module||'-', a.action||'-', a.detail||'-']; });
+      kpis = [{ l: 'Eventos registrados', v: String(rows.length) }];
+    }
+    return { headers: headers, rows: rows, kpis: kpis };
+  }
+
+  function renderReport(cat, title){
+    activeReport = { cat: cat, title: title };
+    document.querySelectorAll('.report-run-btn').forEach(function(b){
+      b.classList.toggle('active', b.dataset.cat === cat && b.dataset.title === title);
+    });
+    var ds = buildReportDataset(cat, title);
+    var viewer = document.getElementById('reportViewer');
+    var kpiHtml = ds.kpis.length ? '<div class="report-kpis">' + ds.kpis.map(function(k){ return '<div class="report-kpi"><small>' + esc(k.l) + '</small><strong>' + esc(k.v) + '</strong></div>'; }).join('') + '</div>' : '';
+    var tableHtml = '<div class="report-table-wrap"><table class="report-table"><thead><tr>' + ds.headers.map(function(h){ return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      (ds.rows.length ? ds.rows.map(function(r){ return '<tr>' + r.map(function(c){ return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + Math.max(1, ds.headers.length) + '" style="text-align:center;padding:24px;color:#7a8d96">Nenhum dado encontrado para este relatório no período selecionado.</td></tr>') +
+      '</tbody></table></div>';
+    viewer.innerHTML =
+      '<div class="report-viewer-head"><h2>' + esc(title) + '</h2><div class="report-viewer-actions"><input type="month" id="reportMonthFilter" value="' + esc(activeMonth) + '" title="Filtrar por mês"><button type="button" id="reportClearMonth" style="background:#6c7f8a">Todos os meses</button><button type="button" class="csv" id="reportExportCsv">⬇ Exportar CSV</button><button type="button" id="reportPrintBtn">🖨 Imprimir</button></div></div>' +
+      kpiHtml + tableHtml;
+
+    document.getElementById('reportMonthFilter').onchange = function(){ activeMonth = this.value || ''; renderReport(cat, title); };
+    document.getElementById('reportClearMonth').onclick = function(){ activeMonth = ''; renderReport(cat, title); };
+    document.getElementById('reportExportCsv').onclick = function(){
+      var csvLines = [ds.headers.map(function(h){ return '"' + String(h).replace(/"/g,'""') + '"'; }).join(';')].concat(
+        ds.rows.map(function(r){ return r.map(function(c){ return '"' + String(c).replace(/"/g,'""') + '"'; }).join(';'); })
+      );
+      var blob = new Blob(['\uFEFF' + csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = title.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '.csv';
+      a.click();
+    };
+    document.getElementById('reportPrintBtn').onclick = function(){
+      var w = window.open('', '_blank', 'width=960,height=800');
+      if (!w) { window.print(); return; }
+      w.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>' + esc(title) + '</title><style>body{font:12px Arial,sans-serif;color:#243746;padding:18px}h1{color:#132e68;border-bottom:2px solid #132e68;padding-bottom:8px;font-size:18px}table{width:100%;border-collapse:collapse;margin-top:12px}th{background:#132e68;color:#fff;text-align:left;padding:8px}td{padding:7px 8px;border-bottom:1px solid #ddd}</style></head><body><h1>' + esc(title) + '</h1><p>Emitido em ' + new Date().toLocaleString('pt-BR') + (activeMonth ? ' · Período: ' + activeMonth : '') + '</p>' + tableHtml + '<script>window.onload=function(){window.print()}<\/script></body></html>');
+      w.document.close();
+    };
+  }
+
+  function renderLists(){
+    var favs = getFavorites();
+    CATEGORIES.forEach(function(catObj){
+      var box = document.querySelector('[data-cat-list="' + catObj.key + '"]');
+      if (!box) return;
+      box.innerHTML = catObj.items.map(function(name){
+        var isFav = favs.includes(catObj.key + '::' + name);
+        return '<div class="report-item-row" data-name="' + esc(name.toLowerCase()) + '">' +
+          '<button type="button" class="report-fav-toggle' + (isFav ? ' is-fav' : '') + '" data-fav-cat="' + catObj.key + '" data-fav-name="' + esc(name) + '" title="Favoritar">' + (isFav ? '★' : '☆') + '</button>' +
+          '<button type="button" class="report-run-btn" data-cat="' + catObj.key + '" data-title="' + esc(name) + '">' + esc(name) + '</button>' +
+        '</div>';
+      }).join('');
+    });
+  }
+
+  renderLists();
+  renderFavorites();
+
+  document.querySelectorAll('.report-option').forEach(function(btn){
+    btn.addEventListener('click', function(){ this.classList.toggle('open'); });
+  });
+
+  document.querySelector('.report-options').addEventListener('click', function(e){
+    var favBtn = e.target.closest('.report-fav-toggle');
+    if (favBtn) { toggleFavorite(favBtn.dataset.favCat, favBtn.dataset.favName); return; }
+    var runBtn = e.target.closest('.report-run-btn');
+    if (runBtn) { renderReport(runBtn.dataset.cat, runBtn.dataset.title); }
+  });
+
+  document.getElementById('reportFavoritesBody').addEventListener('click', function(e){
+    var rm = e.target.closest('[data-fav-rm]');
+    if (rm) { var p = rm.dataset.favRm.split('::'); toggleFavorite(p[0], p[1]); return; }
+    var run = e.target.closest('[data-fav-run]');
+    if (run) { var p2 = run.dataset.favRun.split('::'); renderReport(p2[0], p2[1]); }
+  });
+
+  function applySearch(){
+    var q = (document.getElementById('reportSearch').value || '').trim().toLowerCase();
+    CATEGORIES.forEach(function(catObj){
+      var btn = document.querySelector('.report-option[data-cat="' + catObj.key + '"]');
+      var list = document.querySelector('[data-cat-list="' + catObj.key + '"]');
+      if (!btn || !list) return;
+      var catMatch = !q || btn.textContent.toLowerCase().includes(q);
+      var anyItemMatch = false;
+      list.querySelectorAll('.report-item-row').forEach(function(row){
+        var match = !q || catMatch || row.dataset.name.includes(q);
+        row.style.display = match ? '' : 'none';
+        if (match) anyItemMatch = true;
+      });
+      btn.style.display = (catMatch || anyItemMatch) ? '' : 'none';
+      if (q && anyItemMatch) btn.classList.add('open');
+      else if (!q) btn.classList.remove('open');
+    });
+  }
+
+  document.getElementById('reportSearch').addEventListener('input', applySearch);
+  document.getElementById('clearReportSearch').onclick = function(){ document.getElementById('reportSearch').value = ''; applySearch(); };
+  document.getElementById('showAllReports').onclick = function(e){
+    e.preventDefault();
+    document.getElementById('reportSearch').value = '';
+    applySearch();
+    document.querySelectorAll('.report-option').forEach(function(x){ x.classList.add('open'); });
+  };
+})();
+</script>
+</body></html>

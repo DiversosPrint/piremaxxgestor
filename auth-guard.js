@@ -1,9 +1,9 @@
 /*
  * Piremaxx Gestor - controle de acesso da sessão.
- *  - Sempre exige login ao abrir o sistema (a sessão vale apenas para a aba/janela aberta).
- *  - Após 5 minutos sem atividade, volta para a tela de login.
+ *  - Valida sessão (incluindo cookie HttpOnly no servidor quando disponível).
+ *  - Respeita "Manter conectado" e aplica bloqueio por inatividade (5 min quando não marcado).
+ *  - Impede acesso direto por URL a módulos sem permissão.
  *  - Ao sair da conta ou fechar o sistema, lembra o usuário de fazer o backup.
- * Carregado no <head> de todas as páginas, exceto login.html, venda-pdf.html (link público) e offline.html.
  */
 (function () {
   'use strict';
@@ -12,45 +12,137 @@
   var CHECK_EVERY_MS = 15 * 1000;
   var SESSION_KEY = 'piremaxx_sessao';
   var TAB_KEY = 'piremaxx_tab_auth';
+  var REMEMBER_KEY = 'piremaxx_remember_session';
   var ACTIVITY_KEY = 'piremaxx_last_activity';
   var CLOSED_KEY = 'piremaxx_closed_notice';
   var BACKUP_KEY = 'piremaxx_last_backup';
 
-  var page = (location.pathname.split('/').pop() || '').toLowerCase();
+  var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
   if (['login.html', 'venda-pdf.html', 'offline.html'].indexOf(page) !== -1) return;
 
   function readSession() {
     try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { return null; }
   }
+  function isRemembered() {
+    try { return localStorage.getItem(REMEMBER_KEY) === '1'; } catch (e) { return false; }
+  }
   function tabAuthenticated() {
-    try { return sessionStorage.getItem(TAB_KEY) === '1'; } catch (e) { return false; }
+    try {
+      if (sessionStorage.getItem(TAB_KEY) === '1') return true;
+      if (isRemembered() && readSession()) {
+        sessionStorage.setItem(TAB_KEY, '1');
+        return true;
+      }
+      return false;
+    } catch (e) { return false; }
   }
   function lastActivity() {
     var n = Number(localStorage.getItem(ACTIVITY_KEY));
     return n > 0 ? n : 0;
   }
 
+  function isAdmin(sess) {
+    var s = sess || readSession();
+    if (!s || typeof s !== 'object') return false;
+    return s.perfil === 'admin' || Boolean(s.permissoes && s.permissoes.configuracoes === true);
+  }
+
+  function pageToModuleKey(p) {
+    if (p === '' || p === 'index.html') return 'home';
+    if (p === 'financeiro.html' || p === 'financeiro-pagamentos.html' || p === 'pix.html') return 'financeiro';
+    if (p === 'vendas.html') return 'vendas';
+    if (p === 'compras.html') return 'compras';
+    if (p === 'frota.html') return 'frota';
+    if (p === 'clientes.html' || p === 'novo-cliente.html' || p === 'novo-comprador.html') return 'clientes';
+    if (p === 'produtos.html' || p === 'novo-produto.html' || p === 'novo-servico.html') return 'produtos';
+    if (p === 'relatorios.html') return 'relatorios';
+    if (p === 'configuracoes.html' || p === 'usuarios.html' || p === 'conta-usuarios.html') return 'configuracoes';
+    return '';
+  }
+
+  function firstAllowedPage(sess) {
+    var p = (sess && sess.permissoes) || {};
+    if (isAdmin(sess) || p.home !== false) return 'index.html';
+    if (p.vendas) return 'vendas.html';
+    if (p.financeiro) return 'financeiro.html';
+    if (p.compras) return 'compras.html';
+    if (p.frota) return 'frota.html';
+    if (p.clientes) return 'clientes.html';
+    if (p.produtos) return 'produtos.html';
+    if (p.relatorios) return 'relatorios.html';
+    if (p.configuracoes) return 'configuracoes.html';
+    return 'login.html?motivo=permissao';
+  }
+
   var leaving = false;
+  function notifyServerLogout() {
+    if (location.protocol === 'file:') return;
+    try {
+      fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin', keepalive: true }).catch(function () {});
+    } catch (e) {}
+  }
+
   function goToLogin(reason) {
     leaving = true;
+    notifyServerLogout();
     try { sessionStorage.removeItem(TAB_KEY); } catch (e) {}
     try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
     location.replace('login.html' + (reason ? '?motivo=' + reason : ''));
   }
 
+  var currentSess = readSession();
   // 1) Sem sessão válida nesta aba -> tela de login
-  if (!tabAuthenticated() || !readSession()) {
+  if (!tabAuthenticated() || !currentSess) {
     goToLogin();
     return;
   }
-  // 2) Inatividade acumulada enquanto a aba estava fechada/suspensa
-  if (lastActivity() && Date.now() - lastActivity() >= IDLE_LIMIT_MS) {
+  // 2) Inatividade acumulada (respeita "Manter conectado" para não expulsar ao reabrir)
+  if (!isRemembered() && lastActivity() && Date.now() - lastActivity() >= IDLE_LIMIT_MS) {
     goToLogin('inatividade');
     return;
   }
+  // 3) Validação de permissão por rota (permite #conta em conta-usuarios.html para qualquer usuário ver sua própria conta)
+  var modKey = pageToModuleKey(page);
+  var isSelfAccountView = page === 'conta-usuarios.html' && location.hash === '#conta';
+  if (modKey && !isSelfAccountView && !isAdmin(currentSess) && currentSess.permissoes && currentSess.permissoes[modKey] === false) {
+    var target = firstAllowedPage(currentSess);
+    if (target !== page) {
+      leaving = true;
+      location.replace(target);
+      return;
+    }
+  }
   try { localStorage.setItem(ACTIVITY_KEY, String(Date.now())); } catch (e) {}
 
-  // ---- Controle de inatividade (5 min) ----
+  // 4) Confirma sessão no servidor (HttpOnly cookie) quando rodando via HTTP(S)
+  if (location.protocol !== 'file:') {
+    fetch('/api/auth/session', { cache: 'no-store', credentials: 'same-origin' })
+      .then(function (r) {
+        if (r.status === 401 && !leaving) {
+          goToLogin('sessao');
+          return null;
+        }
+        return r.ok ? r.json() : null;
+      })
+      .then(function (data) {
+        if (!data || !data.authenticated || !data.user) return;
+        try {
+          var existing = readSession() || {};
+          var merged = Object.assign({}, existing, data.user);
+          localStorage.setItem(SESSION_KEY, JSON.stringify(merged));
+          if (modKey && !isSelfAccountView && !isAdmin(merged) && merged.permissoes && merged.permissoes[modKey] === false) {
+            var nextUrl = firstAllowedPage(merged);
+            if (nextUrl !== page) {
+              leaving = true;
+              location.replace(nextUrl);
+            }
+          }
+        } catch (e) {}
+      })
+      .catch(function () {});
+  }
+
+  // ---- Controle de inatividade ----
   var lastWrite = 0;
   function markActivity() {
     var now = Date.now();
@@ -62,22 +154,17 @@
     window.addEventListener(ev, markActivity, { passive: true, capture: true });
   });
   function checkIdle() {
-    if (leaving) return;
+    if (leaving || isRemembered()) return;
     if (Date.now() - lastActivity() >= IDLE_LIMIT_MS) goToLogin('inatividade');
   }
   setInterval(checkIdle, CHECK_EVERY_MS);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) checkIdle(); });
   window.addEventListener('pageshow', checkIdle);
   window.addEventListener('storage', function (e) {
-    // Saiu da conta em outra aba/janela
     if (e.key === SESSION_KEY && !e.newValue && !leaving) goToLogin();
   });
 
   // ---- Aviso de backup ao sair da conta ----
-  function isAdmin() {
-    var s = readSession();
-    return !s || s.perfil === 'admin' || (s.permissaoLabel && String(s.permissaoLabel).toLowerCase().indexOf('completo') !== -1);
-  }
   function lastBackupText() {
     var n = Number(localStorage.getItem(BACKUP_KEY));
     if (!n) return 'Nenhum backup foi feito neste navegador ainda.';
@@ -86,8 +173,10 @@
   }
   function performLogout() {
     leaving = true;
+    notifyServerLogout();
     try { sessionStorage.removeItem(TAB_KEY); } catch (e) {}
     try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+    try { localStorage.setItem(REMEMBER_KEY, '0'); } catch (e) {}
     location.href = 'login.html';
   }
 
@@ -122,13 +211,11 @@
         try {
           if (typeof window.piremaxxDownloadBackup === 'function') window.piremaxxDownloadBackup();
         } catch (err) {}
-        // aguarda o download iniciar antes de encerrar a sessão
         setTimeout(performLogout, 900);
       }
     });
   };
 
-  // Intercepta qualquer link "Sair" que aponte para o login
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[data-logout-link], a[href$="login.html"]');
     if (!a) return;
@@ -137,22 +224,40 @@
     window.piremaxxRequestLogout();
   }, true);
 
-  // ---- Aviso ao fechar o sistema ----
-  // O navegador não permite texto personalizado no aviso nativo; por isso, além dele,
-  // a mensagem de lembrete de backup também aparece na tela de login seguinte.
+  // ---- Aviso ao fechar o sistema (compatível com Chromium, Firefox e Safari) ----
   var internalNav = false;
+  function markInternalNav() {
+    internalNav = true;
+    clearTimeout(markInternalNav._t);
+    markInternalNav._t = setTimeout(function () { internalNav = false; }, 4000);
+  }
   var hasNavigationApi = !!(window.navigation && window.navigation.addEventListener);
   if (hasNavigationApi) {
     window.navigation.addEventListener('navigate', function (e) {
       try {
         var destUrl = e.destination ? String(e.destination.url || '') : '';
         if (destUrl.indexOf(location.origin) === 0 || (destUrl && !/^https?:/i.test(destUrl))) {
-          internalNav = true;
-          setTimeout(function () { internalNav = false; }, 4000);
+          markInternalNav();
         }
       } catch (err) {}
     });
   }
+  // Fallback para Firefox / Safari: marca navegação interna ao clicar em links da mesma origem ou submeter formulários
+  document.addEventListener('click', function (e) {
+    var link = e.target && e.target.closest ? e.target.closest('a[href], button[onclick*="location"]') : null;
+    if (!link) return;
+    var href = link.getAttribute('href') || '';
+    if (!href || href === '#' || href.indexOf('javascript:') === 0) {
+      if (link.tagName === 'BUTTON') markInternalNav();
+      return;
+    }
+    try {
+      var resolved = new URL(href, location.href);
+      if (resolved.origin === location.origin) markInternalNav();
+    } catch (err) {}
+  }, true);
+  document.addEventListener('submit', markInternalNav, true);
+
   function externalAppSuppressed() {
     try { return Number(window.__piremaxxAllowExternalAppUntil || 0) > Date.now(); } catch (err) { return false; }
   }

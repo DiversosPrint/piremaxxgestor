@@ -684,7 +684,7 @@ body{margin:0;background:#f5f5f5;color:#526e7b;font:12px Arial,sans-serif}
     });
   }
 
-  initSwitch('archiveSwitch', false, 'Não', 'Sim');
+  initSwitch('archiveSwitch', false, 'Sim', 'Não');
   initSwitch('stockSwitch', true, 'Sim', 'Não');
   initSwitch('fiscalDiffTaxUnit', false, 'Sim', 'Não');
   initSwitch('syncStockSwitch', true, 'Sim', 'Não');
@@ -770,6 +770,17 @@ body{margin:0;background:#f5f5f5;color:#526e7b;font:12px Arial,sans-serif}
 
   if (catListCont) {
     catListCont.addEventListener('click', function(e) {
+      const del = e.target.closest('.cat-del-btn');
+      if (del) {
+        const targetCat = del.dataset.cat;
+        const idx = categories.indexOf(targetCat);
+        if (idx >= 0) {
+          categories.splice(idx, 1);
+          if (categoryInput && categoryInput.value === targetCat) categoryInput.value = '';
+          openCategoryModal();
+        }
+        return;
+      }
       const pick = e.target.closest('.cat-pick-btn');
       if (pick) {
         categoryInput.value = pick.dataset.cat;
@@ -1015,8 +1026,8 @@ body{margin:0;background:#f5f5f5;color:#526e7b;font:12px Arial,sans-serif}
 
       if (p.archived) {
         const arch = document.getElementById('archiveSwitch');
-        arch.classList.remove('on');
-        arch.classList.add('off');
+        arch.classList.add('on');
+        arch.classList.remove('off');
         arch.firstChild.nodeValue = 'Sim';
       }
 
@@ -1081,7 +1092,7 @@ body{margin:0;background:#f5f5f5;color:#526e7b;font:12px Arial,sans-serif}
     const name = document.getElementById('productName').value.trim();
     if (!name) {
       alert('Informe o nome do produto.');
-      switchTab(0);
+      if (typeof switchProductTab === 'function') switchProductTab(0);
       document.getElementById('productName').focus();
       return;
     }
@@ -1089,6 +1100,8 @@ body{margin:0;background:#f5f5f5;color:#526e7b;font:12px Arial,sans-serif}
     const code = document.getElementById('customCode').value.trim() || editCode || String(Date.now()).slice(-6);
     let local = [];
     try { local = JSON.parse(localStorage.getItem('localProducts') || '[]'); } catch(e){}
+    const existingByEdit = editCode ? local.find(x => String(x.code) === String(editCode)) : null;
+    const preservedType = (existingByEdit && existingByEdit.type) ? existingByEdit.type : 'Produto';
 
     const costVal = parseFloat((document.getElementById('cost').value || '').replace(/\./g, '').replace(',', '.')) || 0;
     const priceVal = parseFloat((document.getElementById('salePrice').value || '').replace(/\./g, '').replace(',', '.')) || 0;
@@ -1107,7 +1120,7 @@ body{margin:0;background:#f5f5f5;color:#526e7b;font:12px Arial,sans-serif}
       code: code,
       name: name,
       category: document.getElementById('category').value || 'Geral',
-      type: 'Produto',
+      type: preservedType,
       usage: document.getElementById('usage').value,
       keywords: document.getElementById('keywords').value,
       notes: document.getElementById('notes').value,
@@ -1116,7 +1129,7 @@ body{margin:0;background:#f5f5f5;color:#526e7b;font:12px Arial,sans-serif}
       stock: stockVal,
       usedStock: usedStockVal,
       minStock: minStockVal,
-      archived: document.getElementById('archiveSwitch').firstChild.nodeValue === 'Sim',
+      archived: document.getElementById('archiveSwitch').classList.contains('on'),
 
       // Dados Fiscais
       fiscal: {
@@ -1152,7 +1165,7 @@ body{margin:0;background:#f5f5f5;color:#526e7b;font:12px Arial,sans-serif}
       }
     };
 
-    const existingIndex = local.findIndex(x => String(x.code) === String(code));
+    const existingIndex = local.findIndex(x => (editCode && String(x.code) === String(editCode)) || String(x.code) === String(code));
     if (existingIndex >= 0) {
       local[existingIndex] = { ...local[existingIndex], ...productData };
     } else {

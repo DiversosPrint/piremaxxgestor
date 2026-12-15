@@ -92,34 +92,124 @@
       document.querySelector('.buyer-back').onclick=function(){location.href='clientes.html#compradores'};
       const selected=document.querySelector('.selected-list'),available=document.querySelector('.available-list');
       function updateCount(){const title=document.querySelector('.buyer-list-title');if(title)title.textContent='Compradores selecionados ('+selected.querySelectorAll('.buyer-list-row:not(.empty-buyer)').length+') - Esta lista é limitada a 100 itens'}
-      function addRow(row){if(row.classList.contains('empty-buyer'))row.remove();const copy=row.cloneNode(true);copy.querySelector('button')?.remove();copy.innerHTML=copy.textContent+' <button type="button" aria-label="Remover">✖</button>';selected.appendChild(copy);row.remove();updateCount()}
+      function addRow(row){
+        if(!row||row.classList.contains('empty-buyer'))return;
+        const placeholder=selected.querySelector('.empty-buyer');
+        if(placeholder)placeholder.remove();
+        const label=row.textContent.replace(/[⊕✖]/g,'').trim();
+        const copy=document.createElement('div');
+        copy.className='buyer-list-row';
+        copy.textContent=label+' ';
+        const rmBtn=document.createElement('button');
+        rmBtn.type='button';rmBtn.setAttribute('aria-label','Remover');rmBtn.textContent='✖';
+        copy.appendChild(rmBtn);
+        selected.appendChild(copy);
+        row.remove();
+        updateCount();
+      }
+      function restoreToAvailable(label){
+        const r=document.createElement('div');
+        r.className='buyer-list-row';
+        r.textContent=label+' ';
+        const addBtn=document.createElement('button');
+        addBtn.type='button';addBtn.setAttribute('aria-label','Adicionar');addBtn.textContent='⊕';
+        addBtn.addEventListener('click',function(){addRow(r)});
+        r.appendChild(addBtn);
+        available.appendChild(r);
+      }
       available?.querySelectorAll('.buyer-list-row').forEach(function(row){row.querySelector('button')?.addEventListener('click',function(){addRow(row)})});
-      selected?.addEventListener('click',function(event){if(!event.target.matches('button'))return;const row=event.target.closest('.buyer-list-row');if(!row)return;row.remove();if(!selected.querySelector('.buyer-list-row'))selected.innerHTML='<div class="buyer-list-row empty-buyer">Nenhum comprador selecionado</div>';updateCount()});
-      document.querySelector('.buyer-list-actions button')?.addEventListener('click',function(){selected.innerHTML='<div class="buyer-list-row empty-buyer">Nenhum comprador selecionado</div>';updateCount()});
+      selected?.addEventListener('click',function(event){
+        if(!event.target.matches('button'))return;
+        const row=event.target.closest('.buyer-list-row');
+        if(!row||row.classList.contains('empty-buyer'))return;
+        const label=row.textContent.replace(/[⊕✖]/g,'').trim();
+        row.remove();
+        restoreToAvailable(label);
+        if(!selected.querySelector('.buyer-list-row:not(.empty-buyer)'))selected.innerHTML='<div class="buyer-list-row empty-buyer">Nenhum comprador selecionado</div>';
+        updateCount();
+      });
+      document.querySelector('.buyer-list-actions button')?.addEventListener('click',function(){
+        [...selected.querySelectorAll('.buyer-list-row:not(.empty-buyer)')].forEach(function(r){
+          restoreToAvailable(r.textContent.replace(/[⊕✖]/g,'').trim());
+        });
+        selected.innerHTML='<div class="buyer-list-row empty-buyer">Nenhum comprador selecionado</div>';
+        updateCount();
+      });
       document.querySelectorAll('.buyer-list-actions button')[1]?.addEventListener('click',function(){[...available.querySelectorAll('.buyer-list-row')].forEach(addRow)});
-      save.onclick=function(){
-        if(!name.value.trim()){name.focus();alert('Informe o nome ou razão social do comprador.');return}
-        const records=JSON.parse(localStorage.getItem('piremaxx_compradores')||'[]');
-        const record={id:Date.now(),nome:name.value.trim(),codigo:document.querySelector('#buyer-code').value,telefone:'',email:'',ativo:document.querySelector('#buyer-active').checked,tipo:'comprador'};
-        records.push(record);
-        localStorage.setItem('piremaxx_compradores',JSON.stringify(records));
-        const contacts=JSON.parse(localStorage.getItem('piremaxx_contatos')||'[]');
-        contacts.push({id:record.id,nome:record.nome,tipos:['comprador'],telefone:record.telefone,dados:{'Nome / Razão Social':record.nome,'Código de integração':record.codigo},endereco:{},adicionais:{}});
-        localStorage.setItem('piremaxx_contatos',JSON.stringify(contacts));
-        if(typeof window.appMessage==='function')window.appMessage('Comprador salvo com sucesso.');else alert('Comprador salvo com sucesso.');
-      };
     });
   </script>
-</body>
-</html>
 <style>.buyer-image-actions{display:flex;gap:4px;margin-top:5px}.buyer-image-actions button{border:1px solid #bbb;background:#f5f5f5;color:#587083;padding:4px 6px;font-size:10px;cursor:pointer}.buyer-image.has-image{background-size:cover;background-position:center;background-repeat:no-repeat;color:transparent}</style>
 <script>
 document.addEventListener('DOMContentLoaded',function(){
+  const stateSel=document.querySelector('#buyer-state');
+  if(stateSel){
+    const UFS=['Acre','Alagoas','Amapá','Amazonas','Bahia','Ceará','Distrito Federal','Espírito Santo','Goiás','Maranhão','Mato Grosso','Mato Grosso do Sul','Minas Gerais','Pará','Paraíba','Paraná','Pernambuco','Piauí','Rio de Janeiro','Rio Grande do Norte','Rio Grande do Sul','Rondônia','Roraima','Santa Catarina','São Paulo','Sergipe','Tocantins'];
+    stateSel.innerHTML='<option></option>'+UFS.map(u=>'<option>'+u+'</option>').join('');
+  }
   const upload=document.querySelector('#buyer-upload-image'),camera=document.querySelector('#buyer-camera-image'),file=document.querySelector('#buyer-image-file'),cameraFile=document.querySelector('#buyer-camera-file'),preview=document.querySelector('#buyer-image-preview');let imageData='';
   function showImage(input){const selected=input.files&&input.files[0];if(!selected)return;const reader=new FileReader();reader.onload=function(){const image=new Image();image.onload=function(){const size=240,canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');canvas.width=size;canvas.height=size;ctx.fillStyle='#f8f8f8';ctx.fillRect(0,0,size,size);const scale=Math.min(size/image.width,size/image.height),width=image.width*scale,height=image.height*scale;ctx.drawImage(image,(size-width)/2,(size-height)/2,width,height);imageData=canvas.toDataURL('image/jpeg',0.86);preview.style.backgroundImage='url("'+imageData+'")';preview.classList.add('has-image')};image.src=reader.result};reader.readAsDataURL(selected)}
   upload?.addEventListener('click',function(){file.click()});camera?.addEventListener('click',function(){cameraFile.click()});file?.addEventListener('change',function(){showImage(file)});cameraFile?.addEventListener('change',function(){showImage(cameraFile)});
-  const params=new URLSearchParams(location.search);let edit=params.get('edit'),contacts=JSON.parse(localStorage.getItem('piremaxx_contatos')||'[]'),old=edit&&contacts.find(function(item){return item.nome===edit});
-  if(old){document.querySelector('#buyer-name').value=old.nome||'';document.querySelector('#buyer-code').value=old.dados?.['Código de integração']||'';document.querySelector('#buyer-owner').value=old.dados?.['Comprador responsável']||'';document.querySelector('#buyer-type').value=old.dados?.['Tipo de comprador']||'';document.querySelector('#buyer-active').checked=old.ativo!==false;if(old.imagem){imageData=old.imagem;preview.style.backgroundImage='url("'+imageData+'")';preview.classList.add('has-image')}}
-  const save=document.querySelector('.buyer-save');if(!save)return;save.onclick=function(){const name=document.querySelector('#buyer-name'),code=document.querySelector('#buyer-code'),owner=document.querySelector('#buyer-owner'),type=document.querySelector('#buyer-type');if(!name.value.trim()){name.focus();alert('Informe a descrição do comprador.');return}const current=JSON.parse(localStorage.getItem('piremaxx_contatos')||'[]'),records=JSON.parse(localStorage.getItem('piremaxx_compradores')||'[]'),id=old?.id||Date.now(),registro={id:id,nome:name.value.trim(),tipos:['comprador'],telefone:'',dados:{'Nome / Razão Social':name.value.trim(),'Código de integração':code.value,'Comprador responsável':owner.value,'Tipo de comprador':type.value},endereco:{},adicionais:{},imagem:imageData,ativo:document.querySelector('#buyer-active').checked};localStorage.setItem('piremaxx_contatos',JSON.stringify(old?current.map(function(item){return item.id===old.id?registro:item}):current.concat(registro)));const buyer={id:id,nome:registro.nome,codigo:code.value,responsavel:owner.value,tipoComprador:type.value,ativo:registro.ativo,imagem:imageData,tipo:'comprador'};localStorage.setItem('piremaxx_compradores',JSON.stringify(old?records.map(function(item){return item.id===old.id?buyer:item}):records.concat(buyer)));old=registro;try{history.replaceState(null,'',location.pathname+'?edit='+encodeURIComponent(registro.nome))}catch(err){}const headEl=document.querySelector('.buyer-head');if(headEl)headEl.textContent='Editar comprador';if(typeof window.appMessage==='function')window.appMessage('Comprador salvo com sucesso.');else alert('Comprador salvo com sucesso.')};
+  const extraInputs=document.querySelectorAll('#buyer-extra select, #buyer-extra input, #buyer-extra textarea');
+  const params=new URLSearchParams(location.search);let edit=params.get('edit');
+  const contacts=JSON.parse(localStorage.getItem('piremaxx_contatos')||'[]');
+  const buyersList=JSON.parse(localStorage.getItem('piremaxx_compradores')||'[]');
+  let old=edit&&(contacts.find(item=>item.nome===edit)||buyersList.find(item=>item.nome===edit));
+  if(old){
+    document.querySelector('#buyer-name').value=old.nome||'';
+    document.querySelector('#buyer-code').value=old.dados?.['Código de integração']||old.codigo||'';
+    document.querySelector('#buyer-owner').value=old.dados?.['Comprador responsável']||old.responsavel||'';
+    document.querySelector('#buyer-type').value=old.dados?.['Tipo de comprador']||old.tipoComprador||'';
+    document.querySelector('#buyer-active').checked=old.ativo!==false;
+    const end=old.endereco||{};
+    document.querySelector('#buyer-cep').value=end['CEP']||'';
+    if(stateSel&&end['Estado']){if(![...stateSel.options].some(o=>o.value===end['Estado']))stateSel.add(new Option(end['Estado'],end['Estado']));stateSel.value=end['Estado'];}
+    document.querySelector('#buyer-city').value=end['Cidade']||old.cidade||'';
+    document.querySelector('#buyer-address-line').value=end['Endereço']||'';
+    document.querySelector('#buyer-number').value=end['Número']||'';
+    document.querySelector('#buyer-complement').value=end['Complemento']||'';
+    document.querySelector('#buyer-neighborhood').value=end['Bairro']||'';
+    const add=old.adicionais||{};
+    if(extraInputs[0]&&add['Indicador de IE'])extraInputs[0].value=add['Indicador de IE'];
+    if(extraInputs[1])extraInputs[1].value=add['Inscrição Estadual']||'';
+    if(extraInputs[2])extraInputs[2].value=add['Inscrição Municipal']||'';
+    if(extraInputs[3])extraInputs[3].value=add['Palavras-chave']||'';
+    if(extraInputs[4])extraInputs[4].value=add['Observações']||'';
+    if(old.imagem){imageData=old.imagem;preview.style.backgroundImage='url("'+imageData+'")';preview.classList.add('has-image')}
+  }
+  const save=document.querySelector('.buyer-save');if(!save)return;
+  save.onclick=function(){
+    const name=document.querySelector('#buyer-name'),code=document.querySelector('#buyer-code'),owner=document.querySelector('#buyer-owner'),type=document.querySelector('#buyer-type');
+    if(!name.value.trim()){name.focus();alert('Informe a descrição do comprador.');return}
+    const enderecoObj={
+      'CEP':(document.querySelector('#buyer-cep')?.value||'').trim(),
+      'Estado':(document.querySelector('#buyer-state')?.value||'').trim(),
+      'Cidade':(document.querySelector('#buyer-city')?.value||'').trim(),
+      'Endereço':(document.querySelector('#buyer-address-line')?.value||'').trim(),
+      'Número':(document.querySelector('#buyer-number')?.value||'').trim(),
+      'Complemento':(document.querySelector('#buyer-complement')?.value||'').trim(),
+      'Bairro':(document.querySelector('#buyer-neighborhood')?.value||'').trim()
+    };
+    const adicionaisObj={
+      'Indicador de IE':extraInputs[0]?extraInputs[0].value:'',
+      'Inscrição Estadual':extraInputs[1]?extraInputs[1].value.trim():'',
+      'Inscrição Municipal':extraInputs[2]?extraInputs[2].value.trim():'',
+      'Palavras-chave':extraInputs[3]?extraInputs[3].value.trim():'',
+      'Observações':extraInputs[4]?extraInputs[4].value.trim():''
+    };
+    const linked=[...document.querySelectorAll('.selected-list .buyer-list-row:not(.empty-buyer)')].map(r=>r.textContent.replace(/[⊕✖]/g,'').trim()).filter(Boolean);
+    const current=JSON.parse(localStorage.getItem('piremaxx_contatos')||'[]'),records=JSON.parse(localStorage.getItem('piremaxx_compradores')||'[]'),id=old?.id||Date.now();
+    const registro={id:id,nome:name.value.trim(),tipos:['comprador'],tipo:'comprador',telefone:'',cidade:enderecoObj['Cidade'],uf:enderecoObj['Estado'],dados:{'Nome / Razão Social':name.value.trim(),'Código de integração':code.value,'Comprador responsável':owner.value,'Tipo de comprador':type.value},endereco:enderecoObj,adicionais:adicionaisObj,vinculados:linked,imagem:imageData,ativo:document.querySelector('#buyer-active').checked};
+    const hasContact=old&&current.some(item=>String(item.id)===String(old.id));
+    localStorage.setItem('piremaxx_contatos',JSON.stringify(hasContact?current.map(item=>String(item.id)===String(old.id)?registro:item):current.concat(registro)));
+    const buyer={id:id,nome:registro.nome,codigo:code.value,responsavel:owner.value,tipoComprador:type.value,cidade:enderecoObj['Cidade'],uf:enderecoObj['Estado'],endereco:enderecoObj,adicionais:adicionaisObj,vinculados:linked,ativo:registro.ativo,imagem:imageData,tipo:'comprador'};
+    const hasBuyer=old&&records.some(item=>String(item.id)===String(old.id));
+    localStorage.setItem('piremaxx_compradores',JSON.stringify(hasBuyer?records.map(item=>String(item.id)===String(old.id)?buyer:item):records.concat(buyer)));
+    old=registro;
+    try{history.replaceState(null,'',location.pathname+'?edit='+encodeURIComponent(registro.nome))}catch(err){}
+    const headEl=document.querySelector('.buyer-head');if(headEl)headEl.textContent='Editar comprador';
+    if(typeof window.appMessage==='function')window.appMessage('Comprador salvo com sucesso.');else alert('Comprador salvo com sucesso.');
+  };
 });
 </script>
+</body>
+</html>

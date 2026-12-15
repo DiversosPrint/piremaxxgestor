@@ -8,10 +8,10 @@
 <link rel="apple-touch-icon" href="public/apple-touch-icon.png">
 <script src="pwa.js?v=55" defer></script>
 </head>
-<body><aside class="sidebar"><div class="brand"><strong>Piremaxx Gestor</strong><small>Plano profissional</small></div><nav><a href="index.html"><img class="purchase-side-icon" src="public/icons/icons8-financial-64.png"><b>Financeiro</b></a><a href="vendas.html"><img class="purchase-side-icon" src="public/icons/icons8-buy-for-cash-48.png"><b>Vendas</b></a><a class="active" href="compras.html"><img class="purchase-side-icon" src="public/icons/icons8-buy-48.png"><b>Compras</b></a><a><img class="purchase-side-icon" src="public/icons/icons8-budget-48.png"><b>Clientes</b></a><a><img class="purchase-side-icon" src="public/icons/icons8-product-48.png"><b>Produtos</b></a><a><img class="purchase-side-icon" src="public/icons/icons8-boleto-bancário-48.png"><b>Boletos</b></a><a><img class="purchase-side-icon" src="public/icons/icons8-billing-32.png"><b>Cobranças</b></a><a><img class="purchase-side-icon" src="public/icons/icons8-pix-48.png"><b>Pix</b></a><a><img class="purchase-side-icon" src="public/icons/icons8-fiscal-50.png"><b>NF-e / Fiscal</b></a><a><img class="purchase-side-icon" src="public/icons/icons8-business-report-94.png"><b>Relatórios</b></a><a><img class="purchase-side-icon" src="public/icons/icons8-settings-48.png"><b>Configurações</b></a><a>❔ <b>Suporte online</b></a></nav></aside><main><header class="topbar"><div class="brand-mini"><strong>Piremaxx Gestor</strong><small>Plano profissional</small></div><div class="search">em:compras <button>⌕</button></div><div class="user">ODIMAN COSTA<br><small>DNFX - COMERCIO DE PNEUS ◉</small></div></header><div class="purchase-header">Compras</div><section class="purchase-content"><div class="purchase-tabs"><span class="purchase-tab">▣ COMPRAS</span></div><div class="purchase-toolbar"><button class="purchase-new"><img class="purchase-action-icon" src="public/icons/icons8-new-sale.gif"> Nova</button><button title="Clonar"><img class="purchase-action-icon" src="public/icons/icons8-copy.gif"></button><button title="Excluir"><img class="purchase-action-icon" src="public/icons/icons8-trash.gif"></button><button title="Imprimir"><img class="purchase-action-icon" src="public/icons/icons8-print.gif"></button><button>⌕</button><button class="month">Mês Atual　‹　 Outubro 2026　›</button></div><table class="purchase-table"><thead><tr><th>□</th><th>Cód</th><th>Fornecedor</th><th>Nota</th><th>Data</th><th>Situação</th><th>Total</th></tr></thead><tbody><tr><td colspan="7">Nenhuma compra encontrada. <a href="#">Veja no mês anterior</a></td></tr></tbody></table><div class="purchase-total"><span>TOTAL LISTADO (0 itens)</span><span>R$ 0,00</span></div></section></main></body></html>
+<body><aside class="sidebar"><div class="brand"><strong>Piremaxx Gestor</strong><small>Plano profissional</small></div><nav><a href="index.html"><img class="purchase-side-icon" src="public/icons/icons8-financial-64.png"><b>Financeiro</b></a><a href="vendas.html"><img class="purchase-side-icon" src="public/icons/icons8-buy-for-cash-48.png"><b>Vendas</b></a><a class="active" href="compras.html"><img class="purchase-side-icon" src="public/icons/icons8-buy-48.png"><b>Compras</b></a><a><img class="purchase-side-icon" src="public/icons/icons8-budget-48.png"><b>Clientes</b></a><a><img class="purchase-side-icon" src="public/icons/icons8-product-48.png"><b>Produtos</b></a><a><img class="purchase-side-icon" src="public/icons/icons8-boleto-bancário-48.png"><b>Boletos</b></a><a><img class="purchase-side-icon" src="public/icons/icons8-billing-32.png"><b>Cobranças</b></a><a><img class="purchase-side-icon" src="public/icons/icons8-pix-48.png"><b>Pix</b></a><a><img class="purchase-side-icon" src="public/icons/icons8-fiscal-50.png"><b>NF-e / Fiscal</b></a><a><img class="purchase-side-icon" src="public/icons/icons8-business-report-94.png"><b>Relatórios</b></a><a><img class="purchase-side-icon" src="public/icons/icons8-settings-48.png"><b>Configurações</b></a><a>❔ <b>Suporte online</b></a></nav></aside><main><header class="topbar"><div class="brand-mini"><strong>Piremaxx Gestor</strong><small>Plano profissional</small></div><div class="search">em:compras <button>⌕</button></div><div class="user">ODIMAN COSTA<br><small>DNFX - COMERCIO DE PNEUS ◉</small></div></header><div class="purchase-header">Compras</div><section class="purchase-content"><div class="purchase-tabs"><span class="purchase-tab">▣ COMPRAS</span></div><div class="purchase-toolbar"><button class="purchase-new"><img class="purchase-action-icon" src="public/icons/icons8-new-sale.gif"> Nova</button><button title="Clonar"><img class="purchase-action-icon" src="public/icons/icons8-copy.gif"></button><button title="Excluir"><img class="purchase-action-icon" src="public/icons/icons8-trash.gif"></button><button title="Imprimir"><img class="purchase-action-icon" src="public/icons/icons8-print.gif"></button><button>⌕</button><button class="month" id="purchaseMonthBtn">Todos os meses</button></div><table class="purchase-table"><thead><tr><th>□</th><th>Cód</th><th>Fornecedor</th><th>Nota</th><th>Data</th><th>Situação</th><th>Total</th></tr></thead><tbody><tr><td colspan="7">Nenhuma compra encontrada.</td></tr></tbody></table><div class="purchase-total"><span>TOTAL LISTADO (0 itens)</span><span>R$ 0,00</span></div></section></main>
 <script>(function(){var tabs=document.querySelector('.purchase-tabs'),content=document.querySelector('.purchase-content');if(!tabs||!content||tabs.dataset.collectionsReady)return;tabs.dataset.collectionsReady='1';var purchases=document.createElement('div');purchases.id='purchases-panel';var children=Array.from(content.children);children.slice(1).forEach(function(node){purchases.appendChild(node)});content.appendChild(purchases);var collectionTab=document.createElement('span');collectionTab.className='purchase-tab';collectionTab.dataset.purchaseTab='collections';collectionTab.textContent='▤ VISITAS';tabs.querySelector('.purchase-tab').classList.add('active');tabs.appendChild(collectionTab);var collection=document.createElement('section');collection.id='collections-panel';collection.className='collections-panel';collection.hidden=true;collection.innerHTML='<div class="collections-toolbar"><button class="collections-new">▣ Nova coleta</button><button title="Excluir coleta">♜</button><button title="Imprimir coletas">▤</button><input placeholder="Buscar coletas"><button>⌕</button></div><table class="purchase-table"><thead><tr><th>□</th><th>Cód</th><th>Fornecedor</th><th>Data</th><th>Situação</th><th>Total</th></tr></thead><tbody><tr><td colspan="6">Nenhuma coleta encontrada.</td></tr></tbody></table>';content.appendChild(collection);collectionTab.onclick=function(){tabs.querySelector('.purchase-tab').classList.remove('active');collectionTab.classList.add('active');purchases.hidden=true;collection.hidden=false};tabs.querySelector('.purchase-tab').onclick=function(){collectionTab.classList.remove('active');this.classList.add('active');purchases.hidden=false;collection.hidden=true};var style=document.createElement('style');style.textContent='.purchase-tab{cursor:pointer;transition:filter .15s,background .15s}.purchase-tab+.purchase-tab{margin-left:4px}.purchase-tab.active{background:#168f8c}.purchase-tab:hover{filter:brightness(1.08)}#purchases-panel .purchase-toolbar>button:nth-last-child(2){display:none}.collections-toolbar{display:flex;gap:7px;padding:17px 0;border-bottom:1px solid #ddd}.collections-toolbar button,.collections-toolbar input{height:38px;border:1px solid #d1d8dc;background:#fff;color:#587383;border-radius:4px;padding:0 12px}.collections-toolbar .collections-new{background:#209c99;color:#fff;border:0;font-weight:bold}.collections-toolbar input{margin-left:auto;width:220px;padding:0 10px}.collections-panel{background:#fff}';document.head.appendChild(style)})();</script>
 <script>document.addEventListener('DOMContentLoaded',function(){const b=document.querySelector('.purchase-new');if(b&&!b.querySelector('.new-action-icon'))b.innerHTML='<img class="purchase-action-icon new-action-icon" src="public/icons/icons8-add-48.png" alt=""> Nova'});</script>
-<script>document.addEventListener('DOMContentLoaded',function(){const b=document.querySelector('.purchase-new');if(!b)return;b.onclick=function(){if(document.getElementById('newPurchase'))return;const editing=window.__editingPurchase;const protoCode=editing&&editing.code?String(editing.code):String(Date.now()).slice(-6);const headLabel=editing&&editing.code?('Compra número '+protoCode):('Nova Compra - Protocolo #'+protoCode);const box=document.createElement('section');box.id='newPurchase';box.className='new-purchase';box.innerHTML='<div class="purchase-modal-head"><b>'+headLabel+'</b><button type="button" class="purchase-close" title="Fechar" aria-label="Fechar">×</button></div><div class="purchase-form"><div class="purchase-section form-grid purchase-top-grid"><label id="purchaseProtocolWrap">Protocolo<input id="purchaseProtocolInput" readonly value="'+protoCode+'" style="background:#eef2f4;font-weight:bold;color:#1b2886"></label><label>Nome do fornecedor<input id="purchaseSupplier" placeholder="Digite ou selecione o fornecedor..."></label><label>Compra ou orçamento?<select id="purchaseTypeSelect"><option>Compra</option><option>Orçamento</option></select></label><label>Data<input type="date" id="purchaseDate"></label><label id="purchase-buyer-field">Comprador<input id="purchaseBuyer" placeholder="Digite ou selecione o comprador..."></label><label>Nº do Voucher (Talão)<input id="purchaseVoucher" placeholder="Informe o nº do talão / voucher"></label><label>Número da nota<input id="purchaseInvoice" placeholder="Número da nota"></label><label>Palavra-chave<input id="purchaseKeyword" placeholder="Palavra-chave"></label></div><div class="external-values" style="display:none!important"><input value="0,00"><input value="0,00"><input value="0,00"></div><div class="purchase-section products-section"><div class="cart-title">Carrinho</div><div class="product-head"><span>Produto ou serviço</span><span>Custo unitário</span><span>Quantidade</span><span>Desconto</span><span>Total</span></div><div class="purchase-product"><input placeholder="Adicionar item"><input value="0" placeholder="0,00"><input value="0" placeholder="0"><input value="0" placeholder="0,00"><input value="0" style="display:none!important"><input value="0" style="display:none!important"><input value="0" style="display:none!important"><input value="0" style="display:none!important"><strong>R$ 0,00</strong></div><div class="purchase-product-total"><strong>TOTAL</strong><span class="purchase-qty-total">0</span><span class="purchase-disc-total">R$ 0,00</span><b>R$ 0,00</b></div><label class="notes purchase-notes-block">Observações gerais<textarea id="purchaseNotes"></textarea></label></div></div><div class="purchase-actions"><button type="button" class="purchase-save">Salvar</button><button type="button" class="purchase-back">Voltar</button></div>';const host=document.querySelector('main')||document.body;host.appendChild(box);window.scrollTo(0,0);const dt=box.querySelector('#purchaseDate');if(dt)dt.value=new Date().toISOString().slice(0,10);const typeSel=box.querySelector('#purchaseTypeSelect');if(typeSel){typeSel.onchange=function(){const t=box.querySelector('.purchase-modal-head b');const c=box.querySelector('#purchaseProtocolInput')?.value||protoCode;if(t)t.textContent=this.value==='Orçamento'?(window.__editingPurchase?('Orçamento de compra número '+c):('Novo Orçamento de Compra - Protocolo #'+c)):(window.__editingPurchase?('Compra número '+c):('Nova Compra - Protocolo #'+c))}}box.querySelector('.purchase-close').onclick=()=>{window.__editingPurchase=null;box.remove()};box.querySelector('.purchase-back').onclick=()=>{window.__editingPurchase=null;box.remove()};box.querySelector('.purchase-save').onclick=()=>{if(typeof window.appMessage==='function')window.appMessage('Compra salva com sucesso.');else alert('Compra salva com sucesso.')};if(typeof window.attachPurchaseCalculation==='function')window.attachPurchaseCalculation(box)}});</script>
+<script>window.generateNextPurchaseProtocol=function(){var list=[];try{var a=JSON.parse(localStorage.getItem('piremaxx_compras')||'[]');if(Array.isArray(a))list=list.concat(a)}catch(e){}try{var b=JSON.parse(localStorage.getItem('localPurchases')||'[]');if(Array.isArray(b))list=list.concat(b)}catch(e){}var existing=new Set(list.map(function(p){return String(p&&p.code||'').trim()}));var max=0;list.forEach(function(p){var raw=String(p&&p.code||'').trim();if(/^\d{1,5}$/.test(raw)){var n=Number.parseInt(raw,10);if(!Number.isNaN(n)&&n>max)max=n}});var next=max+1;while(existing.has(String(next).padStart(2,'0'))||existing.has(String(next)))next++;return String(next).padStart(2,'0')};document.addEventListener('DOMContentLoaded',function(){const b=document.querySelector('.purchase-new');if(!b)return;b.onclick=function(){if(document.getElementById('newPurchase'))return;const editing=window.__editingPurchase;const protoCode=editing&&editing.code?String(editing.code):window.generateNextPurchaseProtocol();const headLabel=editing&&editing.code?('Compra número '+protoCode):('Nova Compra - Protocolo #'+protoCode);const box=document.createElement('section');box.id='newPurchase';box.className='new-purchase';box.innerHTML='<div class="purchase-modal-head"><b>'+headLabel+'</b><button type="button" class="purchase-close" title="Fechar" aria-label="Fechar">×</button></div><div class="purchase-form"><div class="purchase-section form-grid purchase-top-grid"><label id="purchaseProtocolWrap">Protocolo<input id="purchaseProtocolInput" readonly value="'+protoCode+'" style="background:#eef2f4;font-weight:bold;color:#1b2886"></label><label>Nome do fornecedor<input id="purchaseSupplier" placeholder="Digite ou selecione o fornecedor..."></label><label>Compra ou orçamento?<select id="purchaseTypeSelect"><option>Compra</option><option>Orçamento</option></select></label><label>Data<input type="date" id="purchaseDate"></label><label id="purchase-buyer-field">Comprador<input id="purchaseBuyer" placeholder="Digite ou selecione o comprador..."></label><label>Nº do Voucher (Talão)<input id="purchaseVoucher" placeholder="Informe o nº do talão / voucher"></label><label>Número da nota<input id="purchaseInvoice" placeholder="Número da nota"></label><label>Palavra-chave<input id="purchaseKeyword" placeholder="Palavra-chave"></label></div><div class="external-values" style="display:none!important"><input value="0,00"><input value="0,00"><input value="0,00"></div><div class="purchase-section products-section"><div class="cart-title">Carrinho</div><div class="product-head"><span>Produto ou serviço</span><span>Custo unitário</span><span>Quantidade</span><span>Desconto</span><span>Total</span></div><div class="purchase-product"><input placeholder="Adicionar item"><input value="0" placeholder="0,00"><input value="0" placeholder="0"><input value="0" placeholder="0,00"><input value="0" style="display:none!important"><input value="0" style="display:none!important"><input value="0" style="display:none!important"><input value="0" style="display:none!important"><strong>R$ 0,00</strong></div><div class="purchase-product-total"><strong>TOTAL</strong><span class="purchase-qty-total">0</span><span class="purchase-disc-total">R$ 0,00</span><b>R$ 0,00</b></div><label class="notes purchase-notes-block">Observações gerais<textarea id="purchaseNotes"></textarea></label></div></div><div class="purchase-actions"><button type="button" class="purchase-save">Salvar</button><button type="button" class="purchase-back">Voltar</button></div>';const host=document.querySelector('main')||document.body;host.appendChild(box);window.scrollTo(0,0);const dt=box.querySelector('#purchaseDate');if(dt)dt.value=new Date().toISOString().slice(0,10);const typeSel=box.querySelector('#purchaseTypeSelect');if(typeSel){typeSel.onchange=function(){const t=box.querySelector('.purchase-modal-head b');const c=box.querySelector('#purchaseProtocolInput')?.value||protoCode;if(t)t.textContent=this.value==='Orçamento'?(window.__editingPurchase?('Orçamento de compra número '+c):('Novo Orçamento de Compra - Protocolo #'+c)):(window.__editingPurchase?('Compra número '+c):('Nova Compra - Protocolo #'+c))}}box.querySelector('.purchase-close').onclick=()=>{window.__editingPurchase=null;box.remove()};box.querySelector('.purchase-back').onclick=()=>{window.__editingPurchase=null;box.remove()};box.querySelector('.purchase-save').onclick=()=>{if(typeof window.appMessage==='function')window.appMessage('Compra salva com sucesso.');else alert('Compra salva com sucesso.')};if(typeof window.attachPurchaseCalculation==='function')window.attachPurchaseCalculation(box)}});</script>
 <style>html body:has(#newPurchase) .purchase-content{display:none!important}</style>
 <script>document.addEventListener('DOMContentLoaded',function(){const old=document.querySelector('.purchase-new');if(!old)return;const observer=new MutationObserver(function(){document.querySelectorAll('.purchase-product').forEach(function(row){if(row.querySelector('.purchase-product-type'))return;const type=document.createElement('button');type.type='button';type.className='purchase-product-type';type.textContent='Produto ▾';type.title='Tipo do item';type.onclick=function(e){e.preventDefault();e.stopPropagation();type.textContent=type.textContent.includes('Produto')?'Serviço ▾':'Produto ▾'};row.insertBefore(type,row.firstElementChild)})});observer.observe(document.body,{childList:true,subtree:true})});</script><style>.purchase-product-type{height:27px;border:1px solid #c8ced1;background:#fff;color:#456;border-radius:0;font-size:11px;cursor:pointer}.purchase-product input{height:27px}</style>
 <style>
@@ -189,6 +189,11 @@ document.addEventListener('DOMContentLoaded',function(){
       message('Permita a abertura de pop-ups para imprimir a compra.');
       return;
     }
+    var esc = function(v){
+      return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){
+        return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+      });
+    };
     var now = new Date();
     var dateStr = now.toLocaleDateString('pt-BR') + ' às ' + now.toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'});
     var fmtMoney = function(v){
@@ -424,7 +429,7 @@ document.addEventListener('DOMContentLoaded',function(){
     w.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>' + esc(docTitle) + '</title><style>@page{size:A4 portrait;margin:0}body{font:12px Arial,Helvetica,sans-serif;color:#243746;margin:0;padding:0}.doc-header-banner{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1b2886;padding-bottom:10px;margin-bottom:14px}.purchase-print-sheet{padding:0 15mm !important;box-sizing:border-box !important}table{width:100%;border-collapse:collapse}th{background:#1b2886;color:#fff;text-align:left;padding:8px;font-size:11px}td{padding:8px;border-bottom:1px solid #d8dee1;font-size:12px}tr{page-break-inside:avoid;break-inside:avoid}</style></head><body>' + contentHtml + '<script>window.onload=function(){window.print()}<\/script></body></html>');
     w.document.close();
   }
-  function wire(){var toolbar=document.querySelector('#purchases-panel .purchase-toolbar');if(!toolbar||toolbar.dataset.actionsReady)return;toolbar.dataset.actionsReady='1';var clone=toolbar.querySelector('button[title="Clonar"]'),remove=toolbar.querySelector('button[title="Excluir"]'),print=toolbar.querySelector('button[title="Imprimir"]');if(remove&&!toolbar.querySelector('button[title="Editar"]')){var editBtn=document.createElement('button');editBtn.type='button';editBtn.title='Editar';editBtn.innerHTML='<img class="purchase-action-icon" src="public/icons/icons8-edit-pencil.gif" alt="Editar">';toolbar.insertBefore(editBtn,remove.nextSibling);editBtn.onclick=function(){var checked=document.querySelectorAll('#purchases-panel .purchase-select:checked');if(checked.length!==1){message('Selecione uma única compra para editar.');return}var row=checked[0].closest('tr');if(row)row.click()}}if(clone)clone.onclick=function(){var items=selectedPurchases();if(items.length!==1){message('Selecione uma única compra para clonar.');return}var list=read(),copy=JSON.parse(JSON.stringify(items[0]));copy.code=String(Date.now()).slice(-6);list.unshift(copy);save(list);location.reload()};if(remove)remove.onclick=function(){var items=selectedPurchases();if(!items.length){message('Selecione ao menos uma compra para excluir.');return}var confirmFn=typeof window.piremaxxConfirm==='function'?window.piremaxxConfirm:function(m){return Promise.resolve(window.confirm(m))};confirmFn('Deseja realmente excluir '+items.length+' compra(s) selecionada(s)?',{title:'Gestão Piremaxx — Excluir Compras'}).then(function(ok){if(!ok)return;var codes=new Set(items.map(function(x){return String(x.code)}));save(read().filter(function(x){return !codes.has(String(x.code))}));location.reload()})};if(print)print.onclick=function(){var items=selectedPurchases();var all=read();var target=items.length?items:all;if(!target.length){message('Nenhuma compra encontrada para imprimir.');return}printPurchases(target)}}
+  function wire(){var toolbar=document.querySelector('#purchases-panel .purchase-toolbar');if(!toolbar||toolbar.dataset.actionsReady)return;toolbar.dataset.actionsReady='1';var clone=toolbar.querySelector('button[title="Clonar"]'),remove=toolbar.querySelector('button[title="Excluir"]'),print=toolbar.querySelector('button[title="Imprimir"]');if(remove&&!toolbar.querySelector('button[title="Editar"]')){var editBtn=document.createElement('button');editBtn.type='button';editBtn.title='Editar';editBtn.innerHTML='<img class="purchase-action-icon" src="public/icons/icons8-edit-pencil.gif" alt="Editar">';toolbar.insertBefore(editBtn,remove.nextSibling);editBtn.onclick=function(){var checked=document.querySelectorAll('#purchases-panel .purchase-select:checked');if(checked.length!==1){message('Selecione uma única compra para editar.');return}var row=checked[0].closest('tr');if(row)row.click()}}if(clone)clone.onclick=function(){var items=selectedPurchases();if(items.length!==1){message('Selecione uma única compra para clonar.');return}var list=read(),copy=JSON.parse(JSON.stringify(items[0]));copy.code=typeof window.generateNextPurchaseProtocol==='function'?window.generateNextPurchaseProtocol():'01';list.unshift(copy);save(list);location.reload()};if(remove)remove.onclick=function(){var items=selectedPurchases();if(!items.length){message('Selecione ao menos uma compra para excluir.');return}var confirmFn=typeof window.piremaxxConfirm==='function'?window.piremaxxConfirm:function(m){return Promise.resolve(window.confirm(m))};confirmFn('Deseja realmente excluir '+items.length+' compra(s) selecionada(s)? Os estoques e contas a pagar vinculados também serão removidos.',{title:'Gestão Piremaxx — Excluir Compras'}).then(function(ok){if(!ok)return;var codes=new Set(items.map(function(x){return String(x.code)}));items.forEach(function(it){if(typeof window.syncPurchaseStock==='function')window.syncPurchaseStock(null,it);if(typeof window.syncPurchasePayables==='function')window.syncPurchasePayables(it,true)});save(read().filter(function(x){return !codes.has(String(x.code))}));location.reload()})};if(print)print.onclick=function(){var items=selectedPurchases();var all=read();var target=items.length?items:all;if(!target.length){message('Nenhuma compra encontrada para imprimir.');return}printPurchases(target)}}
   window.openPurchasePdf = openPurchasePdf;
   document.addEventListener('DOMContentLoaded',wire);setTimeout(wire,200);
 })();
@@ -455,28 +460,8 @@ document.addEventListener('DOMContentLoaded',function(){
 })();
 </script>
 <script>
-// Complementa o salvamento legado com as linhas de produtos e restaura os
-// itens ao reabrir uma compra já registrada.
+// Restaura os itens ao reabrir uma compra já registrada (o salvamento já é síncrono no handler principal).
 document.addEventListener('DOMContentLoaded',function(){
-  document.addEventListener('mousedown',function(event){
-    var button=event.target.closest&&event.target.closest('#newPurchase .purchase-save');
-    if(!button)return;
-    var modal=button.closest('#newPurchase'), rows=[].slice.call(modal.querySelectorAll('.purchase-product'));
-    window.__pendingPurchaseCode=window.__editingPurchase&&window.__editingPurchase.code;
-    window.__pendingPurchaseItems=rows.map(function(row){
-      var fields=[].slice.call(row.querySelectorAll('input'));
-      return {product:fields[0]?.value||'',unit:fields[1]?.value||'0',quantity:fields[2]?.value||'0',discount:fields[3]?.value||'0',otherCosts:fields[4]?.value||'0',externalCosts:fields[5]?.value||'0',ipi:fields[6]?.value||'0',substitution:fields[7]?.value||'0'};
-    }).filter(function(item){return item.product||Number(item.quantity)||Number(item.unit)});
-    setTimeout(function(){
-      var items=window.__pendingPurchaseItems||[];if(!items.length)return;
-      var list=[];try{list=JSON.parse(localStorage.getItem('piremaxx_compras')||'[]')}catch(error){list=[]}
-      var target=window.__pendingPurchaseCode&&list.find(function(item){return String(item.code)===String(window.__pendingPurchaseCode)});
-      if(!target)target=list[0];
-      if(target){target.items=items;localStorage.setItem('piremaxx_compras',JSON.stringify(list))}
-      window.__pendingPurchaseItems=null;
-      window.__pendingPurchaseCode=null;
-    },300);
-  },true);
   document.addEventListener('click',function(event){
     if(!event.target.closest||!event.target.closest('.purchase-new'))return;
     setTimeout(function(){
@@ -746,6 +731,137 @@ document.addEventListener('DOMContentLoaded',function(){
 </script>
 <script>
 document.addEventListener('DOMContentLoaded',function(){
+  window.parseBrMoney = function(v){
+    if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+    var s = String(v == null ? '0' : v).trim().replace(/[R$\s]/g, '');
+    if (!s) return 0;
+    if (s.indexOf(',') !== -1 && s.indexOf('.') !== -1) s = s.replace(/\./g, '').replace(',', '.');
+    else if (s.indexOf(',') !== -1) s = s.replace(',', '.');
+    var n = Number(s);
+    return Number.isFinite(n) ? n : 0;
+  };
+  window.syncPurchaseStock = function(record, prevRecord){
+    try {
+      var ledgerKey = 'piremaxx_purchase_stock_ledger';
+      var ledger = {};
+      try { ledger = JSON.parse(localStorage.getItem(ledgerKey) || '{}'); } catch(e) { ledger = {}; }
+      var code = String((record && record.code) || (prevRecord && prevRecord.code) || '').trim();
+      if (!code) return;
+      var adjustSingle = function(name, delta){
+        if (!name || !delta) return;
+        var norm = String(name).trim().toLowerCase();
+        var localProds = [];
+        try { localProds = JSON.parse(localStorage.getItem('localProducts') || '[]'); } catch(e) { localProds = []; }
+        if (!Array.isArray(localProds)) localProds = [];
+        var idx = localProds.findIndex(function(p){ return String(p && (p.name || p.nome) || '').trim().toLowerCase() === norm; });
+        if (idx >= 0) {
+          var cur = Number(localProds[idx].stock != null ? localProds[idx].stock : localProds[idx].estoque) || 0;
+          var next = Math.max(0, cur + delta);
+          localProds[idx].stock = next;
+          localProds[idx].estoque = next;
+          localStorage.setItem('localProducts', JSON.stringify(localProds));
+        } else if (delta > 0) {
+          var used = {};
+          try { used = JSON.parse(localStorage.getItem('piremaxx_estoque_usados') || '{}'); } catch(e) { used = {}; }
+          if (Object.prototype.hasOwnProperty.call(used, name)) {
+            used[name] = Math.max(0, (Number(used[name]) || 0) + delta);
+            localStorage.setItem('piremaxx_estoque_usados', JSON.stringify(used));
+          } else {
+            localProds.unshift({
+              code: 'P-' + Date.now().toString().slice(-5),
+              name: name,
+              stock: delta,
+              estoque: delta,
+              price: 0,
+              cost: 0,
+              updatedAt: new Date().toISOString()
+            });
+            localStorage.setItem('localProducts', JSON.stringify(localProds));
+          }
+        }
+      };
+      var prevMap = ledger[code] || {};
+      Object.values(prevMap).forEach(function(it){
+        if (it && it.name && it.qty) adjustSingle(it.name, -Number(it.qty));
+      });
+      if (record && record.type !== 'Orçamento' && record.status !== 'Orçamento' && Array.isArray(record.items)) {
+        var nextMap = {};
+        record.items.forEach(function(it){
+          var nm = String(it.product || it.name || '').trim();
+          var q = window.parseBrMoney(it.quantity || it.qty || 0);
+          if (!nm || q <= 0) return;
+          var k = nm.toLowerCase();
+          nextMap[k] = { name: nm, qty: (nextMap[k] ? nextMap[k].qty : 0) + q };
+          adjustSingle(nm, +q);
+        });
+        ledger[code] = nextMap;
+      } else {
+        delete ledger[code];
+      }
+      localStorage.setItem(ledgerKey, JSON.stringify(ledger));
+    } catch(e) {}
+  };
+  window.syncPurchasePayables = function(record, removeOnly){
+    if (!record || !record.code) return;
+    try {
+      var code = String(record.code).trim();
+      var prefix = 'CP-COMPRA-' + code + '-';
+      var payables = [];
+      try { payables = JSON.parse(localStorage.getItem('piremaxx_contas_pagar') || '[]'); } catch(e) { payables = []; }
+      if (!Array.isArray(payables)) payables = [];
+      var delSet = new Set();
+      try { JSON.parse(localStorage.getItem('deletedPayableCodes') || '[]').forEach(function(x){ if (x) delSet.add(String(x)); }); } catch(e) {}
+      var removedIds = [];
+      var kept = payables.filter(function(p){
+        if (!p || typeof p !== 'object') return false;
+        var pid = String(p.id || p.code || '').trim();
+        var isMatch = (p.source === 'compra' && String(p.sourceId || '') === code) || pid.indexOf(prefix) === 0;
+        if (isMatch) {
+          if (pid) removedIds.push(pid);
+          return false;
+        }
+        return true;
+      });
+      if (removeOnly || record.type === 'Orçamento' || record.status === 'Orçamento') {
+        removedIds.forEach(function(id){ delSet.add(id); });
+      } else {
+        var insts = Array.isArray(record.installments) && record.installments.length
+          ? record.installments
+          : [{ value: record.total || '0,00', date: record.date || new Date().toISOString().slice(0,10), paymentMethod: 'Dinheiro', status: 'A pagar' }];
+        insts.forEach(function(inst, idx){
+          var pid = prefix + (idx + 1);
+          delSet.delete(pid);
+          var val = window.parseBrMoney(inst.value);
+          var isPaid = String(inst.status || '').trim().toLowerCase() === 'pago';
+          kept.unshift({
+            id: pid,
+            code: pid,
+            source: 'compra',
+            sourceId: code,
+            type: 'Conta a pagar',
+            description: 'Compra #' + code + ' (' + (idx + 1) + '/' + insts.length + ') - ' + (record.supplier || 'Fornecedor'),
+            contact: record.supplier || 'Fornecedor',
+            client: record.supplier || 'Fornecedor',
+            issueDate: record.date || new Date().toISOString().slice(0,10),
+            date: inst.date || record.date || new Date().toISOString().slice(0,10),
+            dueDate: inst.date || record.date || new Date().toISOString().slice(0,10),
+            paymentMethod: inst.paymentMethod || inst.method || 'Dinheiro',
+            method: inst.paymentMethod || inst.method || 'Dinheiro',
+            account: inst.account || 'Caixa interno',
+            value: Number(val.toFixed(2)),
+            amount: Number(val.toFixed(2)),
+            status: isPaid ? 'Paga' : 'Aberta',
+            paid: isPaid,
+            category: 'Compras (estoque)',
+            updatedAt: new Date().toISOString()
+          });
+        });
+      }
+      localStorage.setItem('deletedPayableCodes', JSON.stringify(Array.from(delSet)));
+      localStorage.setItem('piremaxx_contas_pagar', JSON.stringify(kept));
+    } catch(e) {}
+  };
+
   function readPurchases(){try{return JSON.parse(localStorage.getItem('piremaxx_compras')||'[]')}catch(e){return []}}
   function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function render(filterQuery){
@@ -768,7 +884,7 @@ document.addEventListener('DOMContentLoaded',function(){
       var q=pItems.reduce(function(acc,it){return acc+(Number(String(it.quantity||it.qty||0).replace(',','.'))||0)},0)||Number(item.totalQty)||0;
       return sum+q;
     },0);
-    if(total)total.innerHTML='<span>TOTAL LISTADO ('+list.length+' compra(s) · '+allUnits+' produto(s))</span><span>R$ '+(list.reduce(function(sum,item){return sum+(Number(String(item.total||'0').replace('.','').replace(',','.'))||0)},0)).toLocaleString('pt-BR',{minimumFractionDigits:2})+'</span>';
+    if(total)total.innerHTML='<span>TOTAL LISTADO ('+list.length+' compra(s) · '+allUnits+' produto(s))</span><span>R$ '+(list.reduce(function(sum,item){return sum+window.parseBrMoney(item.total)},0)).toLocaleString('pt-BR',{minimumFractionDigits:2})+'</span>';
   }
   window.renderPurchases=render;
   render();
@@ -798,8 +914,10 @@ document.addEventListener('DOMContentLoaded',function(){
             buyField.value=item.buyer||'';
           }
           set('#purchaseProtocolInput',item.code);
+          const typeSelOpen=modal.querySelector('#purchaseTypeSelect');
+          if(typeSelOpen)typeSelOpen.value=(item.type==='Orçamento'||item.status==='Orçamento')?'Orçamento':'Compra';
           const headTitleOpen=modal.querySelector('.purchase-modal-head b');
-          if(headTitleOpen&&item.code)headTitleOpen.textContent='Compra número '+item.code;
+          if(headTitleOpen&&item.code)headTitleOpen.textContent=(item.type==='Orçamento'?'Orçamento de compra número ':'Compra número ')+item.code;
           set('#purchaseDate',item.date);
           set('input[type="date"]',item.date);
           set('#purchaseVoucher',item.voucher);
@@ -856,9 +974,12 @@ document.addEventListener('DOMContentLoaded',function(){
     const noteVal=invoiceVal||keywordVal||'';
     const totalQtySum=items.reduce(function(acc,it){return acc+(Number(String(it.quantity||0).replace(',','.'))||0)},0);
     const list=readPurchases();
+    const purchaseType=value('#purchaseTypeSelect')||'Compra';
     const editing=window.__editingPurchase;
+    const prevRecord=editing?JSON.parse(JSON.stringify(editing)):null;
     const record={
-      code:editing?editing.code:(value('#purchaseProtocolInput').trim()||String(Date.now()).slice(-6)),
+      code:editing?editing.code:(value('#purchaseProtocolInput').trim()||(typeof window.generateNextPurchaseProtocol==='function'?window.generateNextPurchaseProtocol():'01')),
+      type:purchaseType,
       voucher:voucherVal,
       supplier:value('#purchaseSupplier'),
       buyer:value('#purchaseBuyer'),
@@ -867,7 +988,7 @@ document.addEventListener('DOMContentLoaded',function(){
       keyword:keywordVal,
       note:noteVal,
       notes:value('#purchaseNotes'),
-      status:editing?.status||'Em aberto',
+      status:purchaseType==='Orçamento'?'Orçamento':(editing&&editing.status&&editing.status!=='Orçamento'?editing.status:'Em aberto'),
       total:total.toLocaleString('pt-BR',{minimumFractionDigits:2}),
       totalQty:totalQtySum,
       items:items,
@@ -878,13 +999,16 @@ document.addEventListener('DOMContentLoaded',function(){
     const index=list.findIndex(function(x){return String(x.code)===String(record.code)});
     if(index>=0)list[index]=record;else list.unshift(record);
     localStorage.setItem('piremaxx_compras',JSON.stringify(list));
+    if(typeof window.syncPurchaseStock==='function')window.syncPurchaseStock(record,prevRecord);
+    if(typeof window.syncPurchasePayables==='function')window.syncPurchasePayables(record,purchaseType==='Orçamento');
     window.__editingPurchase=record;
+    if(typeof window.syncPurchasePrintButtonState==='function')window.syncPurchasePrintButtonState(modal);
     const headTitle=modal.querySelector('.purchase-modal-head b');
-    if(headTitle)headTitle.textContent='Compra número '+record.code;
+    if(headTitle)headTitle.textContent=(purchaseType==='Orçamento'?'Orçamento de compra número ':'Compra número ')+record.code;
     const protoInp=modal.querySelector('#purchaseProtocolInput');
     if(protoInp)protoInp.value=record.code;
     render();
-    if(typeof window.appMessage==='function')window.appMessage('Compra #'+record.code+' salva com sucesso.');
+    if(typeof window.appMessage==='function')window.appMessage((purchaseType==='Orçamento'?'Orçamento de compra #':'Compra #')+record.code+' salvo(a) com sucesso.');
     else alert('Compra salva com sucesso.');
   },true);
 });
@@ -895,8 +1019,8 @@ window.addEventListener('input',function(e){
   if(!row||field.type==='date')return;
   setTimeout(function(){
     var fin=row.closest('.purchase-finance'),rows=[...fin.querySelectorAll('.finance-row-purchase')],idx=rows.indexOf(row),fixed=0,open=[];
-    rows.forEach(function(r,i){var input=r.querySelector('input'),paid=r.querySelector('.status-paid')?.textContent.trim()==='Pago';if(i<=idx||paid){if(paid&&input?.dataset.paidValue!==undefined)input.value=input.dataset.paidValue;fixed+=Number(String(input?.value||0).replace(',','.'))||0}else open.push(r)});
-    var total=0;fin.closest('.new-purchase').querySelectorAll('.purchase-product').forEach(function(r){var n=[...r.querySelectorAll('input')].map(function(x){return Number(String(x.value||0).replace(',','.'))||0});if(n[1]>0&&n[2]>0)total+=(n[1]*n[2])-n[3]+n[4]+n[5]+n[6]+n[7]});
+    rows.forEach(function(r,i){var input=r.querySelector('input'),paid=r.querySelector('.status-paid')?.textContent.trim()==='Pago';if(i<=idx||paid){if(paid&&input?.dataset.paidValue!==undefined)input.value=input.dataset.paidValue;fixed+=window.parseBrMoney(input?.value)}else open.push(r)});
+    var total=0;fin.closest('.new-purchase').querySelectorAll('.purchase-product').forEach(function(r){var n=[...r.querySelectorAll('input')].map(function(x){return window.parseBrMoney(x.value)});if(n[1]>0&&n[2]>0)total+=(n[1]*n[2])-n[3]+n[4]+n[5]+n[6]+n[7]});
     var remain=Math.max(0,total-fixed),share=open.length?Math.floor(remain*100/open.length)/100:0;open.forEach(function(r,i){var input=r.querySelector('input');if(input){delete input.dataset.edited;delete input.dataset.persistedValue;input.value=(i===open.length-1?remain-share*(open.length-1):share).toFixed(2).replace('.',',')}});
   },0);
 },true);
@@ -927,25 +1051,25 @@ document.addEventListener('DOMContentLoaded',function(){
 </script>
 <script>document.addEventListener('DOMContentLoaded',function(){const obs=new MutationObserver(function(){const box=document.querySelector('.new-purchase');if(!box)return;const tips={'#purchaseSupplier':'Nome do fornecedor','.purchase-section select':'Compra ou orçamento?','.purchase-section input[type="date"]':'Data da compra','.purchase-product input:nth-of-type(1)':'Nome do produto','.purchase-product input:nth-of-type(2)':'Custo unitário','.purchase-product input:nth-of-type(3)':'Quantidade','.purchase-product input:nth-of-type(4)':'Desconto','.purchase-product input:nth-of-type(5)':'Outros custos: FCP ST + frete + seguro + despesas','.purchase-product input:nth-of-type(6)':'Custos externos não mudam o total da nota mas entram no custo de aquisição.','.purchase-product input:nth-of-type(7)':'IPI','.purchase-product input:nth-of-type(8)':'Subst. Tributária'};Object.entries(tips).forEach(([sel,title])=>box.querySelectorAll(sel).forEach(e=>{if(!e.title)e.title=title}));const prodLabels=['Nome do produto','Custo unitário (R$)','Quantidade','Desconto (R$)','Outros custos','Custos externos','IPI (R$)','Subst. Tributária'];box.querySelectorAll('.purchase-product').forEach(row=>{row.querySelectorAll('input').forEach((inp,idx)=>{if(prodLabels[idx]){inp.setAttribute('aria-label',prodLabels[idx]);if(idx>0&&(!inp.placeholder||inp.placeholder==='0'))inp.placeholder=prodLabels[idx]}})});box.querySelectorAll('.external-values input').forEach((e,i)=>{e.title=['Frete externo','Subst. Tribut. ICMS','Outras despesas'][i]||''})});obs.observe(document.body,{childList:true,subtree:true})});</script>
 <style>.purchase-product{position:relative;grid-template-columns:2fr repeat(7,1fr) 1fr!important}.purchase-product-type{position:absolute;left:0;top:0;width:42px;height:28px!important;z-index:2;padding:0!important;font-size:0}.purchase-product-type:before{content:'⚙';font-size:14px}.purchase-product input:first-of-type{grid-column:1;padding-left:50px}.purchase-product strong{white-space:nowrap}</style>
-<script>document.addEventListener('DOMContentLoaded',function(){const obs=new MutationObserver(function(){const box=document.querySelector('.new-purchase');const products=box&&box.querySelector('.products-section');if(!products||box.querySelector('.purchase-finance'))return;const paymentOptions=['Dinheiro','Pix','Boleto','Cartão crédito','Cartão débito','Cheque','Transferência eletrônica','Duplicata','Carnê','Crédito loja','voucher','Sem documento'].map(m=>'<option value="'+m+'">'+m+'</option>').join('');const finance=document.createElement('div');finance.className='purchase-section purchase-finance';finance.innerHTML='<h3 class="purchase-finance-bar">Financeiro</h3><div class="finance-head-purchase"><span>Parcelas</span><span>Valor</span><span>Data de pagamento</span><span>Forma de pagamento</span><span>Conta de origem</span><span>Status</span></div><div class="finance-row-purchase"><span>1/1</span><input value="0,00"><input type="date" value="2026-10-16"><select class="purchase-payment-method" title="Forma de pagamento">'+paymentOptions+'</select><select class="purchase-origin-account" title="Conta de origem"><option>Caixa interno</option><option>Banco</option></select><div class="purchase-status-cell"><button type="button" class="status-paid status-due">A pagar</button><button type="button" class="finance-more" title="Mais opções">⚙</button><button type="button" class="finance-remove" title="Remover parcela">🗑</button></div></div><div class="finance-total-purchase"><b>TOTAL</b><strong>R$ 0,00</strong></div><button type="button" class="installment-plan">Formas de parcelamento^</button><div class="finance-options hidden"><b>Mais opções</b><label>Plano de contas<select><option>Compras (estoque)</option></select></label><label>Forma de pagamento<select>'+paymentOptions+'</select></label><label>Número do documento<input></label><div><button type="button" class="finance-ok">✓</button><button type="button">×</button></div></div>';products.after(finance);finance.querySelector('.status-paid').onclick=function(){this.textContent=this.textContent==='Pago'?'A pagar':'Pago';this.classList.toggle('status-due')};finance.querySelector('.finance-more').onclick=function(){finance.querySelector('.finance-options').classList.toggle('hidden')};finance.querySelector('.installment-plan').onclick=function(){alert('Formas de parcelamento')};});obs.observe(document.body,{childList:true,subtree:true})});</script><style>.purchase-finance{padding:0!important;background:transparent!important;margin-top:24px!important}.purchase-finance-bar{background:#132e68!important;color:#fff!important;padding:6px 12px!important;font-size:13px!important;font-weight:bold!important;margin:0 0 12px 0!important}.finance-head-purchase,.finance-row-purchase{display:grid;grid-template-columns:.55fr 1.15fr 1.25fr 1.45fr 1.15fr 1.55fr;gap:12px;align-items:center;padding:8px 14px}.finance-head-purchase{background:#d9d9d9;font-size:11px;color:#587383;font-weight:normal}.finance-row-purchase{background:#eee;margin-bottom:2px}.finance-row-purchase input,.finance-row-purchase select{height:30px;border:1px solid #cbd1d4;padding:4px 8px;color:#334155;background:#fff;width:100%;box-sizing:border-box;border-radius:2px}.purchase-status-cell{display:flex;align-items:center;gap:6px;width:100%}.status-paid{flex:1;height:30px;border:0;border-radius:3px;background:#337fba;color:#fff;font-size:12px;cursor:pointer}.status-due{background:#dcdcdc!important;color:#587383!important}.finance-more,.finance-remove{width:32px;height:30px;border:0;border-radius:3px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:13px}.finance-more{background:#fff;color:#587383;border:1px solid #d1d5db}.finance-remove{background:#e94e50;color:#fff}.finance-total-purchase{display:grid;grid-template-columns:1fr 1fr auto;align-items:center;background:#d9d9d9;padding:12px 14px;margin-top:4px;color:#496a79}.finance-total-purchase strong{text-align:center;font-size:13px}.installment-plan{margin-top:12px;border:1px solid #e2e5e7;background:#f4f4f4;padding:8px 14px;color:#587383;font-size:12px;cursor:pointer;border-radius:2px}.finance-options{position:absolute;z-index:20;background:#fff;border:1px solid #aaa;box-shadow:0 3px 8px #999;padding:0 12px 12px;width:230px;margin:8px 0 0 650px}.finance-options>b{display:block;background:#238eaa;color:#fff;margin:0 -12px 10px;padding:7px}.finance-options label{display:block!important;width:100%!important}.finance-options button{margin-top:8px;background:#29a55d;color:#fff;border:0;padding:7px 13px}.hidden{display:none!important}</style>
+<script>document.addEventListener('DOMContentLoaded',function(){const obs=new MutationObserver(function(){const box=document.querySelector('.new-purchase');const products=box&&box.querySelector('.products-section');if(!products||box.querySelector('.purchase-finance'))return;const todayIso=new Date().toISOString().slice(0,10);const paymentOptions=['Dinheiro','Pix','Boleto','Cartão crédito','Cartão débito','Cheque','Transferência eletrônica','Duplicata','Carnê','Crédito loja','voucher','Sem documento'].map(m=>'<option value="'+m+'">'+m+'</option>').join('');const finance=document.createElement('div');finance.className='purchase-section purchase-finance';finance.innerHTML='<h3 class="purchase-finance-bar">Financeiro</h3><div class="finance-head-purchase"><span>Parcelas</span><span>Valor</span><span>Data de pagamento</span><span>Forma de pagamento</span><span>Conta de origem</span><span>Status</span></div><div class="finance-row-purchase"><span>1/1</span><input value="0,00"><input type="date" value="'+todayIso+'"><select class="purchase-payment-method" title="Forma de pagamento">'+paymentOptions+'</select><select class="purchase-origin-account" title="Conta de origem"><option>Caixa interno</option><option>Banco</option></select><div class="purchase-status-cell"><button type="button" class="status-paid status-due">A pagar</button><button type="button" class="finance-more" title="Mais opções">⚙</button><button type="button" class="finance-remove" title="Remover parcela">🗑</button></div></div><div class="finance-total-purchase"><b>TOTAL</b><strong>R$ 0,00</strong></div><button type="button" class="installment-plan">Formas de parcelamento^</button><div class="finance-options hidden"><b>Mais opções</b><label>Plano de contas<select><option>Compras (estoque)</option></select></label><label>Forma de pagamento<select>'+paymentOptions+'</select></label><label>Número do documento<input></label><div><button type="button" class="finance-ok">✓</button><button type="button">×</button></div></div>';products.after(finance);finance.querySelector('.status-paid').onclick=function(){this.textContent=this.textContent==='Pago'?'A pagar':'Pago';this.classList.toggle('status-due')};finance.querySelector('.finance-more').onclick=function(){finance.querySelector('.finance-options').classList.toggle('hidden')};finance.querySelector('.installment-plan').onclick=function(){alert('Formas de parcelamento')};});obs.observe(document.body,{childList:true,subtree:true})});</script><style>.purchase-finance{padding:0!important;background:transparent!important;margin-top:24px!important}.purchase-finance-bar{background:#132e68!important;color:#fff!important;padding:6px 12px!important;font-size:13px!important;font-weight:bold!important;margin:0 0 12px 0!important}.finance-head-purchase,.finance-row-purchase{display:grid;grid-template-columns:.55fr 1.15fr 1.25fr 1.45fr 1.15fr 1.55fr;gap:12px;align-items:center;padding:8px 14px}.finance-head-purchase{background:#d9d9d9;font-size:11px;color:#587383;font-weight:normal}.finance-row-purchase{background:#eee;margin-bottom:2px}.finance-row-purchase input,.finance-row-purchase select{height:30px;border:1px solid #cbd1d4;padding:4px 8px;color:#334155;background:#fff;width:100%;box-sizing:border-box;border-radius:2px}.purchase-status-cell{display:flex;align-items:center;gap:6px;width:100%}.status-paid{flex:1;height:30px;border:0;border-radius:3px;background:#337fba;color:#fff;font-size:12px;cursor:pointer}.status-due{background:#dcdcdc!important;color:#587383!important}.finance-more,.finance-remove{width:32px;height:30px;border:0;border-radius:3px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:13px}.finance-more{background:#fff;color:#587383;border:1px solid #d1d5db}.finance-remove{background:#e94e50;color:#fff}.finance-total-purchase{display:grid;grid-template-columns:1fr 1fr auto;align-items:center;background:#d9d9d9;padding:12px 14px;margin-top:4px;color:#496a79}.finance-total-purchase strong{text-align:center;font-size:13px}.installment-plan{margin-top:12px;border:1px solid #e2e5e7;background:#f4f4f4;padding:8px 14px;color:#587383;font-size:12px;cursor:pointer;border-radius:2px}.finance-options{position:absolute;z-index:20;background:#fff;border:1px solid #aaa;box-shadow:0 3px 8px #999;padding:0 12px 12px;width:230px;margin:8px 0 0 650px}.finance-options>b{display:block;background:#238eaa;color:#fff;margin:0 -12px 10px;padding:7px}.finance-options label{display:block!important;width:100%!important}.finance-options button{margin-top:8px;background:#29a55d;color:#fff;border:0;padding:7px 13px}.hidden{display:none!important}</style>
 <style>.purchase-finance{position:relative}.finance-options{right:52px;top:52px;margin:0!important;width:230px!important}.finance-options label{display:block!important;width:100%!important;margin:0 0 8px!important}.finance-options select,.finance-options input{display:block;width:100%;height:28px;margin-top:4px;box-sizing:border-box}.finance-options>div{display:flex;justify-content:flex-end;gap:5px}.finance-options>div button{margin-top:4px}</style>
 <script>document.addEventListener('DOMContentLoaded',function(){const obs=new MutationObserver(function(){const box=document.querySelector('.finance-options');if(!box||box.dataset.ready)return;box.dataset.ready='1';const plan=box.querySelector('select');if(plan){plan.innerHTML=['Despesas operacionais','Água','Aluguel','Condomínio','FGTS','INSS','Luz','Material de consumo','Material de escritório','Salário','Outras despesas','Despesas de vendas','Comissões','Embalagens','Fretes','Outras despesas','Deduções','Devoluções de vendas','Impostos','IPI','ICMS','ISSQN','SIMPLES','Outro imposto','Despesas diversas','Tarifas bancárias','Juros e multas','Outras despesas','Investimentos','Automóvel','Computador','Móveis','Outros investimentos','Compras (estoque)','Compras (estoque)','Frete fora da nota','ICMS ST fora da nota','Despesas fora da nota'].map(x=>'<option>'+x+'</option>').join('')};const buttons=box.querySelectorAll('button');const ok=buttons[0],cancel=buttons[1];if(ok)ok.onclick=function(){box.classList.add('hidden')};if(cancel)cancel.onclick=function(){box.classList.add('hidden')}});obs.observe(document.body,{childList:true,subtree:true})});</script>
 <script>document.addEventListener('DOMContentLoaded',function(){const obs=new MutationObserver(function(){const box=document.querySelector('.finance-options');const sel=box&&box.querySelectorAll('select')[1];if(!sel||sel.dataset.ready)return;sel.dataset.ready='1';sel.innerHTML=['Dinheiro','Cheque','Boleto','Cartão crédito','Cartão débito','Duplicata','Carnê','Transf. eletrônica','Crédito loja','voucher','Falta','Vale presente','Garantia','Sem documento'].map(x=>'<option>'+x+'</option>').join('')});obs.observe(document.body,{childList:true,subtree:true})});</script>
 <script>document.addEventListener('DOMContentLoaded',function(){const obs=new MutationObserver(function(){const box=document.querySelector('.new-purchase');if(!box)return;box.querySelectorAll('.purchase-product input:first-of-type').forEach(input=>{if(!input.placeholder)input.placeholder='Adicionar item'});});obs.observe(document.body,{childList:true,subtree:true})});</script><style>.purchase-product{position:relative}.purchase-product-list{display:none;position:absolute;z-index:40;left:0;top:36px;width:320px;max-width:100%;background:#fff;border:1px solid #b9c2c7;box-shadow:0 3px 8px #999}.purchase-product-list.show{display:block}.purchase-product-list button{display:block;width:100%;border:0;border-bottom:1px solid #e2e5e7;background:#fff;color:#496a79;text-align:left;padding:6px 8px;font-size:11px}.purchase-product-list button:hover{background:#e6f1f3}</style>
 <script>document.addEventListener('DOMContentLoaded',function(){const obs=new MutationObserver(function(){const section=document.querySelector('.products-section');const row=section&&section.querySelector('.purchase-product');if(!section||!row||section.querySelector('.add-purchase-product'))return;const add=document.createElement('button');add.type='button';add.className='add-item add-purchase-product';add.textContent='+ Adicionar item';add.onclick=function(){const copy=row.cloneNode(true);copy.querySelectorAll('input').forEach((input,i)=>{input.value=i===0?'':'0';input.dataset.productsReady='';input.dataset.keyboardReady=''});copy.querySelectorAll('.purchase-product-list').forEach(x=>x.remove());section.insertBefore(copy,section.querySelector('.purchase-product-total'));};section.insertBefore(add,section.querySelector('.purchase-product-total'))});obs.observe(document.body,{childList:true,subtree:true})});</script><style>.add-purchase-product{margin:14px 0;border:0;background:#209c99;color:#fff;padding:9px 14px;border-radius:0;cursor:pointer}.purchase-product{margin-bottom:1px}</style>
 <style>.purchase-product input:last-of-type{display:none}.purchase-product{grid-template-columns:2fr repeat(7,1fr) 1fr!important}.purchase-product strong{grid-column:9;text-align:left}.product-head{grid-template-columns:2fr repeat(7,1fr) 1fr!important}</style>
-<script>document.addEventListener('DOMContentLoaded',function(){function calc(){const box=document.querySelector('.new-purchase');if(!box)return;let total=0;box.querySelectorAll('.purchase-product').forEach(row=>{const n=[...row.querySelectorAll('input')].map(x=>Number(String(x.value).replace(',','.'))||0);const value=(n[1]||0)*(n[2]||0)-(n[3]||0)+(n[4]||0)+(n[5]||0)+(n[6]||0)+(n[7]||0);total+=Math.max(0,value);const out=row.querySelector('strong');if(out)out.textContent=Number(value).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})});const out=box.querySelector('.purchase-product-total b');if(out)out.textContent=Number(total).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});const ft=box.querySelector('.finance-total-purchase strong');if(ft)ft.textContent=Number(total).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}document.addEventListener('input',e=>{if(e.target.closest('.purchase-product'))calc()})});</script>
+<script>document.addEventListener('DOMContentLoaded',function(){function calc(){const box=document.querySelector('.new-purchase');if(!box)return;let total=0;box.querySelectorAll('.purchase-product').forEach(row=>{const n=[...row.querySelectorAll('input')].map(x=>window.parseBrMoney(x.value));const value=(n[1]||0)*(n[2]||0)-(n[3]||0)+(n[4]||0)+(n[5]||0)+(n[6]||0)+(n[7]||0);total+=Math.max(0,value);const out=row.querySelector('strong');if(out)out.textContent=Number(value).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})});const out=box.querySelector('.purchase-product-total b');if(out)out.textContent=Number(total).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});const ft=box.querySelector('.finance-total-purchase strong');if(ft)ft.textContent=Number(total).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}document.addEventListener('input',e=>{if(e.target.closest('.purchase-product'))calc()})});</script>
 <script>document.addEventListener('DOMContentLoaded',function(){const obs=new MutationObserver(function(){const finance=document.querySelector('.purchase-finance');if(!finance||finance.dataset.planReady)return;finance.dataset.planReady='1';const plan=finance.querySelector('.installment-plan');const menu=document.createElement('div');menu.className='purchase-plan-menu';['15, 30, 60 dias','30, 60, 90 dias','30, 60, 90, 120 dias','Entrada + 15, 30, 60 dias','Entrada + 30, 60, 90 dias','Entrada + 30, 60, 90, 120 dias','Adicionar 5 parcelas'].forEach(label=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=function(){const rows=finance.querySelectorAll('.finance-row-purchase');if(label.includes('5')){for(let i=rows.length;i<5;i++)addRow(finance)}else{const count=label.includes('120')?4:label.includes('90')?3:label.includes('60')?3:1;while(finance.querySelectorAll('.finance-row-purchase').length<count)addRow(finance)}menu.classList.remove('show')};menu.appendChild(b)});plan.onclick=function(){menu.classList.toggle('show')};plan.parentElement.appendChild(menu);const add=document.createElement('button');add.type='button';add.className='add-purchase-installment';add.textContent='Adicionar parcela';add.onclick=function(){addRow(finance)};finance.querySelector('.finance-total-purchase').appendChild(add)});function addRow(finance){const base=finance.querySelector('.finance-row-purchase');if(!base)return;const row=base.cloneNode(true);row.querySelector('span').textContent=(finance.querySelectorAll('.finance-row-purchase').length+1)+'/';row.querySelectorAll('input').forEach(x=>{if(x.type!=='date')x.value='0,00'});finance.insertBefore(row,finance.querySelector('.finance-total-purchase'));}obs.observe(document.body,{childList:true,subtree:true})});</script><style>.purchase-plan-menu{display:none;position:absolute;z-index:50;background:#fff;border:1px solid #bbb;box-shadow:0 3px 8px #999;width:175px}.purchase-plan-menu.show{display:block}.purchase-plan-menu button{display:block;width:100%;padding:6px 10px;border:0;border-bottom:1px solid #ddd;background:#fff;color:#60747e;text-align:left}.purchase-plan-menu button:hover{background:#e6f1f3}.installment-plan{position:relative}.add-purchase-installment{float:right;background:#209c99;color:#fff;border:0;padding:8px 12px;border-radius:3px}</style>
 <script>document.addEventListener('DOMContentLoaded',function(){const nav=document.querySelector('.sidebar nav');if(nav&&!nav.querySelector('.dashboard-link')){const a=document.createElement('a');a.className='dashboard-link';a.href='index.html';a.innerHTML='<img class="purchase-side-icon" src="public/icons/icons8-home-48.png"><b>Indicadores</b>';nav.insertBefore(a,nav.firstElementChild)}});</script>
 <script>document.addEventListener('DOMContentLoaded',function(){document.addEventListener('click',function(e){const add=e.target.closest('.add-purchase-product');if(!add)return;e.preventDefault();e.stopImmediatePropagation();const section=add.closest('.products-section'),base=section&&section.querySelector('.purchase-product');if(!section||!base)return;const copy=base.cloneNode(true);copy.querySelectorAll('input').forEach((x,i)=>{x.value=i===0?'':'0';x.dataset.productsReady='';x.dataset.keyboardReady=''});const total=copy.querySelector('strong');if(total)total.textContent='R$ 0,00';copy.querySelectorAll('.purchase-product-list').forEach(x=>x.remove());const footer=section.querySelector('.purchase-product-total');section.insertBefore(copy,add);section.insertBefore(add,footer)},true)});</script>
-<script>document.addEventListener('DOMContentLoaded',function(){function recalc(){const box=document.querySelector('.new-purchase'),finance=box&&box.querySelector('.purchase-finance');if(!box||!finance)return;let total=0;box.querySelectorAll('.purchase-product').forEach(row=>{const n=[...row.querySelectorAll('input')].map(x=>Number(String(x.value).replace(',','.'))||0);const value=(n[1]||0)*(n[2]||0)-(n[3]||0)+(n[4]||0)+(n[5]||0)+(n[6]||0)+(n[7]||0);if((n[1]||0)>0&&(n[2]||0)>0)total+=Math.max(0,value)});const rows=[...finance.querySelectorAll('.finance-row-purchase')];let fixed=0,open=[];rows.forEach(function(row){const value=row.querySelector('input');if(value&&value.dataset.edited==='1')fixed+=Number(String(value.value).replace(',','.'))||0;else open.push(row)});const remaining=Math.max(0,total-fixed);open.forEach(function(row,index){const value=row.querySelector('input');if(value){const share=index===open.length-1?remaining-(remaining/open.length||0)*index:remaining/open.length;value.value=share.toFixed(2).replace('.',',')}});rows.forEach((row,i)=>{const date=row.querySelector('input[type="date"]');if(date&&!date.dataset.edited){const d=new Date('2026-10-16');d.setMonth(d.getMonth()+i);date.value=d.toISOString().slice(0,10)}});const out=finance.querySelector('.finance-total-purchase strong');if(out)out.textContent=total.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}document.addEventListener('input',e=>{if(e.target.closest('.purchase-product')||e.target.closest('.finance-row-purchase')){if(e.target.closest('.finance-row-purchase')&&e.target.type!=='date')e.target.dataset.edited='1';recalc()}});document.addEventListener('change',e=>{if(e.target.closest('.purchase-product')||e.target.closest('.finance-row-purchase')){if(e.target.type==='date')e.target.dataset.edited='1';recalc()}});document.addEventListener('click',e=>{if(e.target.closest('.add-purchase-product,.add-purchase-installment,.purchase-plan-menu button'))setTimeout(recalc,30)});window.purchaseRecalculate=recalc});</script>
-<script>document.addEventListener('DOMContentLoaded',function(){function totalCompra(){const box=document.querySelector('.new-purchase');let t=0;box?.querySelectorAll('.purchase-product').forEach(r=>{const n=[...r.querySelectorAll('input')].map(x=>Number(String(x.value).replace(',','.'))||0);if(n[1]>0&&n[2]>0)t+=(n[1]*n[2])-n[3]+n[4]+n[5]+n[6]+n[7]});return Math.max(0,t)}function moneyValue(n){return Number(n||0).toFixed(2).replace('.',',')}function rows(fin){return [...fin.querySelectorAll('.finance-row-purchase')]}function distribute(fin,entry){const rs=rows(fin),total=totalCompra();if(!rs.length)return;let start=0;const count=rs.length,share=count>0?Math.floor((total*100/count))/100:0;for(let i=start;i<rs.length;i++)rs[i].querySelector('input').value=moneyValue(i===rs.length-1?total-([...rs.slice(0,i)].reduce((s,r)=>s+(Number(String(r.querySelector('input').value).replace(',','.'))||0),0)):share)}document.addEventListener('click',function(e){const b=e.target.closest('.purchase-plan-menu button');if(!b)return;e.preventDefault();e.stopImmediatePropagation();const fin=b.closest('.purchase-finance'),label=b.textContent.trim(),entry=label.startsWith('Entrada');if(!fin)return;fin.dataset.entryPlan=entry?'1':'0';let count=label.includes('5 parcelas')?5:(label.includes('120')?(entry?5:4):label.includes('90')?(entry?4:3):3);const base=fin.querySelector('.finance-row-purchase');while(rows(fin).length<count){const copy=base.cloneNode(true);copy.querySelectorAll('input').forEach(x=>{if(x.type!=='date')x.value='0,00';x.dataset.edited=''});fin.insertBefore(copy,fin.querySelector('.finance-total-purchase'))}while(rows(fin).length>count)rows(fin).at(-1).remove();distribute(fin,entry);rows(fin).forEach((r,i)=>{r.querySelector('span').textContent=(i+1)+'/'+rows(fin).length;const d=r.querySelector('input[type="date"]');if(d&&!d.dataset.edited){const x=new Date('2026-10-16');x.setMonth(x.getMonth()+i);d.value=x.toISOString().slice(0,10)}})},true);document.addEventListener('input',function(e){const field=e.target;if(!field.closest('.finance-row-purchase')||field.type==='date')return;const fin=field.closest('.purchase-finance'),rs=rows(fin),idx=rs.indexOf(field.closest('.finance-row-purchase'));if(idx<0)return;const total=totalCompra(),current=Number(String(field.value).replace(',','.'))||0;let used=0;for(let i=0;i<idx;i++)used+=Number(String(rs[i].querySelector('input').value).replace(',','.'))||0;const remaining=Math.max(0,total-used-current),count=rs.length-idx-1;if(count){const share=Math.floor(remaining*100/count)/100;for(let i=idx+1;i<rs.length;i++)rs[i].querySelector('input').value=moneyValue(i===rs.length-1?remaining-share*(count-1):share)}})});</script>
-<script>document.addEventListener('DOMContentLoaded',function(){document.addEventListener('input',function(e){const field=e.target;if(!field.closest('.finance-row-purchase')||field.type==='date')return;e.stopImmediatePropagation();const fin=field.closest('.purchase-finance'),rs=[...fin.querySelectorAll('.finance-row-purchase')],idx=rs.indexOf(field.closest('.finance-row-purchase'));let total=0;document.querySelectorAll('.purchase-product').forEach(r=>{const n=[...r.querySelectorAll('input')].map(x=>Number(String(x.value).replace(',','.'))||0);if(n[1]>0&&n[2]>0)total+=(n[1]*n[2])-n[3]+n[4]+n[5]+n[6]+n[7]});const current=Number(String(field.value).replace(',','.'))||0;let used=0;for(let i=0;i<idx;i++)used+=Number(String(rs[i].querySelector('input').value).replace(',','.'))||0;const remain=Math.max(0,total-used-current),count=rs.length-idx-1;if(count){const share=Math.floor(remain*100/count)/100;for(let i=idx+1;i<rs.length;i++)rs[i].querySelector('input').value=(i===rs.length-1?remain-share*(count-1):share).toFixed(2).replace('.',',')}} ,true)});</script>
+<script>document.addEventListener('DOMContentLoaded',function(){function recalc(){const box=document.querySelector('.new-purchase'),finance=box&&box.querySelector('.purchase-finance');if(!box||!finance)return;let total=0;box.querySelectorAll('.purchase-product').forEach(row=>{const n=[...row.querySelectorAll('input')].map(x=>window.parseBrMoney(x.value));const value=(n[1]||0)*(n[2]||0)-(n[3]||0)+(n[4]||0)+(n[5]||0)+(n[6]||0)+(n[7]||0);if((n[1]||0)>0&&(n[2]||0)>0)total+=Math.max(0,value)});const rows=[...finance.querySelectorAll('.finance-row-purchase')];let fixed=0,open=[];rows.forEach(function(row){const value=row.querySelector('input');if(value&&value.dataset.edited==='1')fixed+=window.parseBrMoney(value.value);else open.push(row)});const remaining=Math.max(0,total-fixed);open.forEach(function(row,index){const value=row.querySelector('input');if(value){const share=index===open.length-1?remaining-(remaining/open.length||0)*index:remaining/open.length;value.value=share.toFixed(2).replace('.',',')}});const baseIso=box.querySelector('#purchaseDate')?.value||new Date().toISOString().slice(0,10);rows.forEach((row,i)=>{const date=row.querySelector('input[type="date"]');if(date&&!date.dataset.edited){const d=new Date(baseIso+'T12:00:00');d.setMonth(d.getMonth()+i);date.value=d.toISOString().slice(0,10)}});const out=finance.querySelector('.finance-total-purchase strong');if(out)out.textContent=total.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}document.addEventListener('input',e=>{if(e.target.closest('.purchase-product')||e.target.closest('.finance-row-purchase')){if(e.target.closest('.finance-row-purchase')&&e.target.type!=='date')e.target.dataset.edited='1';recalc()}});document.addEventListener('change',e=>{if(e.target.closest('.purchase-product')||e.target.closest('.finance-row-purchase')){if(e.target.type==='date')e.target.dataset.edited='1';recalc()}});document.addEventListener('click',e=>{if(e.target.closest('.add-purchase-product,.add-purchase-installment,.purchase-plan-menu button'))setTimeout(recalc,30)});window.purchaseRecalculate=recalc});</script>
+<script>document.addEventListener('DOMContentLoaded',function(){function totalCompra(){const box=document.querySelector('.new-purchase');let t=0;box?.querySelectorAll('.purchase-product').forEach(r=>{const n=[...r.querySelectorAll('input')].map(x=>window.parseBrMoney(x.value));if(n[1]>0&&n[2]>0)t+=(n[1]*n[2])-n[3]+n[4]+n[5]+n[6]+n[7]});return Math.max(0,t)}function moneyValue(n){return Number(n||0).toFixed(2).replace('.',',')}function rows(fin){return [...fin.querySelectorAll('.finance-row-purchase')]}function distribute(fin,entry){const rs=rows(fin),total=totalCompra();if(!rs.length)return;let start=0;const count=rs.length,share=count>0?Math.floor((total*100/count))/100:0;for(let i=start;i<rs.length;i++)rs[i].querySelector('input').value=moneyValue(i===rs.length-1?total-([...rs.slice(0,i)].reduce((s,r)=>s+window.parseBrMoney(r.querySelector('input').value),0)):share)}document.addEventListener('click',function(e){const b=e.target.closest('.purchase-plan-menu button');if(!b)return;e.preventDefault();e.stopImmediatePropagation();const fin=b.closest('.purchase-finance'),label=b.textContent.trim(),entry=label.startsWith('Entrada');if(!fin)return;fin.dataset.entryPlan=entry?'1':'0';let count=label.includes('5 parcelas')?5:(label.includes('120')?(entry?5:4):label.includes('90')?(entry?4:3):3);const base=fin.querySelector('.finance-row-purchase');while(rows(fin).length<count){const copy=base.cloneNode(true);copy.querySelectorAll('input').forEach(x=>{if(x.type!=='date')x.value='0,00';x.dataset.edited=''});fin.insertBefore(copy,fin.querySelector('.finance-total-purchase'))}while(rows(fin).length>count)rows(fin).at(-1).remove();distribute(fin,entry);const baseIso=document.querySelector('#purchaseDate')?.value||new Date().toISOString().slice(0,10);rows(fin).forEach((r,i)=>{r.querySelector('span').textContent=(i+1)+'/'+rows(fin).length;const d=r.querySelector('input[type="date"]');if(d&&!d.dataset.edited){const x=new Date(baseIso+'T12:00:00');x.setMonth(x.getMonth()+i);d.value=x.toISOString().slice(0,10)}})},true);document.addEventListener('input',function(e){const field=e.target;if(!field.closest('.finance-row-purchase')||field.type==='date')return;const fin=field.closest('.purchase-finance'),rs=rows(fin),idx=rs.indexOf(field.closest('.finance-row-purchase'));if(idx<0)return;const total=totalCompra(),current=window.parseBrMoney(field.value);let used=0;for(let i=0;i<idx;i++)used+=window.parseBrMoney(rs[i].querySelector('input').value);const remaining=Math.max(0,total-used-current),count=rs.length-idx-1;if(count){const share=Math.floor(remaining*100/count)/100;for(let i=idx+1;i<rs.length;i++)rs[i].querySelector('input').value=moneyValue(i===rs.length-1?remaining-share*(count-1):share)}})});</script>
+<script>document.addEventListener('DOMContentLoaded',function(){document.addEventListener('input',function(e){const field=e.target;if(!field.closest('.finance-row-purchase')||field.type==='date')return;e.stopImmediatePropagation();const fin=field.closest('.purchase-finance'),rs=[...fin.querySelectorAll('.finance-row-purchase')],idx=rs.indexOf(field.closest('.finance-row-purchase'));let total=0;document.querySelectorAll('.purchase-product').forEach(r=>{const n=[...r.querySelectorAll('input')].map(x=>window.parseBrMoney(x.value));if(n[1]>0&&n[2]>0)total+=(n[1]*n[2])-n[3]+n[4]+n[5]+n[6]+n[7]});const current=window.parseBrMoney(field.value);let used=0;for(let i=0;i<idx;i++)used+=window.parseBrMoney(rs[i].querySelector('input').value);const remain=Math.max(0,total-used-current),count=rs.length-idx-1;if(count){const share=Math.floor(remain*100/count)/100;for(let i=idx+1;i<rs.length;i++)rs[i].querySelector('input').value=(i===rs.length-1?remain-share*(count-1):share).toFixed(2).replace('.',',')}} ,true)});</script>
 <script>document.addEventListener('DOMContentLoaded',function(){const obs=new MutationObserver(function(){document.querySelectorAll('.purchase-product').forEach(row=>{if(row.querySelector('.purchase-product-remove'))return;const b=document.createElement('button');b.type='button';b.className='purchase-product-remove item-remove';b.title='Excluir produto';b.innerHTML='<img src="public/icons/icons8-remove-48.png" alt="Excluir item" class="local-action-icon" style="width:14px;height:14px;object-fit:contain">';row.appendChild(b)})});obs.observe(document.body,{childList:true,subtree:true});document.addEventListener('click',function(e){const product=e.target.closest('.purchase-product-remove');if(product){e.preventDefault();e.stopImmediatePropagation();const section=product.closest('.products-section'),modal=product.closest('#newPurchase'),rows=section.querySelectorAll('.purchase-product');if(rows.length>1)product.closest('.purchase-product').remove();else{rows[0].querySelectorAll('input').forEach((inp,i)=>inp.value=i===0?'':'0');const st=rows[0].querySelector('strong');if(st)st.textContent='R$ 0,00'}if(window.calculatePurchaseTotal&&modal)window.calculatePurchaseTotal(modal);if(window.purchaseRecalculate)window.purchaseRecalculate();return}const remove=e.target.closest('.finance-remove');if(remove){e.preventDefault();e.stopImmediatePropagation();const fin=remove.closest('.purchase-finance'),row=remove.closest('.finance-row-purchase');if(fin.querySelectorAll('.finance-row-purchase').length>1){row.remove();const left=[...fin.querySelectorAll('.finance-row-purchase')];const total=Number((fin.querySelector('.finance-total-purchase strong')?.textContent||'0').replace(/[^0-9,-]/g,'').replace('.','').replace(',','.'))||0;const share=left.length?total/left.length:0;left.forEach((r,i)=>{r.querySelector('span').textContent=(i+1)+'/'+left.length;r.querySelector('input').value=(i===left.length-1?total-share*(left.length-1):share).toFixed(2).replace('.',',')})}return}const more=e.target.closest('.finance-more');if(more){e.preventDefault();e.stopImmediatePropagation();const row=more.closest('.finance-row-purchase');let panel=row.querySelector('.row-options');if(panel){panel.remove();return}const rowMethodSel=row.querySelector('.purchase-payment-method');const curMethod=rowMethodSel?rowMethodSel.value:'Dinheiro';const allMethods=['Dinheiro','Pix','Boleto','Cartão crédito','Cartão débito','Cheque','Transferência eletrônica','Duplicata','Carnê','Crédito loja','voucher','Sem documento'];panel=document.createElement('div');panel.className='row-options';panel.innerHTML='<b>Mais opções</b><label>Plano de contas<select><option>Compras (estoque)</option><option>Despesas operacionais</option><option>Despesas de vendas</option></select></label><label>Forma de pagamento<select class="opt-method-sel">'+allMethods.map(m=>'<option value="'+m+'"'+(m===curMethod?' selected':'')+'>'+m+'</option>').join('')+'</select></label><label>Número do documento<input placeholder="Nº documento / NF"></label><button type="button">✓</button><button type="button">×</button>';row.appendChild(panel);const optSel=panel.querySelector('.opt-method-sel');if(optSel&&rowMethodSel){optSel.onchange=function(){rowMethodSel.value=this.value}}panel.querySelectorAll('button')[0].onclick=()=>{if(optSel&&rowMethodSel)rowMethodSel.value=optSel.value;panel.remove()};panel.querySelectorAll('button')[1].onclick=()=>panel.remove()}},true)});</script><style>.purchase-product{position:relative;padding-right:44px}.purchase-product-remove{position:absolute;right:0;top:0;width:30px;height:27px;border:0;border-radius:0;background:#e94e50;color:#fff;display:inline-flex;align-items:center;justify-content:center}.purchase-product-remove:hover,.finance-remove:hover{filter:brightness(1.08);cursor:pointer}</style>
 <style>.finance-row-purchase{position:relative}.row-options{position:absolute;z-index:80;right:42px;top:32px;width:230px;background:#fff;border:1px solid #aaa;box-shadow:0 3px 8px #888;padding:0 10px 10px}.row-options>b{display:block;background:#238eaa;color:#fff;margin:0 -10px 8px;padding:7px}.row-options label{display:block!important;width:100%!important;margin:5px 0;font-size:11px}.row-options select,.row-options input{display:block;width:100%;height:27px;margin-top:3px}.row-options button{border:0;background:#29a55d;color:#fff;padding:6px 12px;margin-top:6px}.row-options button+button{background:#888}</style>
 <script>document.addEventListener('DOMContentLoaded',function(){let last='';const sync=()=>{const fin=document.querySelector('.purchase-finance');if(!fin)return;const rs=[...fin.querySelectorAll('.finance-row-purchase')],key=rs.length+':'+rs.map(r=>r.querySelector('span')?.textContent).join('|');if(key===last)return;last=rs.length+':pending';rs.forEach((r,i)=>{const s=r.querySelector('span');if(s)s.textContent=(i+1)+'/'+rs.length});last=rs.length+':'+rs.map(r=>r.querySelector('span')?.textContent).join('|')};const obs=new MutationObserver(sync);obs.observe(document.body,{childList:true,subtree:true});sync()});</script>
-<script>document.addEventListener('DOMContentLoaded',function(){document.addEventListener('click',function(e){const b=e.target.closest('.status-paid');if(!b)return;e.preventDefault();e.stopImmediatePropagation();const due=b.textContent.trim()==='Pago';b.textContent=due?'A pagar':'Pago';b.classList.toggle('status-due',due);const row=b.closest('.finance-row-purchase');const amount=Number(String(row?.querySelector('input')?.value||0).replace(',','.'))||0;const key='purchasePaid:'+row?.querySelector('span')?.textContent;const paid=JSON.parse(localStorage.getItem('purchasePaidRows')||'{}');if(!due&&!paid[key]){paid[key]=true;localStorage.setItem('purchasePaidRows',JSON.stringify(paid));localStorage.setItem('localCashBalance',String((Number(localStorage.getItem('localCashBalance')||0)-amount)))}else if(due&&paid[key]){delete paid[key];localStorage.setItem('purchasePaidRows',JSON.stringify(paid));localStorage.setItem('localCashBalance',String((Number(localStorage.getItem('localCashBalance')||0)+amount)))}},true)});</script>
-<script>document.addEventListener('DOMContentLoaded',function(){const obs=new MutationObserver(function(){document.querySelectorAll('.status-paid').forEach(b=>{if(b.dataset.initialized)return;b.dataset.initialized='1';b.textContent='A pagar';b.classList.add('status-due')})});obs.observe(document.body,{childList:true,subtree:true})});</script>
+<script>document.addEventListener('DOMContentLoaded',function(){document.addEventListener('click',function(e){const b=e.target.closest('.status-paid');if(!b)return;e.preventDefault();e.stopImmediatePropagation();const due=b.textContent.trim()==='Pago';b.textContent=due?'A pagar':'Pago';b.classList.toggle('status-due',due);b.dataset.initialized='1';const row=b.closest('.finance-row-purchase');const amount=window.parseBrMoney(row?.querySelector('input')?.value);const pCode=String(document.querySelector('#purchaseProtocolInput')?.value||window.__editingPurchase?.code||'draft').trim();const rowIdx=[...document.querySelectorAll('.purchase-finance .finance-row-purchase')].indexOf(row);const key='purchasePaid:'+pCode+':'+rowIdx;const paid=JSON.parse(localStorage.getItem('purchasePaidRows')||'{}');const curBal=Number(localStorage.getItem('localCashBalance')||0);if(!due&&!paid[key]){paid[key]=amount;localStorage.setItem('purchasePaidRows',JSON.stringify(paid));localStorage.setItem('localCashBalance',String(Number((curBal-amount).toFixed(2))))}else if(due&&paid[key]){const prevAmt=typeof paid[key]==='number'?paid[key]:amount;delete paid[key];localStorage.setItem('purchasePaidRows',JSON.stringify(paid));localStorage.setItem('localCashBalance',String(Number((curBal+prevAmt).toFixed(2))))}},true)});</script>
+<script>document.addEventListener('DOMContentLoaded',function(){const obs=new MutationObserver(function(){document.querySelectorAll('.status-paid').forEach(b=>{if(b.dataset.initialized)return;b.dataset.initialized='1';if(b.textContent.trim()!=='Pago'){b.textContent='A pagar';b.classList.add('status-due')}})});obs.observe(document.body,{childList:true,subtree:true})});</script>
 <script>document.addEventListener('DOMContentLoaded',function(){const a=[...document.querySelectorAll('.sidebar nav a')].find(x=>x.textContent.includes('Clientes'));if(a)a.href='clientes.html'});</script>
 <script src="menu-lateral.js?v=56"></script>
 <style id="compras-home-reference">
@@ -1080,12 +1204,12 @@ html body:has(.purchase-content) .new-purchase { inset:0 0 0 143px!important; }
     { subgrupo: 'R15', id: '195/65/R15T', descricao: '195/65/R15T', preco: 131.41 },
     { subgrupo: 'R15', id: '205/65/R15T', descricao: '205/65/R15T', preco: 144.81 },
     { subgrupo: 'R15', id: '205/70/R15T', descricao: '205/70/R15T', preco: 145.71 },
-    { subgrupo: 'R16', id: '195/55/R16T', descricao: '195/55/R16T', preco: 1.30 },
+    { subgrupo: 'R16', id: '195/55/R16T', descricao: '195/55/R16T', preco: 130.00 },
     { subgrupo: 'R16', id: '205/75/R16T', descricao: '205/75/R16T', preco: 155.90 },
     { subgrupo: 'R16', id: '215/65/R16T', descricao: '215/65/R16T', preco: 153.04 },
     { subgrupo: 'R16', id: '235/60/R16T', descricao: '235/60/R16T', preco: 148.75 },
     { subgrupo: 'R16', id: '265/70/R16T', descricao: '265/70/R16T', preco: 166.30 },
-    { subgrupo: 'R17', id: '225/45/R17T', descricao: '225/45/R17T', preco: 1.35 },
+    { subgrupo: 'R17', id: '225/45/R17T', descricao: '225/45/R17T', preco: 135.00 },
     { subgrupo: 'R13', id: '165/70/R13/06', descricao: '165/70/R13/A6', preco: 20.00 },
     { subgrupo: 'Borracheiro', id: 'RI2', descricao: 'RI 2º', preco: 15.00 }
   ];
@@ -1109,8 +1233,11 @@ html body:has(.purchase-content) .new-purchase { inset:0 0 0 143px!important; }
     if(!collection)return;
     var index=payables.findIndex(function(x){return String(x.sourceId)===String(collection.code)&&x.source==='coleta'});
     if(collection.status==='Comprada'){
+      var existingPay=index>=0?payables[index]:null;
+      var wasAlreadyPaid=Boolean(existingPay&&(existingPay.paid||/pag[oa]|quitad/i.test(String(existingPay.status||''))));
       var account={
-        id:index>=0?payables[index].id:'CP-'+collection.code,
+        id:existingPay?existingPay.id:'CP-'+collection.code,
+        code:existingPay?(existingPay.code||existingPay.id):'CP-'+collection.code,
         source:'coleta',
         sourceId:collection.code,
         type:'Conta a pagar',
@@ -1120,14 +1247,15 @@ html body:has(.purchase-content) .new-purchase { inset:0 0 0 143px!important; }
         dueDate:(extra&&extra.dueDate)||collection.dueDate||collection.date,
         paymentMethod:(extra&&extra.paymentMethod)||collection.paymentMethod||'A definir',
         amount:Number(collection.total)||0,
-        status:'Aberta',
-        paid:false,
+        value:Number(collection.total)||0,
+        status:wasAlreadyPaid?(existingPay.status||'Paga'):'Aberta',
+        paid:wasAlreadyPaid,
         category:(extra&&extra.category)||collection.category||'Compras (estoque)',
         updatedAt:new Date().toISOString()
       };
       if(index>=0)payables[index]=Object.assign({},payables[index],account);
       else payables.unshift(account);
-    }else if(index>=0&&payables[index].status!=='Paga'){
+    }else if(index>=0&&!payables[index].paid&&!/pag[oa]|quitad/i.test(String(payables[index].status||''))){
       payables[index].status='Aguardando compra';
       payables[index].updatedAt=new Date().toISOString();
     }
@@ -1835,6 +1963,24 @@ html body:has(.purchase-content) .new-purchase { inset:0 0 0 143px!important; }
             var del=JSON.parse(localStorage.getItem('deletedCollectionCodes')||'[]');
             if(!Array.isArray(del))del=[];
             if(!del.includes(codeStr)){del.push(codeStr);localStorage.setItem('deletedCollectionCodes',JSON.stringify(del));}
+          }catch(e){}
+          // Remove também conta a pagar órfã vinculada à visita excluída
+          try{
+            var pays=JSON.parse(localStorage.getItem('piremaxx_contas_pagar')||'[]');
+            if(Array.isArray(pays)){
+              var orphanIds=[];
+              var nextPays=pays.filter(function(p){
+                var isOrphan=p&&((p.source==='coleta'&&String(p.sourceId||'')===codeStr)||String(p.id||p.code||'')==='CP-'+codeStr);
+                if(isOrphan){orphanIds.push(String(p.id||p.code||'CP-'+codeStr));return false;}
+                return true;
+              });
+              if(orphanIds.length){
+                var delPay=new Set(JSON.parse(localStorage.getItem('deletedPayableCodes')||'[]').map(String));
+                orphanIds.forEach(function(id){delPay.add(id)});
+                localStorage.setItem('deletedPayableCodes',JSON.stringify(Array.from(delPay)));
+                localStorage.setItem('piremaxx_contas_pagar',JSON.stringify(nextPays));
+              }
+            }
           }catch(e){}
           saveCollectionsList(collections.filter(function(x){return String(x.code)!==codeStr}));
           draw();
@@ -3773,7 +3919,7 @@ document.addEventListener('DOMContentLoaded',function(){
     });
     var editing=window.__editingPurchase;
     return {
-      code:editing?editing.code:String(Date.now()).slice(-6),
+      code:editing?editing.code:(val('#purchaseProtocolInput').trim()||(typeof window.generateNextPurchaseProtocol==='function'?window.generateNextPurchaseProtocol():'01')),
       voucher:val('#purchaseVoucher').trim(),
       supplier:val('#purchaseSupplier')||'Fornecedor',
       buyer:val('#purchaseBuyer')||'Comprador Piremaxx',
@@ -3789,7 +3935,33 @@ document.addEventListener('DOMContentLoaded',function(){
     };
   }
 
+  function isCurrentPurchaseSaved(){
+    var editing=window.__editingPurchase;
+    if(!editing||!editing.code)return false;
+    var code=String(editing.code).trim();
+    if(!code)return false;
+    try{
+      var list=JSON.parse(localStorage.getItem('piremaxx_compras')||'[]');
+      if(Array.isArray(list)&&list.some(function(x){return String(x&&x.code||'').trim()===code}))return true;
+    }catch(e){}
+    return false;
+  }
+  window.syncPurchasePrintButtonState=function(modal){
+    var m=modal||document.querySelector('#newPurchase');
+    var btn=m&&m.querySelector('.purchase-btn-print');
+    if(!btn)return;
+    var canPrint=isCurrentPurchaseSaved();
+    btn.style.opacity=canPrint?'':'0.55';
+    btn.title=canPrint?'Imprimir compra':'Salve a compra antes de imprimir';
+  };
+
   function printCurrentPurchase(modal){
+    if(!isCurrentPurchaseSaved()){
+      var pType=modal&&modal.querySelector('#purchaseTypeSelect')?modal.querySelector('#purchaseTypeSelect').value:'Compra';
+      var msg=pType==='Orçamento'?'Salve o orçamento de compra antes de imprimir.':'Salve a compra antes de imprimir.';
+      if(typeof window.appMessage==='function')window.appMessage(msg);else alert(msg);
+      return;
+    }
     var draft=getCurrentPurchaseDraft(modal);
     if(!draft)return;
     if(typeof window.openPurchasePdf!=='function'){alert('A rotina de impressão da compra não foi carregada. Atualize a página e tente novamente.');return;}
@@ -3862,6 +4034,7 @@ document.addEventListener('DOMContentLoaded',function(){
     btnPrint.className='purchase-btn-print';
     btnPrint.textContent='▣ Imprimir';
     btnPrint.onclick=function(){ printCurrentPurchase(modal); };
+    setTimeout(function(){ if(typeof window.syncPurchasePrintButtonState==='function') window.syncPurchasePrintButtonState(modal); }, 0);
 
     var btnNfe=document.createElement('button');
     btnNfe.type='button';
@@ -3882,6 +4055,11 @@ document.addEventListener('DOMContentLoaded',function(){
     btnWa.className='purchase-btn-wa';
     btnWa.innerHTML='<img src="public/icons/icons8-whatsapp.gif" alt="" class="purchase-action-icon" style="width:16px;height:16px"> Enviar por WhatsApp';
     btnWa.onclick=function(){
+      if(!isCurrentPurchaseSaved()){
+        var msgSave='Salve a compra antes de enviá-la por WhatsApp.';
+        if(typeof window.appMessage==='function')window.appMessage(msgSave);else alert(msgSave);
+        return;
+      }
       var d=getCurrentPurchaseDraft(modal);
       if(typeof window.openPiremaxxWhatsAppModal==='function'){
         window.openPiremaxxWhatsAppModal({
@@ -3957,3 +4135,5 @@ document.addEventListener('DOMContentLoaded',function(){
   new MutationObserver(sync).observe(document.body,{childList:true,subtree:true});
 })();
 </script>
+</body>
+</html>

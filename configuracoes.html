@@ -1899,6 +1899,14 @@ CEP: 21011-130</textarea>
       });
 
       function switchCategory(cat) {
+        if (cat === 'usuarios') {
+          location.href = 'conta-usuarios.html';
+          return;
+        }
+        if (cat === 'conta') {
+          location.href = 'conta-usuarios.html#conta';
+          return;
+        }
         if (cat !== 'geral') {
           showToast('Esta aba estará ativa em breve.');
           return;
@@ -2040,6 +2048,14 @@ CEP: 21011-130</textarea>
         if (document.getElementById('cfgModoImpressao')) document.getElementById('cfgModoImpressao').value = generalConfig.modoImpressao || 'egestor';
         if (document.getElementById('cfgLogoPreviewImg')) document.getElementById('cfgLogoPreviewImg').src = generalConfig.logomarca || 'public/logo-impressao-egestor.png';
         if (document.getElementById('cfgPrefixoSufixoRelatorios')) document.getElementById('cfgPrefixoSufixoRelatorios').checked = generalConfig.prefixoSufixoRelatorios !== false;
+        if (generalConfig.smtpModo) {
+          var smtpRadio = document.querySelector('input[name="cfgSmtpModo"][value="' + generalConfig.smtpModo + '"]');
+          if (smtpRadio) smtpRadio.checked = true;
+        }
+        if (document.getElementById('cfgBaseLegalContatos') && generalConfig.baseLegalContatos != null) document.getElementById('cfgBaseLegalContatos').value = generalConfig.baseLegalContatos;
+        if (document.getElementById('cfgBaseLegalVendas') && generalConfig.baseLegalVendas != null) document.getElementById('cfgBaseLegalVendas').value = generalConfig.baseLegalVendas;
+        if (document.getElementById('cfgBaseLegalFinanceiro') && generalConfig.baseLegalFinanceiro != null) document.getElementById('cfgBaseLegalFinanceiro').value = generalConfig.baseLegalFinanceiro;
+        if (document.getElementById('cfgBaseLegalFiscal') && generalConfig.baseLegalFiscal != null) document.getElementById('cfgBaseLegalFiscal').value = generalConfig.baseLegalFiscal;
 
         try { renderPhoneChips(); } catch(e) {}
         try { renderEmailChips(); } catch(e) {}
@@ -2072,6 +2088,12 @@ CEP: 21011-130</textarea>
         generalConfig.cabecalho = (document.getElementById('cfgCabecalho')?.value || '').trim();
         generalConfig.modoImpressao = (document.getElementById('cfgModoImpressao')?.value || 'egestor').trim();
         generalConfig.prefixoSufixoRelatorios = document.getElementById('cfgPrefixoSufixoRelatorios') ? document.getElementById('cfgPrefixoSufixoRelatorios').checked : true;
+        var checkedSmtp = document.querySelector('input[name="cfgSmtpModo"]:checked');
+        generalConfig.smtpModo = checkedSmtp ? checkedSmtp.value : 'sistema';
+        generalConfig.baseLegalContatos = (document.getElementById('cfgBaseLegalContatos')?.value || '').trim();
+        generalConfig.baseLegalVendas = (document.getElementById('cfgBaseLegalVendas')?.value || '').trim();
+        generalConfig.baseLegalFinanceiro = (document.getElementById('cfgBaseLegalFinanceiro')?.value || '').trim();
+        generalConfig.baseLegalFiscal = (document.getElementById('cfgBaseLegalFiscal')?.value || '').trim();
         generalConfig.updatedAt = new Date().toISOString();
 
         var jsonStr = JSON.stringify(generalConfig);

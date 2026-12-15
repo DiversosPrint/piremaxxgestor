@@ -303,7 +303,13 @@
     color: #eafffa;
   }
 
-  @media (max-width: 768px) {
+  @media screen and (max-width: 768px) {
+    .top-toolbar {
+      flex-wrap: wrap;
+      height: auto;
+      padding: 8px 12px;
+      gap: 8px;
+    }
     .sheet-wrap {
       margin: 0;
       max-width: 100%;
@@ -314,6 +320,53 @@
     .sheet-wrap.mode-egestor {
       padding: 14px 12px 24px 12px;
     }
+    .eg-top {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+    }
+    .eg-brand-group {
+      align-items: center;
+      gap: 12px;
+    }
+    .eg-logo-img {
+      width: 108px;
+      max-height: 70px;
+      flex-shrink: 0;
+    }
+    .eg-doc-title {
+      font-size: 19px;
+      text-align: left !important;
+      white-space: normal;
+      margin-top: 2px;
+      font-weight: bold;
+      color: #17366f;
+    }
+    .eg-sale-info-grid {
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    table.eg-table {
+      font-size: 11px;
+    }
+    table.eg-table thead th,
+    table.eg-table tbody td,
+    table.eg-table tfoot td {
+      padding: 6px 5px;
+    }
+  }
+  html.public-whatsapp-view .pdf-toolbar {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    overflow: hidden !important;
+  }
+  html.public-whatsapp-view body {
+    background: #fff;
+  }
+  html.public-whatsapp-view .sheet-wrap {
+    margin-top: 0 !important;
+    box-shadow: none;
   }
   .pwa-bottom-nav,
   .mobile-bottom-bar,
@@ -362,6 +415,12 @@
 </style>
 <script>
   (function() {
+    try {
+      var sp = new URLSearchParams(location.search);
+      if (sp.has('key') || sp.has('k')) {
+        document.documentElement.classList.add('public-whatsapp-view');
+      }
+    } catch (e) {}
     function removeExtraneous() {
       document.querySelectorAll('.pwa-bottom-nav, .mobile-bottom-bar, .mobile-menu-toggle, .mobile-menu-backdrop, .mobile-drawer, #pwaInstallBanner').forEach(function(el) {
         el.remove();
@@ -572,7 +631,7 @@
     const saved = savedList.find(x => String(x.code).trim() === key);
     const imported = (window.importedSales || []).find(x => String(x.code).trim() === key);
     const fromUrl = decodeSalePayload(encodedPayload);
-    const sale = saved || fromUrl || imported || {
+    const sale = fromUrl || saved || imported || {
       code: key,
       client: 'Consumidor Final',
       vendor: 'Diego Miranda',
@@ -635,6 +694,31 @@
     const cInfo = findClientDetails(sale.client, sale);
     const sectionHeaderLabel = /or[cç]amento/i.test(docType) ? 'DADOS DO ORÇAMENTO' : ('DADOS DA ' + docType.toUpperCase());
 
+    const statusLabelMap = {
+      converted: 'Finalizada',
+      used_sale: 'Finalizada (Pneus Usados)',
+      pending: 'Aguardando aprovação',
+      approved: 'Aprovado',
+      rejected: 'Reprovado'
+    };
+    function fmtSaleStatus(st, fallbackType) {
+      const k = String(st || '').trim().toLowerCase();
+      return statusLabelMap[k] || (st ? String(st) : fallbackType);
+    }
+
+    const retEntries = [];
+    (allRet || []).forEach(ret => {
+      (Array.isArray(ret.items) && ret.items.length ? ret.items : [{ name: ret.description || 'Produto devolvido', qty: ret.quantity || '-', total: Number(ret.total || ret.value || 0) }])
+        .forEach(x => retEntries.push({
+          returnCode: ret.code || '-',
+          name: x.name || x.item || 'Produto devolvido',
+          qty: x.qty ?? x.quantity ?? '-',
+          total: Number(x.total || x.value || 0),
+          date: fmtDate(ret.date)
+        }));
+    });
+    const totalRet = (allRet || []).reduce((sum, x) => sum + Number(x.total || x.value || 0), 0);
+
     // MODO 1: Layout PDF eGestor (Idêntico ao PDF Venda número 3647)
     if (mode === 'egestor') {
       let totalQty = 0;
@@ -647,7 +731,7 @@
         totalQty += q;
         totalDisc += d;
         return '<tr>' +
-          '<td>' + esc(x.kind || 'Produto') + '</td>' +
+          '<td>' + esc(x.type || x.kind || 'Produto') + '</td>' +
           '<td>' + esc(x.name || x.item || 'Produto') + '</td>' +
           '<td class="eg-text-right">' + numBr(p) + '</td>' +
           '<td class="eg-text-right">' + q + '</td>' +
@@ -667,6 +751,13 @@
           '<td class="eg-text-center">' + esc(st) + '</td>' +
         '</tr>';
       }).join('');
+
+      const egReturnsHtml = retEntries.length
+        ? '<div class="eg-section-title">DEVOLUÇÕES REGISTRADAS</div>' +
+          '<table class="eg-table"><thead><tr><th>Devolução</th><th>Item</th><th class="eg-text-right">Quant.</th><th class="eg-text-right">Valor</th><th class="eg-text-center">Data</th></tr></thead><tbody>' +
+          retEntries.map(x => '<tr><td>' + esc(x.returnCode) + '</td><td>' + esc(x.name) + '</td><td class="eg-text-right">' + esc(x.qty) + '</td><td class="eg-text-right">' + money(x.total) + '</td><td class="eg-text-center">' + esc(x.date) + '</td></tr>').join('') +
+          '</tbody><tfoot><tr><td colspan="3">TOTAL DEVOLVIDO</td><td class="eg-text-right">' + money(totalRet) + '</td><td></td></tr></tfoot></table>'
+        : '';
 
       const defaultNotes = `RECEBI ${docType.toUpperCase()} Nº ${sale.code || ''}\n\n\nDATA: _____ / ______ / ______\n\n\nASS.:`;
       const rawNotes = String(sale.notes || sale.observations || '').trim() || defaultNotes;
@@ -692,7 +783,7 @@
           '</div>' +
           '<div class="eg-sale-info-right">' +
             'Data: ' + esc(fmtDate(sale.date)) + '<br>' +
-            'Situação: ' + esc(sale.status || docType) + '<br>' +
+            'Situação: ' + esc(fmtSaleStatus(sale.status || sale.quoteStatus, docType)) + '<br>' +
             'Vendedor: ' + esc(sale.vendor || 'Diego Miranda') + '<br>' +
             'Quantidade Total: ' + totalQty + ' un.' +
           '</div>' +
@@ -716,6 +807,7 @@
             '<td class="eg-text-right" style="font-size:14px">' + money(sale.total) + '</td>' +
           '</tr></tfoot>' +
         '</table>' +
+        egReturnsHtml +
         '<hr class="eg-divider">' +
         '<div class="eg-section-title">FINANCEIRO</div>' +
         '<table class="eg-table">' +
@@ -743,18 +835,6 @@
     }
 
     // MODO 2 e 3: Papel Timbrado Padronizado Piremaxx (com ou sem logomarca enviada encaixada)
-    const retEntries = [];
-    (allRet || []).forEach(ret => {
-      (Array.isArray(ret.items) && ret.items.length ? ret.items : [{ name: ret.description || 'Produto devolvido', qty: ret.quantity || '-', total: Number(ret.total || ret.value || 0) }])
-        .forEach(x => retEntries.push({
-          returnCode: ret.code || '-',
-          name: x.name || x.item || 'Produto devolvido',
-          qty: x.qty ?? x.quantity ?? '-',
-          total: Number(x.total || x.value || 0),
-          date: fmtDate(ret.date)
-        }));
-    });
-    const totalRet = (allRet || []).reduce((sum, x) => sum + Number(x.total || x.value || 0), 0);
     const returnHtml = retEntries.length
       ? '<h2 class="std-h2">Devoluções registradas</h2><table class="std-table"><thead><tr><th>Devolução</th><th>Produto ou serviço</th><th>Quantidade devolvida</th><th>Valor devolvido</th><th>Data</th></tr></thead><tbody>' +
         retEntries.map(x => '<tr><td>' + esc(x.returnCode) + '</td><td>' + esc(x.name) + '</td><td>' + esc(x.qty) + '</td><td>' + money(x.total) + '</td><td>' + esc(x.date) + '</td></tr>').join('') +
@@ -765,8 +845,7 @@
       : '';
 
     const cfgCabecalhoInline = cabLines.map(esc).join(' · ');
-    const hasCustomLogo = logoSrc && logoSrc !== 'public/logo-impressao-egestor.png';
-    const optionalLogoHtml = (mode === 'padronizado_com_logo' || hasCustomLogo)
+    const optionalLogoHtml = (mode === 'padronizado_com_logo')
       ? '<img class="std-uploaded-logo" src="' + esc(logoSrc) + '" alt="Logomarca">'
       : '';
     const stdTotalQty = its.reduce((acc, x) => acc + (Number(x.qty ?? x.quantity ?? 1) || 0), 0);
@@ -790,7 +869,7 @@
         '</div>' +
         '<div class="eg-sale-info-right">' +
           'Data: ' + esc(fmtDate(sale.date)) + '<br>' +
-          'Situação: ' + esc(sale.status || docType) + '<br>' +
+          'Situação: ' + esc(fmtSaleStatus(sale.status || sale.quoteStatus, docType)) + '<br>' +
           'Vendedor: ' + esc(sale.vendor || 'Diego Miranda') + '<br>' +
           'Quantidade Total: ' + stdTotalQty + ' un.' +
         '</div>' +
@@ -822,7 +901,35 @@
   }
 
   if (location.protocol !== 'file:') {
-    fetch('/api/storage', { cache: 'no-store' })
+    const shareKey = params.get('key') || params.get('k') || '';
+    const shareKind = params.get('kind') || '';
+    if (code && shareKey) {
+      const pubUrl = '/api/public-sale?code=' + encodeURIComponent(code) + '&key=' + encodeURIComponent(shareKey) + (shareKind ? ('&kind=' + encodeURIComponent(shareKind)) : '');
+      fetch(pubUrl, { cache: 'no-store' })
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+          if (!data || !data.ok || !data.sale) return;
+          if (data.logo) {
+            try { localStorage.setItem('piremaxx_logomarca_impressao', data.logo); } catch (e) {}
+          }
+          if (data.printConfig) {
+            try {
+              const cur = getPrintConfig();
+              const merged = Object.assign({}, cur);
+              if (data.printConfig.cabecalho) merged.cabecalho = data.printConfig.cabecalho;
+              if (data.printConfig.logomarca) merged.logomarca = data.printConfig.logomarca;
+              else if (data.logo) merged.logomarca = data.logo;
+              if (data.printConfig.modoImpressao) merged.modoImpressao = data.printConfig.modoImpressao;
+              localStorage.setItem('piremaxx_config_geral', JSON.stringify(merged));
+              activePrintMode = merged.modoImpressao || 'egestor';
+              if (styleSelect) styleSelect.value = activePrintMode;
+            } catch (e) {}
+          }
+          renderDocument(data.sale, Array.isArray(data.returns) ? data.returns : []);
+        })
+        .catch(() => {});
+    }
+    fetch('/api/storage', { cache: 'no-store', credentials: 'same-origin' })
       .then(r => r.ok ? r.json() : null)
       .then(db => {
         if (!db) return;

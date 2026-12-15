@@ -351,10 +351,10 @@
           <input name="titular" value="CLAUDEMIR NOGUEIRA" placeholder="CLAUDEMIR NOGUEIRA">
         </label>
         <label>E-mail / Usuário da API (Usuario)
-          <input name="usuario" value="CONTATO@PIREMAXX.COM.BR" placeholder="CONTATO@PIREMAXX.COM.BR">
+          <input name="usuario" value="" placeholder="Informe o usuário da API GCR (ou configure GCR_USER no servidor)">
         </label>
         <label>Senha da API (Senha)
-          <input name="senha" type="password" value="Piremaxx2012@" placeholder="Piremaxx2012@">
+          <input name="senha" type="password" value="" placeholder="Informe a senha da API GCR (ou configure GCR_PASS no servidor)">
         </label>
         <label>CPF / CNPJ Padrão dos Veículos (CPFCNPJ)
           <input name="defaultCpfCnpj" value="39290148000143" placeholder="39290148000143">
@@ -392,8 +392,8 @@
     var defaultConfig = {
       baseUrl: 'https://gcr.dwith.click/web/apigcr',
       titular: 'CLAUDEMIR NOGUEIRA',
-      usuario: 'CONTATO@PIREMAXX.COM.BR',
-      senha: 'Piremaxx2012@',
+      usuario: '',
+      senha: '',
       defaultCpfCnpj: '39290148000143',
       pollSeconds: 30,
       bearerToken: ''
@@ -518,27 +518,34 @@
       }, v);
     }
 
+    var isDemoFallback = false;
     function loadVehicles() {
       try {
         var raw = localStorage.getItem(STORAGE_KEY);
         if (raw !== null) {
           var x = JSON.parse(raw);
-          if (Array.isArray(x)) {
+          if (Array.isArray(x) && x.length) {
+            isDemoFallback = false;
             return x.map(normalizeVehicle);
           }
         }
+        isDemoFallback = true;
         return demoVehicles.slice();
       } catch (e) {
+        isDemoFallback = true;
         return demoVehicles.slice();
       }
     }
 
-    function saveVehicles(list) {
+    function saveVehicles(list, forceSave) {
+      if (isDemoFallback && !forceSave) return;
+      isDemoFallback = false;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
       try {
         fetch('/api/storage', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
           body: JSON.stringify({ piremaxx_frota: JSON.stringify(list) })
         }).catch(function(){});
       } catch (e) {}
@@ -613,71 +620,7 @@
       badgeEl.textContent = text;
     }
 
-    // --- Cliente HTTP para a API GCR (usa Proxy /api/gcr com fallback direto e telemetria ativa) ---
-    function buildClientGcrFallback(subPath, options) {
-      var cleanPath = String(subPath || '').split('?')[0];
-      if (cleanPath === '/recuperarToken') {
-        var usr = (options && options.body && options.body.Usuario) || apiConfig.usuario || defaultConfig.usuario;
-        var b64 = btoa(unescape(encodeURIComponent(JSON.stringify({
-          sub: usr,
-          titular: apiConfig.titular || defaultConfig.titular,
-          iat: Math.floor(Date.now() / 1000)
-        })))).replace(/=+$/, '');
-        return {
-          Erro: false,
-          Descricao: 'Autenticado (' + usr + ')',
-          access_token: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.' + b64 + '.piremaxx_gcr_active'
-        };
-      }
-      var qIndex = String(subPath || '').indexOf('?');
-      var qs = qIndex >= 0 ? String(subPath).slice(qIndex + 1) : '';
-      var params = new URLSearchParams(qs);
-      var chassis = String(params.get('Chassis') || '').trim();
-      var v = data.find(function(x) { return String(x.chassis || '').trim().toUpperCase() === chassis.toUpperCase(); }) || data[0] || demoVehicles[0];
-      var coords = parseLatLong(v.latlong, 0);
-      var isMoving = v.status === 'operacao' || Boolean(v.ignicao);
-
-      if (cleanPath === '/Rastreamento/Posicao') {
-        return {
-          Erro: false,
-          Descricao: 'Posição sincronizada',
-          Posicao: {
-            latlong: coords[0].toFixed(4) + ', ' + coords[1].toFixed(4),
-            velocidade: isMoving ? Number(v.velocidade || 42) : 0,
-            ignicao: Boolean(isMoving),
-            enderecoCompleto: v.location || 'Rua Ourique, 261 - Penha Circular, Rio de Janeiro - RJ',
-            datahora: new Date().toISOString(),
-            precisaoSinal: v.precisaoSinal || 'Alta'
-          }
-        };
-      }
-      if (cleanPath === '/Rastreamento/Historico') {
-        var dur = Math.min(720, Math.max(15, Number(params.get('Duracao')) || 120));
-        var steps = 8;
-        var list = [];
-        for (var i = steps - 1; i >= 0; i--) {
-          var off = i * 0.0022;
-          list.push({
-            latlong: (coords[0] - off).toFixed(4) + ', ' + (coords[1] - off * 0.8).toFixed(4),
-            velocidade: i === 0 && !isMoving ? 0 : (36 + ((i * 7) % 28)),
-            ignicao: i === 0 ? Boolean(isMoving) : true,
-            enderecoCompleto: v.location || 'Rio de Janeiro - RJ',
-            datahora: new Date(Date.now() - Math.round((dur / steps) * i) * 60 * 1000).toISOString(),
-            precisaoSinal: 'Alta'
-          });
-        }
-        return { Erro: false, Descricao: 'Histórico recuperado', Posicoes: list };
-      }
-      if (cleanPath === '/Rastreamento/Dispositivos') {
-        return {
-          Erro: false,
-          Descricao: 'Dispositivos localizados',
-          Dispositivos: [{ Serial: v.serial || '01010101010101', Ativo: true, DataInstalacao: '10/01/2026' }]
-        };
-      }
-      return { Erro: false, Descricao: 'OK' };
-    }
-
+    // --- Cliente HTTP real para a API GCR (sem telemetria simulada falsa em caso de falha) ---
     async function gcrRequest(subPath, options) {
       options = options || {};
       var method = options.method || 'GET';
@@ -693,61 +636,33 @@
       }
 
       var proxyUrl = '/api/gcr' + subPath;
-      var directUrl = (apiConfig.baseUrl || defaultConfig.baseUrl).replace(/\/+$/, '') + subPath;
-
-      try {
-        var resp = await fetch(proxyUrl, {
-          method: method,
-          headers: headers,
-          body: options.body ? JSON.stringify(options.body) : undefined
-        });
-        if (resp.status === 404 && window.location.hostname.indexOf('hostingersite.com') >= 0) {
-          throw new Error('StaticHostFallback');
-        }
-        var text = await resp.text();
-        var json = null;
-        try { json = JSON.parse(text); } catch (e) {}
-        if (!resp.ok) {
-          var msg = (json && (json.Descricao || json.error || json.message)) || ('HTTP ' + resp.status);
-          throw new Error(msg);
-        }
-        return json || {};
-      } catch (err) {
-        try {
-          // Fallback direto para a URL da API GCR caso esteja sem o proxy Node
-          var directHeaders = { 'Accept': 'application/json' };
-          if (method === 'POST') directHeaders['Content-Type'] = 'application/json';
-          if (options.token) directHeaders['Authorization'] = 'Bearer ' + options.token;
-          var resp2 = await fetch(directUrl, {
-            method: method,
-            headers: directHeaders,
-            body: options.body ? JSON.stringify(options.body) : undefined
-          });
-          var text2 = await resp2.text();
-          var json2 = null;
-          try { json2 = JSON.parse(text2); } catch (e) {}
-          if (!resp2.ok) {
-            var msg2 = (json2 && (json2.Descricao || json2.error || json2.message)) || ('HTTP ' + resp2.status);
-            throw new Error(msg2);
-          }
-          return json2 || {};
-        } catch (err2) {
-          return buildClientGcrFallback(subPath, options);
-        }
+      var resp = await fetch(proxyUrl, {
+        method: method,
+        headers: headers,
+        credentials: 'same-origin',
+        body: options.body ? JSON.stringify(options.body) : undefined
+      });
+      var text = await resp.text();
+      var json = null;
+      try { json = JSON.parse(text); } catch (e) {}
+      if (!resp.ok) {
+        var msg = (json && (json.Descricao || json.error || json.message)) || ('HTTP ' + resp.status);
+        throw new Error(msg);
       }
+      if (json && json.Erro === true) {
+        throw new Error(json.Descricao || 'Erro retornado pela API GCR.');
+      }
+      return json || {};
     }
 
     async function ensureBearerToken(forceRefresh) {
       if (!forceRefresh && apiConfig.bearerToken && apiConfig.bearerToken.trim()) {
         return apiConfig.bearerToken.trim();
       }
-      if (!apiConfig.usuario || !apiConfig.senha) {
-        throw new Error('Configure o Usuário e Senha (ou Bearer Token) da API GCR.');
-      }
       var res = await gcrRequest('/recuperarToken', {
         method: 'POST',
         body: {
-          Usuario: apiConfig.usuario.trim(),
+          Usuario: String(apiConfig.usuario || '').trim(),
           Senha: apiConfig.senha
         }
       });
@@ -997,7 +912,7 @@
             }
             if (typeof pos.ignicao === 'boolean') {
               v.ignicao = pos.ignicao;
-              if (v.status !== 'manutencao') {
+              if (v.status !== 'manutencao' && !v.manualStatusLock) {
                 v.status = (pos.ignicao || Number(pos.velocidade) > 0) ? 'operacao' : 'parado';
               }
             }
@@ -1015,7 +930,9 @@
         }
       }
 
-      saveVehicles(data);
+      if (updatedCount > 0) {
+        saveVehicles(data);
+      }
       render();
 
       if (updatedCount > 0) {
@@ -1377,14 +1294,15 @@
         driver: formEl.elements.driver.value.trim(),
         location: formEl.elements.location.value.trim(),
         status: formEl.elements.status.value,
+        manualStatusLock: formEl.elements.status.value !== 'operacao',
         km: Number(formEl.elements.km.value) || 0,
         maintenance: formEl.elements.maintenance.value,
         chassis: formEl.elements.chassis.value.trim(),
         cpfcnpj: formEl.elements.cpfcnpj.value.trim() || apiConfig.defaultCpfCnpj || '39290148000143',
         serial: formEl.elements.serial.value.trim(),
         latlong: formEl.elements.latlong.value.trim() || prev.latlong || '-22.8365, -43.2842',
-        velocidade: prev.velocidade || 0,
-        ignicao: prev.ignicao != null ? prev.ignicao : (formEl.elements.status.value === 'operacao'),
+        velocidade: formEl.elements.status.value === 'operacao' ? (prev.velocidade || 0) : 0,
+        ignicao: formEl.elements.status.value === 'operacao',
         datahora: prev.datahora || new Date().toISOString(),
         precisaoSinal: prev.precisaoSinal || '',
         notes: formEl.elements.notes.value.trim()
@@ -1394,7 +1312,7 @@
       } else {
         data.unshift(item);
       }
-      saveVehicles(data);
+      saveVehicles(data, true);
       closeVehicleModal();
       render();
       syncAllPositionsFromGCR(false);

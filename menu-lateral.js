@@ -476,8 +476,9 @@
 
       let sess=null;
       try{sess=JSON.parse(localStorage.getItem('piremaxx_sessao')||'null')}catch(e){}
-      const displayName=(sess&&sess.nome)?String(sess.nome).toUpperCase():'ODIMAN COSTA';
-      const roleLabel=(sess&&sess.perfil==='vendedor')?'Vendedor':(sess&&sess.perfil==='financeiro')?'Financeiro':'Administrador';
+      const displayName=(sess&&sess.nome)?String(sess.nome).toUpperCase():'USUÁRIO';
+      const roleMap={admin:'Administrador',comercial:'Comercial',vendedor:'Vendedor',financeiro:'Financeiro',operacional:'Operacional'};
+      const roleLabel=(sess&&sess.perfil&&roleMap[String(sess.perfil).toLowerCase()])||(sess&&sess.permissaoLabel)||'Usuário';
       userEl.classList.add('user');
       if(!userEl.querySelector('.user-menu') || !userEl.querySelector('.user-menu-head')){
         userEl.innerHTML='<span class="user-avatar" aria-hidden="true"></span><span class="user-info"><b>'+displayName+'</b><small>DNFX - COMERCIO DE PNEUS</small></span><div class="user-menu"><div class="user-menu-head"><button type="button" class="user-menu-head-avatar" title="Clique para carregar foto do perfil" aria-label="Carregar foto do perfil"><span class="user-menu-cam-badge" aria-hidden="true"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span></button><div class="user-menu-head-text"><strong>'+displayName+'</strong><span>'+roleLabel+' · Piremaxx</span></div></div><div class="user-menu-avatar-section"><input type="file" accept="image/*" class="user-avatar-file-input" hidden><button type="button" class="user-menu-upload-btn"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Carregar foto do perfil</span></button><div class="user-menu-presets-row"><span class="user-menu-presets-label">Avatar:</span><button type="button" class="avatar-preset-btn" data-avatar-preset="default" title="Avatar Executivo 1" style="background-image:url(&quot;'+AVATAR_PRESETS.default+'&quot;)"></button><button type="button" class="avatar-preset-btn" data-avatar-preset="navy" title="Avatar Executivo 2" style="background-image:url(&quot;'+AVATAR_PRESETS.navy+'&quot;)"></button><button type="button" class="avatar-preset-btn" data-avatar-preset="female" title="Avatar Executiva" style="background-image:url(&quot;'+AVATAR_PRESETS.female+'&quot;)"></button><button type="button" class="avatar-reset-btn" title="Restaurar avatar padrão">Padrão</button></div></div><a href="configuracoes.html#conta"><span class="user-menu-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>Minha conta</a><a href="configuracoes.html"><span class="user-menu-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>Usuários e Permissões</a><a href="configuracoes.html#novo"><span class="user-menu-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg></span>Novo usuário</a><a href="configuracoes.html"><span class="user-menu-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>Configurações</a><a href="#" data-action="open-backup-modal"><span class="user-menu-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></span>💾 Backup e Restauração</a><a href="login.html" data-logout-link="1"><span class="user-menu-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></span>Sair / Trocar usuário</a></div>';
@@ -552,14 +553,10 @@
   function isCurrentUserAdmin(){
     let sess=null;
     try{sess=JSON.parse(localStorage.getItem('piremaxx_sessao')||'null')}catch(e){}
-    if(!sess)return true;
+    if(!sess||typeof sess!=='object')return false;
     const p=String(sess.perfil||'').toLowerCase().trim();
-    const l=String(sess.permissaoLabel||'').toLowerCase().trim();
-    const n=String(sess.nome||'').toLowerCase().trim();
-    if(p==='admin'||p.includes('admin')||p.includes('administrador')||p.includes('diretor'))return true;
-    if(l.includes('completo')||l.includes('total')||l.includes('admin')||l.includes('administrador'))return true;
-    if(n.includes('odiman')||n.includes('admin'))return true;
-    if(!sess.permissoes||Object.keys(sess.permissoes).length===0)return true;
+    if(p==='admin'||p==='administrador')return true;
+    if(sess.permissoes&&sess.permissoes.configuracoes===true)return true;
     return false;
   }
   function ensureBackupLinkInNav(){
@@ -643,8 +640,18 @@
 
 // Auditoria global do sistema (registra eventos reais para exibição em "Últimas Atividades" na Home)
 (function(){
-  function logAudit(entry){
+  function logAudit(entry, actionArg, detailArg){
     try{
+      var obj=(entry&&typeof entry==='object')?entry:{
+        module:String(entry||'Sistema'),
+        action:String(actionArg||'Registrou atividade'),
+        detail:String(detailArg||'')
+      };
+      var currentUser='';
+      try{
+        var s=JSON.parse(localStorage.getItem('piremaxx_sessao')||'null');
+        if(s&&(s.login||s.nome))currentUser=String(s.login||s.nome);
+      }catch(e){}
       var list=JSON.parse(localStorage.getItem('piremaxx_auditoria')||'[]');
       if(!Array.isArray(list))list=[];
       var now=new Date();
@@ -653,12 +660,12 @@
       list.unshift({
         id:'aud-'+Date.now()+'-'+Math.floor(Math.random()*1000),
         timestamp:now.getTime(),
-        dateStr:entry.dateStr||dateStr,
-        user:entry.user||'odiman',
-        module:entry.module||'Sistema',
-        action:entry.action||'Registrou atividade',
-        detail:entry.detail||'',
-        value:entry.value||''
+        dateStr:obj.dateStr||dateStr,
+        user:obj.user||currentUser||'sistema',
+        module:obj.module||'Sistema',
+        action:obj.action||'Registrou atividade',
+        detail:obj.detail||'',
+        value:obj.value||''
       });
       if(list.length>80)list=list.slice(0,80);
       localStorage.setItem('piremaxx_auditoria',JSON.stringify(list));
@@ -1763,6 +1770,14 @@
   function buildPiremaxxPdfUrl(code, opts){
     const codeStr = String(code || '3300').trim();
     const key = generatePiremaxxPdfKey(codeStr);
+    const isPurchaseDoc = /compra/i.test(String((opts && opts.type) || ''));
+    if (location.protocol !== 'file:') {
+      const cleanUrl = new URL('venda-pdf.html', location.origin + '/');
+      cleanUrl.searchParams.set('code', codeStr);
+      cleanUrl.searchParams.set('key', key);
+      if (isPurchaseDoc) cleanUrl.searchParams.set('kind', 'compra');
+      return cleanUrl.href;
+    }
     const urlObj = new URL('venda-pdf.html', location.href);
     urlObj.searchParams.set('code', codeStr);
     urlObj.searchParams.set('key', key);
@@ -2299,7 +2314,8 @@
     const code = String(opts.code || '3300').trim();
     const docTypeRaw = String(opts.type || 'Venda').trim();
     const isQuote = docTypeRaw.toLowerCase().includes('orçamento') || docTypeRaw.toLowerCase().includes('orcamento');
-    const docLabel = opts.docLabel || (isQuote ? ('o orçamento nº ' + code) : ('o pedido de venda nº ' + code));
+    const isPurchase = docTypeRaw.toLowerCase().includes('compra');
+    const docLabel = opts.docLabel || (isQuote ? ('o orçamento nº ' + code) : (isPurchase ? ('o comprovante de compra nº ' + code) : ('o pedido de venda nº ' + code)));
     const openPdfUrl = opts.pdfUrl || buildPiremaxxPdfUrl(code, opts);
     const displayUrl = opts.displayUrl || openPdfUrl;
     const initialPhone = opts.phone != null ? String(opts.phone) : findContactPhone(opts.client || '');
@@ -2823,7 +2839,17 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
     'piremaxx_coletas',
     'deletedCollectionCodes',
     'piremaxx_contas_receber',
+    'deletedReceivableCodes',
     'piremaxx_contas_pagar',
+    'deletedPayableCodes',
+    'piremaxx_transferencias',
+    'deletedTransferCodes',
+    'piremaxx_recorrencias',
+    'deletedRecurrenceCodes',
+    'piremaxx_recibos',
+    'deletedReceiptCodes',
+    'piremaxx_conciliacoes',
+    'deletedConciliationCodes',
     'localCashBalance',
     'localCashTransactions',
     'returnReceivableAdjustments',
@@ -2832,16 +2858,24 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
     'piremaxx_config_geral',
     'piremaxx_logomarca_impressao',
     'piremaxx_frota',
-    'piremaxx_gcr_api_config'
+    'piremaxx_gcr_api_config',
+    'piremaxx_estoque_usados',
+    'piremaxx_ajustes_estoque',
+    'archivedProductCodes',
+    'piremaxx_examinadores',
+    'piremaxx_stock_ledger',
+    'piremaxx_auditoria',
+    'pixConfigSaved',
+    'piremaxx_pix_config',
+    'piremaxx_pix_cobrancas'
   ];
 
-  const origSetItem = Storage.prototype.setItem.bind(localStorage);
+  const rawSetItem = Storage.prototype.setItem;
+  const origSetItem = rawSetItem.bind(localStorage);
   const origGetItem = Storage.prototype.getItem.bind(localStorage);
 
-  // Época dos dados: quando as planilhas são reimportadas, os dados locais antigos
-  // (clientes, fornecedores, produtos, vendas e derivados) são descartados uma única vez
-  // neste navegador, para que o sistema passe a usar somente os dados novos.
-  const DATA_EPOCH = 'planilhas-2026-11-09';
+  // Época dos dados unificada com login.html (evita loop de limpeza de localStorage)
+  const DATA_EPOCH = 'planilhas-2026-11-09-v2';
   try {
     if (origGetItem('piremaxx_data_epoch') !== DATA_EPOCH) {
       ['localSales','localReturns','returnReceivableAdjustments','deletedSaleCodes','deletedSalesCodes','deletedSales',
@@ -2877,42 +2911,6 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
       );
 
       let changed = (Array.isArray(d1) ? d1.length : 0) !== delSet.size || (Array.isArray(d2) ? d2.length : 0) !== delSet.size;
-
-      // Caso o usuário tenha selecionado " todas " na Página 1 (100 linhas) e desmarcado apenas algumas vendas (ex.: 98 excluídas),
-      // propaga a exclusão para as páginas anteriores do histórico importado para manter apenas os registros preservados pelo usuário.
-      const imported = Array.isArray(window.importedSales) ? window.importedSales : ((window.cloneData && Array.isArray(window.cloneData.sales)) ? window.cloneData.sales : []);
-      if (imported.length > 100 && delSet.size >= 50) {
-        let localArr = [];
-        try { localArr = JSON.parse(origGetItem('localSales') || '[]'); } catch (e) { localArr = []; }
-        const orderedSalesCodes = [];
-        const seenCodes = new Set();
-        (Array.isArray(localArr) ? localArr : []).forEach(function(s) {
-          const t = String(s.type || 'Venda').toLowerCase();
-          if (t.includes('orçamento') || t.includes('orcamento') || t.includes('devolu')) return;
-          const c = String(s.code || '').trim();
-          if (c && !seenCodes.has(c)) { seenCodes.add(c); orderedSalesCodes.push(c); }
-        });
-        imported.forEach(function(s) {
-          const t = String(s.type || 'Venda').toLowerCase();
-          if (t.includes('orçamento') || t.includes('orcamento') || t.includes('devolu')) return;
-          const c = String(s.code || '').trim();
-          if (c && !seenCodes.has(c)) { seenCodes.add(c); orderedSalesCodes.push(c); }
-        });
-
-        const page1Codes = orderedSalesCodes.slice(0, 100);
-        const restCodes = orderedSalesCodes.slice(100);
-        const deletedInPage1 = page1Codes.filter(function(c) { return delSet.has(c); }).length;
-        const deletedInRest = restCodes.filter(function(c) { return delSet.has(c); }).length;
-
-        if (deletedInPage1 >= 80 && restCodes.length > 0 && deletedInRest < 10) {
-          restCodes.forEach(function(c) {
-            if (!delSet.has(c)) {
-              delSet.add(c);
-              changed = true;
-            }
-          });
-        }
-      }
 
       if (delSet.size > 0) {
         try {
@@ -3017,12 +3015,15 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
       payload['piremaxx_contatos'] = origGetItem('piremaxx_contatos') || '[]';
     }
     try {
-      return fetch('/api/storage', {
+      const bodyStr = JSON.stringify(payload);
+      const opts = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        keepalive: true
-      }).catch(function(){});
+        credentials: 'same-origin',
+        body: bodyStr
+      };
+      if (bodyStr.length < 60000) opts.keepalive = true;
+      return fetch('/api/storage', opts).catch(function(){});
     } catch (e) {
       return Promise.resolve();
     }
@@ -3030,12 +3031,25 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
 
   window.piremaxxSyncOnline = pushKeyToServer;
   window.syncSupplierMirror = syncSupplierMirror;
+  window.piremaxxSetLocalStorageOnly = function(key, value) {
+    try {
+      origSetItem(key, value);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  };
 
   Storage.prototype.setItem = function(key, value) {
-    origSetItem(key, value);
-    if (key === 'deletedSaleCodes') origSetItem('deletedSalesCodes', value);
-    else if (key === 'deletedSalesCodes') origSetItem('deletedSaleCodes', value);
-    if (this === localStorage && SYNC_KEYS.includes(key)) {
+    try {
+      rawSetItem.call(this, key, value);
+    } catch (e) {}
+    if (this !== localStorage) return;
+    try {
+      if (key === 'deletedSaleCodes') origSetItem('deletedSalesCodes', value);
+      else if (key === 'deletedSalesCodes') origSetItem('deletedSaleCodes', value);
+    } catch (e) {}
+    if (SYNC_KEYS.includes(key)) {
       pushKeyToServer(key, value);
     }
   };
@@ -3043,8 +3057,16 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
   normalizePiremaxxDeletedSales();
   syncSupplierMirror();
 
-  if (location.protocol !== 'file:' && !/financeiro(?:-pagamentos)?\.html$/i.test(location.pathname)) {
-    fetch('/api/storage', { cache: 'no-store' })
+  function runTwoWaySync() {
+    if (location.protocol === 'file:' || /financeiro(?:-pagamentos)?\.html$/i.test(location.pathname)) return;
+    const isSalesPage = /vendas\.html$/i.test(location.pathname);
+    const excludedSyncKeys = isSalesPage
+      ? new Set(['piremaxx_contas_receber', 'piremaxx_fornecedores', 'piremaxx_clientes_compras'])
+      : new Set();
+    const storageUrl = excludedSyncKeys.size
+      ? ('/api/storage?exclude=' + encodeURIComponent(Array.from(excludedSyncKeys).join(',')))
+      : '/api/storage';
+    fetch(storageUrl, { cache: 'no-store', credentials: 'same-origin' })
       .then(function(r) { return r.ok ? r.json() : null; })
       .then(function(serverDB) {
         if (!serverDB || typeof serverDB !== 'object') return;
@@ -3084,8 +3106,69 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
           }
         }
 
+        // Consolida códigos de lançamentos financeiros excluídos entre navegador e servidor
+        [
+          ['piremaxx_contas_receber', 'deletedReceivableCodes'],
+          ['piremaxx_contas_pagar', 'deletedPayableCodes'],
+          ['piremaxx_transferencias', 'deletedTransferCodes'],
+          ['piremaxx_recorrencias', 'deletedRecurrenceCodes'],
+          ['piremaxx_recibos', 'deletedReceiptCodes'],
+          ['piremaxx_conciliacoes', 'deletedConciliationCodes']
+        ].forEach(function(pair) {
+          const storeKey = pair[0], delKey = pair[1];
+          try {
+            const locDel = JSON.parse(origGetItem(delKey) || '[]');
+            const srvDel = JSON.parse(serverDB[delKey] || '[]');
+            const srvDelSet = new Set((Array.isArray(srvDel) ? srvDel : []).map(function(x) { return String(x || '').trim(); }).filter(Boolean));
+            const mergedFinDel = new Set([
+              ...(Array.isArray(locDel) ? locDel : []),
+              ...(Array.isArray(srvDel) ? srvDel : [])
+            ].map(function(x) { return String(x || '').trim(); }).filter(Boolean));
+            // Se o servidor já tem o item ativo (ex: venda recriada/reconvertida via /api/sale-receivables-sync) e ele NÃO está excluído no servidor, não re-bloqueia
+            try {
+              const srvItems = JSON.parse(serverDB[storeKey] || '[]');
+              if (Array.isArray(srvItems)) {
+                srvItems.forEach(function(item) {
+                  if (!item || typeof item !== 'object') return;
+                  const id = String(item.id != null ? item.id : '').trim();
+                  const code = String(item.code != null ? item.code : '').trim();
+                  if (id && !srvDelSet.has(id)) mergedFinDel.delete(id);
+                  if (code && !srvDelSet.has(code)) mergedFinDel.delete(code);
+                });
+              }
+            } catch (e) {}
+            if (mergedFinDel.size > 0) {
+              const mergedDelStr = JSON.stringify(Array.from(mergedFinDel));
+              if (origGetItem(delKey) !== mergedDelStr) {
+                try { origSetItem(delKey, mergedDelStr); } catch (e) {}
+                updatedAny = true;
+              }
+              if (serverDB[delKey] !== mergedDelStr) {
+                toPush[delKey] = mergedDelStr;
+              }
+              const locListRaw = origGetItem(storeKey);
+              if (locListRaw) {
+                const locList = JSON.parse(locListRaw || '[]');
+                if (Array.isArray(locList)) {
+                  const filtered = locList.filter(function(item) {
+                    if (!item || typeof item !== 'object') return false;
+                    const id = String(item.id != null ? item.id : '').trim();
+                    const code = String(item.code != null ? item.code : '').trim();
+                    return !(mergedFinDel.has(id) || mergedFinDel.has(code));
+                  });
+                  if (filtered.length !== locList.length) {
+                    try { origSetItem(storeKey, JSON.stringify(filtered)); } catch (e) {}
+                    updatedAny = true;
+                  }
+                }
+              }
+            }
+          } catch (e) {}
+        });
+
         SYNC_KEYS.forEach(function(k) {
-          if (k === 'deletedSaleCodes' || k === 'deletedSalesCodes') return;
+          if (excludedSyncKeys.has(k)) return;
+          if (k === 'deletedSaleCodes' || k === 'deletedSalesCodes' || k === 'deletedReceivableCodes' || k === 'deletedPayableCodes' || k === 'deletedTransferCodes' || k === 'deletedRecurrenceCodes' || k === 'deletedReceiptCodes' || k === 'deletedConciliationCodes') return;
           const localVal = origGetItem(k);
           const serverVal = serverDB[k];
           if (k === 'localSales' && serverVal) {
@@ -3098,7 +3181,6 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
                 const n = Number(s.code);
                 if (!isNaN(n) && n > maxCodeNum) maxCodeNum = n;
               });
-              if (maxCodeNum < 3477) maxCodeNum = 3477;
 
               const map = new Map();
               (Array.isArray(srvSales) ? srvSales : []).forEach(function(s) {
@@ -3119,15 +3201,16 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
                   if (!isSame) {
                     maxCodeNum++;
                     const oldCode = c;
-                    c = String(maxCodeNum);
+                    c = String(maxCodeNum).padStart(2, '0');
                     s.code = c;
                     s.conflictReassignedFrom = oldCode;
+                    delete s.isPendingSync;
                     localConflictCount++;
                     console.warn('[Sync] Conflito de protocolo resolvido: Venda #' + oldCode + ' de ' + s.client + ' renomeada para #' + c);
                   }
                 } else if (s.isPendingSync || c.startsWith('OFF-') || c.startsWith('TMP-')) {
                   maxCodeNum++;
-                  c = String(maxCodeNum);
+                  c = String(maxCodeNum).padStart(2, '0');
                   s.code = c;
                   delete s.isPendingSync;
                   localConflictCount++;
@@ -3321,17 +3404,62 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
                 }
               }
             } catch (e) {}
+          } else if (serverVal && localVal && (k === 'localProducts' || k === 'localServices' || k === 'localReturns' || k === 'piremaxx_compras' || k === 'piremaxx_frota')) {
+            try {
+              const localArr = JSON.parse(localVal);
+              const serverArr = JSON.parse(serverVal);
+              const delKeyMap = {
+                localProducts: 'deletedProductCodes',
+                localServices: 'deletedServiceCodes'
+              };
+              const delKey = delKeyMap[k];
+              const deletedSet = delKey
+                ? new Set([
+                    ...(JSON.parse(origGetItem(delKey) || '[]') || []),
+                    ...(JSON.parse(serverDB[delKey] || '[]') || [])
+                  ].map(function(x) { return String(x || '').trim(); }).filter(Boolean))
+                : new Set();
+              if (Array.isArray(localArr) && Array.isArray(serverArr)) {
+                const map = new Map();
+                const getId = function(item) {
+                  if (!item || typeof item !== 'object') return '';
+                  return String(item.code ?? item.id ?? item.placa ?? item.chassis ?? item.name ?? item.nome ?? '').trim();
+                };
+                const putItem = function(item) {
+                  const id = getId(item);
+                  if (!id || deletedSet.has(id)) return;
+                  const prev = map.get(id);
+                  if (!prev || String(item.updatedAt || item.date || '') >= String(prev.updatedAt || prev.date || '')) {
+                    map.set(id, item);
+                  }
+                };
+                serverArr.forEach(putItem);
+                localArr.forEach(putItem);
+                const merged = Array.from(map.values());
+                const mergedStr = JSON.stringify(merged);
+                if (localVal !== mergedStr) {
+                  origSetItem(k, mergedStr);
+                  updatedAny = true;
+                }
+                if (serverVal !== mergedStr) {
+                  toPush[k] = mergedStr;
+                }
+              }
+            } catch (e) {}
           }
         });
         normalizePiremaxxDeletedSales();
         syncSupplierMirror();
         if (Object.keys(toPush).length) {
-          fetch('/api/storage', {
+          const pushBody = JSON.stringify(toPush);
+          const pushOpts = {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(toPush),
-            keepalive: true
-          }).catch(function(){});
+            credentials: 'same-origin',
+            body: pushBody
+          };
+          if (pushBody.length < 60000) pushOpts.keepalive = true;
+          fetch('/api/storage', pushOpts).catch(function(){});
         }
         if (updatedAny) {
           if (typeof window.renderContactsTable === 'function') {
@@ -3343,8 +3471,17 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
           if (typeof window.reloadSalesFromStorage === 'function') {
             window.reloadSalesFromStorage();
           }
+          if (typeof window.refreshCatalogProducts === 'function') {
+            window.refreshCatalogProducts();
+          }
+          if (typeof window.renderProductsTable === 'function') {
+            window.renderProductsTable();
+          }
           if (typeof window.reloadCollectionsFromStorage === 'function') {
             window.reloadCollectionsFromStorage();
+          }
+          if (typeof window.renderPurchases === 'function') {
+            window.renderPurchases();
           }
           if (typeof window.applyAvatarEverywhere === 'function') {
             window.applyAvatarEverywhere();
@@ -3353,6 +3490,9 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
       })
       .catch(function(){});
   }
+  runTwoWaySync();
+  window.piremaxxRunSyncNow = runTwoWaySync;
+  window.addEventListener('online', function() { runTwoWaySync(); });
 })();
 
 // =========================================================================
@@ -3799,7 +3939,17 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
     'piremaxx_coletas',
     'deletedCollectionCodes',
     'piremaxx_contas_receber',
+    'deletedReceivableCodes',
     'piremaxx_contas_pagar',
+    'deletedPayableCodes',
+    'piremaxx_transferencias',
+    'deletedTransferCodes',
+    'piremaxx_recorrencias',
+    'deletedRecurrenceCodes',
+    'piremaxx_recibos',
+    'deletedReceiptCodes',
+    'piremaxx_conciliacoes',
+    'deletedConciliationCodes',
     'localCashBalance',
     'localCashTransactions',
     'returnReceivableAdjustments',
@@ -4129,8 +4279,8 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
         fetch('/api/storage', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(toPushServer),
-          keepalive: true
+          credentials: 'same-origin',
+          body: JSON.stringify(toPushServer)
         }).catch(() => {});
       }
 
@@ -4152,7 +4302,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
       if (label.indexOf('minha conta') !== -1) link.href = 'conta-usuarios.html#conta';
       if (label.indexOf('usuários e permissões') !== -1) link.href = 'conta-usuarios.html';
       if (label.indexOf('novo usuário') !== -1) link.href = 'conta-usuarios.html#novo';
-      if (label === 'configurações') link.href = 'conta-usuarios.html';
+      if (label === 'configurações') link.href = 'configuracoes.html';
     });
   }
   redirectUserMenuLinks();

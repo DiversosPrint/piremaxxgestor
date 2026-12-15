@@ -467,7 +467,7 @@
       <nav class="categories">
         <button type="button" data-cat="usuarios" class="active">♟ USUÁRIOS E PERMISSÕES</button>
         <button type="button" data-cat="conta" onclick="openAccount()">▣ MINHA CONTA</button>
-        <button type="button" data-cat="empresa" id="btnSwitchLogin" onclick="location.href='login.html'">🔒 TELA DE LOGIN / TROCAR USUÁRIO</button>
+        <button type="button" data-cat="empresa" id="btnSwitchLogin" onclick="if(typeof window.piremaxxRequestLogout==='function'){window.piremaxxRequestLogout();}else{try{localStorage.removeItem('piremaxx_sessao');sessionStorage.removeItem('piremaxx_tab_auth');}catch(e){}fetch('/api/auth/logout',{method:'POST',keepalive:true}).catch(function(){});location.href='login.html';}">🔒 TELA DE LOGIN / TROCAR USUÁRIO</button>
         <button type="button" data-cat="auditoria" onclick="location.href='index.html'">▤ INDICADORES E AUDITORIA</button>
       </nav>
       <section class="panel">
@@ -688,7 +688,7 @@
         {
           id: 5,
           nome: 'ODIMAN COSTA',
-          email: 'adoraroro@gmail.com',
+          email: 'adorarpro@gmail.com',
           login: 'odiman',
           senha: '123456',
           palavrasChave: 'ODIMAN COSTA ADMIN',
@@ -709,7 +709,7 @@
           senha: '123456',
           palavrasChave: 'DIEGO COMERCIAL',
           perfil: 'comercial',
-          permissaoLabel: 'Acesso completo',
+          permissaoLabel: 'Comercial / Vendas',
           ativo: true,
           permissoes: {
             home: true, financeiro: true, vendas: true, compras: true,
@@ -725,7 +725,7 @@
           senha: '123456',
           palavrasChave: 'KATIA CASTILHO',
           perfil: 'financeiro',
-          permissaoLabel: 'Acesso completo',
+          permissaoLabel: 'Financeiro',
           ativo: true,
           permissoes: {
             home: true, financeiro: true, vendas: true, compras: true,
@@ -741,7 +741,7 @@
           senha: '123456',
           palavrasChave: 'viviane administrativo',
           perfil: 'admin',
-          permissaoLabel: 'Acesso completo',
+          permissaoLabel: 'Administrador (Acesso completo)',
           ativo: true,
           permissoes: {
             home: true, financeiro: true, vendas: true, compras: true,
@@ -757,7 +757,7 @@
           senha: '123456',
           palavrasChave: 'claudemir nogueira',
           perfil: 'comercial',
-          permissaoLabel: 'Acesso completo',
+          permissaoLabel: 'Comercial / Vendas',
           ativo: true,
           permissoes: {
             home: true, financeiro: true, vendas: true, compras: true,
@@ -904,7 +904,9 @@
         document.getElementById('ufNome').value = user ? user.nome : '';
         document.getElementById('ufEmail').value = user ? user.email : '';
         document.getElementById('ufLogin').value = user ? user.login : '';
-        document.getElementById('ufSenha').value = user ? (user.senha || '123456') : '123456';
+        var ufSenhaEl = document.getElementById('ufSenha');
+        ufSenhaEl.value = '';
+        ufSenhaEl.placeholder = user ? 'Deixe em branco para manter a senha atual' : 'Digite a senha inicial (padrão: 123456)';
         document.getElementById('ufKeywords').value = user ? (user.palavrasChave || '') : '';
         document.getElementById('ufAtivo').value = (!user || user.ativo !== false) ? 'true' : 'false';
 
@@ -961,7 +963,8 @@
         var nome = document.getElementById('ufNome').value.trim();
         var email = document.getElementById('ufEmail').value.trim();
         var login = document.getElementById('ufLogin').value.trim().toLowerCase().replace(/\s+/g, '');
-        var senha = document.getElementById('ufSenha').value.trim() || '123456';
+        var senhaDigitada = document.getElementById('ufSenha').value.trim();
+        var senha = editingUserId ? senhaDigitada : (senhaDigitada || '123456');
         var palavrasChave = document.getElementById('ufKeywords').value.trim();
         var ativo = document.getElementById('ufAtivo').value === 'true';
         var permissoes = getFormPermissions();
@@ -1144,7 +1147,8 @@
           document.getElementById('accNome').value = current.nome || '';
           document.getElementById('accEmail').value = current.email || '';
           document.getElementById('accLogin').value = current.login || '';
-          document.getElementById('accSenhaAtual').value = current.senha || '123456';
+          document.getElementById('accSenhaAtual').value = '';
+          document.getElementById('accSenhaAtual').placeholder = 'Digite sua senha atual para alterar a senha';
           document.getElementById('accNovaSenha').value = '';
           document.getElementById('accConfirmaSenha').value = '';
         }
@@ -1190,16 +1194,57 @@
         if (location.hash === '#conta') history.replaceState(null, '', location.pathname + location.search);
       };
 
-      document.getElementById('btnSaveMyAccount').addEventListener('click', function(){
+      document.getElementById('btnSaveMyAccount').addEventListener('click', async function(){
         var login = document.getElementById('accLogin').value.trim().toLowerCase();
         var nome = document.getElementById('accNome').value.trim();
         var email = document.getElementById('accEmail').value.trim();
+        var atual = document.getElementById('accSenhaAtual').value.trim();
         var nova = document.getElementById('accNovaSenha').value.trim();
         var conf = document.getElementById('accConfirmaSenha').value.trim();
 
+        if (nova && !atual) {
+          alert('Informe a senha atual para definir uma nova senha.');
+          return;
+        }
         if (nova && nova !== conf) {
           alert('A confirmação da nova senha não confere.');
           return;
+        }
+        if (location.protocol !== 'file:') {
+          try {
+            var resp = await fetch('/api/auth/change-password', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'same-origin',
+              body: JSON.stringify({
+                currentPassword: atual,
+                newPassword: nova,
+                nome: nome,
+                email: email,
+                login: login
+              })
+            });
+            var data = await resp.json().catch(function(){ return null; });
+            if (!resp.ok || !data || !data.ok) {
+              alert((data && data.error) || 'Não foi possível atualizar os dados da conta.');
+              return;
+            }
+            var listSrv = getUsers();
+            var idxSrv = listSrv.findIndex(function(u){ return Number(u.id) === Number(data.user.id) || u.login === data.user.login; });
+            if (idxSrv >= 0) {
+              listSrv[idxSrv] = Object.assign({}, listSrv[idxSrv], data.user);
+              saveUsers(listSrv);
+            }
+            document.getElementById('accSenhaAtual').value = '';
+            document.getElementById('accNovaSenha').value = '';
+            document.getElementById('accConfirmaSenha').value = '';
+            renderTable();
+            showToast('Dados da sua conta atualizados com sucesso!');
+            return;
+          } catch (err) {
+            alert('Erro de comunicação com o servidor ao salvar sua conta.');
+            return;
+          }
         }
         var list = getUsers();
         var sess = null;
@@ -1208,6 +1253,10 @@
           return (sess && (u.login === sess.login || Number(u.id) === Number(sess.id))) || u.login === login;
         });
         if (idx >= 0) {
+          if (nova && atual !== String(list[idx].senha || '123456')) {
+            alert('Senha atual incorreta.');
+            return;
+          }
           list[idx].nome = nome || list[idx].nome;
           list[idx].email = email || list[idx].email;
           list[idx].login = login || list[idx].login;
