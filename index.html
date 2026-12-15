@@ -343,15 +343,18 @@
       }
     });
 
+    var canSeeSale=function(s){
+      return typeof window.piremaxxSaleBelongsToUser==='function'?window.piremaxxSaleBelongsToUser(s):true;
+    };
     var allSalesMap={};
     importedSales.forEach(function(s){
       var c=String(s.code||'').trim();
-      if(!c||deletedSales[c])return;
+      if(!c||deletedSales[c]||!canSeeSale(s))return;
       allSalesMap[c]=s;
     });
     localSales.forEach(function(s){
       var c=String(s.code||'').trim();
-      if(!c||deletedSales[c])return;
+      if(!c||deletedSales[c]||!canSeeSale(s))return;
       allSalesMap[c]=s;
     });
     var allRecords=Object.keys(allSalesMap).map(function(k){return allSalesMap[k]});

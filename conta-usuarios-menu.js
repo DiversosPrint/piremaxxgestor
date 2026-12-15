@@ -487,6 +487,19 @@
       if(!userEl.querySelector('.user-menu')){
         userEl.innerHTML='<span class="user-avatar" aria-hidden="true"></span><span class="user-info"><b>'+displayName+'</b><small>DNFX - COMERCIO DE PNEUS</small></span><div class="user-menu"><div class="user-menu-head"><button type="button" class="user-menu-head-avatar" title="Clique para carregar foto do perfil" aria-label="Carregar foto do perfil"><span class="user-menu-cam-badge" aria-hidden="true"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span></button><div class="user-menu-head-text"><strong>'+displayName+'</strong><span>'+roleLabel+' · Piremaxx</span></div></div><div class="user-menu-avatar-section"><input type="file" accept="image/*" class="user-avatar-file-input" hidden><button type="button" class="user-menu-upload-btn"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Carregar foto do perfil</span></button><div class="user-menu-presets-row"><span class="user-menu-presets-label">Avatar:</span><button type="button" class="avatar-preset-btn" data-avatar-preset="default" title="Avatar Executivo 1" style="background-image:url(&quot;'+AVATAR_PRESETS.default+'&quot;)"></button><button type="button" class="avatar-preset-btn" data-avatar-preset="navy" title="Avatar Executivo 2" style="background-image:url(&quot;'+AVATAR_PRESETS.navy+'&quot;)"></button><button type="button" class="avatar-preset-btn" data-avatar-preset="female" title="Avatar Executiva" style="background-image:url(&quot;'+AVATAR_PRESETS.female+'&quot;)"></button><button type="button" class="avatar-preset-btn" data-avatar-preset="tire" title="Mascote Piremaxx" style="background-image:url(&quot;'+AVATAR_PRESETS.tire+'&quot;)"></button><button type="button" class="avatar-reset-btn" title="Restaurar avatar padrão">Padrão</button></div></div><a href="configuracoes.html#conta"><span class="user-menu-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>Minha conta</a><a href="configuracoes.html"><span class="user-menu-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>Usuários e Permissões</a><a href="configuracoes.html#novo"><span class="user-menu-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg></span>Novo usuário</a><a href="configuracoes.html"><span class="user-menu-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>Configurações</a><a href="login.html" data-logout-link="1"><span class="user-menu-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></span>Sair / Trocar usuário</a></div>';
         const menu=userEl.querySelector('.user-menu');
+        const isMst=Boolean(sess&&(String(sess.perfil||'').toLowerCase()==='admin'||String(sess.perfil||'').toLowerCase()==='administrador'||String(sess.perfil||'').toLowerCase()==='master'||(sess.permissoes&&sess.permissoes.configuracoes===true)));
+        if(menu&&!isMst){
+          menu.querySelectorAll('a[href^="configuracoes.html"],a[href^="conta-usuarios.html"]').forEach(function(link){
+            const href=link.getAttribute('href')||'';
+            if(href.indexOf('#conta')===-1)link.style.display='none';
+          });
+        }
+        const bkpNav=document.querySelector('aside.sidebar nav [data-menu-key="backup"]');
+        if(bkpNav){
+          const roleLow=String((sess&&sess.perfil)||'').toLowerCase().trim();
+          const isSlr=!isMst&&(roleLow==='comercial'||roleLow==='vendedor'||roleLow==='vendas'||(roleLow!=='financeiro'&&roleLow!=='operacional'));
+          if(isSlr)bkpNav.style.setProperty('display','none','important');
+        }
         const fileInput=menu.querySelector('.user-avatar-file-input');
         fileInput.addEventListener('click',function(ev){ev.stopPropagation();});
         fileInput.addEventListener('change',function(){
@@ -2762,27 +2775,43 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
           }
           if (k === 'localSales' && serverVal) {
             try {
-              const srvSales = JSON.parse(serverVal || '[]');
-              const locSales = JSON.parse(localVal || '[]');
+              let sessCur = null;
+              try { sessCur = JSON.parse(origGetItem('piremaxx_sessao') || 'null'); } catch(e) {}
+              const roleCur = String((sessCur && sessCur.perfil) || '').trim().toLowerCase();
+              const isMstCur = Boolean(sessCur && (roleCur === 'admin' || roleCur === 'administrador' || roleCur === 'master' || (sessCur.permissoes && sessCur.permissoes.configuracoes === true)));
+              const normV = function(x) { return String(x || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
+              const ownSale = function(s) {
+                if (isMstCur) return true;
+                if (!s || !sessCur) return false;
+                if (s.vendorLogin && sessCur.login && normV(s.vendorLogin) === normV(sessCur.login)) return true;
+                if (s.vendorId != null && sessCur.id != null && Number(s.vendorId) === Number(sessCur.id)) return true;
+                return Boolean(sessCur.nome && normV(s.vendor) === normV(sessCur.nome));
+              };
+              const srvSales = (JSON.parse(serverVal || '[]') || []).filter(ownSale);
+              const locSales = (JSON.parse(localVal || '[]') || []).filter(ownSale);
               const map = new Map();
-              (Array.isArray(srvSales) ? srvSales : []).forEach(function(s) {
+              srvSales.forEach(function(s) {
                 const c = String(s.code || '').trim();
                 if (c && !activeDeletedSales.has(c)) map.set(c, s);
               });
-              (Array.isArray(locSales) ? locSales : []).forEach(function(s) {
+              let pushedChange = false;
+              locSales.forEach(function(s) {
                 const c = String(s.code || '').trim();
                 if (!c || activeDeletedSales.has(c)) return;
                 const serverSale = map.get(c);
                 if (!serverSale) {
-                  map.set(c, s);
+                  if (s.isPendingSync === true) {
+                    map.set(c, s);
+                    pushedChange = true;
+                  }
                   return;
                 }
-                // O navegador pode ter uma cópia antiga do registro. O servidor
-                // é a fonte de verdade, exceto quando a cópia local foi alterada
-                // offline ou possui uma data de alteração comprovadamente maior.
                 const localTime = Date.parse(s.updatedAt || s.createdAt || '') || 0;
                 const serverTime = Date.parse(serverSale.updatedAt || serverSale.createdAt || '') || 0;
-                if (s.isPendingSync === true || localTime > serverTime) map.set(c, s);
+                if (s.isPendingSync === true || localTime > serverTime) {
+                  map.set(c, s);
+                  pushedChange = true;
+                }
               });
               const finalSales = Array.from(map.values()).sort(function(a, b) {
                 return (Number(b.code) || 0) - (Number(a.code) || 0);
@@ -2792,7 +2821,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
                 origSetItem('localSales', finalStr);
                 updatedAny = true;
               }
-              if (serverVal !== finalStr) {
+              if (pushedChange && serverVal !== finalStr) {
                 toPush['localSales'] = finalStr;
               }
             } catch (e) {}

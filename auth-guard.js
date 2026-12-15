@@ -44,7 +44,17 @@
   function isAdmin(sess) {
     var s = sess || readSession();
     if (!s || typeof s !== 'object') return false;
-    return s.perfil === 'admin' || Boolean(s.permissoes && s.permissoes.configuracoes === true);
+    var role = String(s.perfil || '').trim().toLowerCase();
+    return role === 'admin' || role === 'administrador' || role === 'master' || Boolean(s.permissoes && s.permissoes.configuracoes === true);
+  }
+
+  function isSeller(sess) {
+    var s = sess || readSession();
+    if (!s || typeof s !== 'object' || isAdmin(s)) return false;
+    var role = String(s.perfil || '').trim().toLowerCase();
+    if (role === 'comercial' || role === 'vendedor' || role === 'vendas') return true;
+    if (role === 'financeiro' || role === 'operacional') return false;
+    return true;
   }
 
   function pageToModuleKey(p) {
@@ -181,6 +191,10 @@
   }
 
   window.piremaxxRequestLogout = function () {
+    if (isSeller()) {
+      performLogout();
+      return;
+    }
     if (document.getElementById('pmxLogoutBackupModal')) return;
     var admin = isAdmin();
     var overlay = document.createElement('div');
@@ -262,7 +276,7 @@
     try { return Number(window.__piremaxxAllowExternalAppUntil || 0) > Date.now(); } catch (err) { return false; }
   }
   window.addEventListener('beforeunload', function (e) {
-    if (internalNav || leaving || externalAppSuppressed()) return;
+    if (internalNav || leaving || externalAppSuppressed() || isSeller()) return;
     var msg = 'Lembre-se de fazer o backup dos dados antes de fechar o sistema.';
     e.preventDefault();
     e.returnValue = msg;

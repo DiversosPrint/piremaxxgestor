@@ -1,4 +1,90 @@
 (function(){
+  function normRoleStr(v){
+    return String(v||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  }
+  function getPiremaxxSession(){
+    try{return JSON.parse(localStorage.getItem('piremaxx_sessao')||'null')}catch(e){return null}
+  }
+  function isMasterSession(sess){
+    const s=sess===undefined?getPiremaxxSession():sess;
+    if(!s||typeof s!=='object')return false;
+    const role=normRoleStr(s.perfil);
+    if(role==='admin'||role==='administrador'||role==='master')return true;
+    return Boolean(s.permissoes&&s.permissoes.configuracoes===true);
+  }
+  function isSellerSession(sess){
+    const s=sess===undefined?getPiremaxxSession():sess;
+    if(!s||typeof s!=='object'||isMasterSession(s))return false;
+    const role=normRoleStr(s.perfil);
+    if(role==='comercial'||role==='vendedor'||role==='vendas')return true;
+    if(role==='financeiro'||role==='operacional')return false;
+    return true;
+  }
+  function canExportBackupSession(sess){
+    const s=sess===undefined?getPiremaxxSession():sess;
+    if(!s||typeof s!=='object')return false;
+    if(isMasterSession(s))return true;
+    if(isSellerSession(s))return false;
+    const perms=s.permissoes||{};
+    return ['vendas','compras','financeiro','clientes','produtos','frota'].some(function(k){return perms[k]===true});
+  }
+  function canRestoreBackupSession(sess){
+    return isMasterSession(sess);
+  }
+  function canDeleteRecordsSession(sess){
+    const s=sess===undefined?getPiremaxxSession():sess;
+    if(!s||typeof s!=='object')return false;
+    if(isMasterSession(s))return true;
+    return !(s.permissoes&&s.permissoes.excluir===false);
+  }
+  function saleBelongsToSession(sale,sess){
+    const s=sess===undefined?getPiremaxxSession():sess;
+    if(isMasterSession(s))return true;
+    if(!sale||typeof sale!=='object'||!s||typeof s!=='object')return false;
+    const uLogin=normRoleStr(s.login);
+    const sLogin=normRoleStr(sale.vendorLogin);
+    if(uLogin&&sLogin&&uLogin===sLogin)return true;
+    if(sale.vendorId!=null&&s.id!=null&&String(sale.vendorId).trim()!==''&&Number(sale.vendorId)===Number(s.id))return true;
+    const uName=normRoleStr(s.nome);
+    const sVendor=normRoleStr(sale.vendor);
+    if(!uName||!sVendor)return false;
+    if(sVendor===uName)return true;
+    const uParts=uName.split(/\s+/).filter(Boolean);
+    const sParts=sVendor.split(/\s+/).filter(Boolean);
+    if(uParts.length>=2&&sParts.length>=2&&uParts[0]===sParts[0]&&uParts[uParts.length-1]===sParts[sParts.length-1])return true;
+    return false;
+  }
+
+  window.piremaxxGetSession=getPiremaxxSession;
+  window.piremaxxIsMaster=isMasterSession;
+  window.piremaxxIsSeller=isSellerSession;
+  window.piremaxxCanExportBackup=canExportBackupSession;
+  window.piremaxxCanRestoreBackup=canRestoreBackupSession;
+  window.piremaxxCanDeleteRecords=canDeleteRecordsSession;
+  window.piremaxxSaleBelongsToUser=saleBelongsToSession;
+
+  // Bloqueio global de botões de exclusão para usuários com permissoes.excluir === false
+  // (exceto exclusão de venda própria em vendas.html, que vai para o Histórico de Excluídos antifraude)
+  document.addEventListener('click',function(e){
+    const btn=e.target&&e.target.closest?e.target.closest('button[title*="Excluir"],button[aria-label*="Excluir"],.returns-delete-btn,.btn-delete-user,[data-action="delete"]'):null;
+    if(!btn)return;
+    const curPage=(location.pathname.split('/').pop()||'index.html').toLowerCase();
+    const isMainSaleSoftDelete=curPage==='vendas.html'&&!btn.classList.contains('returns-delete-btn')&&!btn.classList.contains('deleted-history-purge-btn');
+    if(isMainSaleSoftDelete)return;
+    if(btn.classList.contains('deleted-history-purge-btn')&&!isMasterSession()){
+      e.preventDefault();
+      e.stopPropagation();
+      if(typeof window.appMessage==='function')window.appMessage('Apenas usuários com controle total (Master) podem excluir registros do histórico de excluídos.');
+      return;
+    }
+    if(!canDeleteRecordsSession()){
+      e.preventDefault();
+      e.stopPropagation();
+      if(typeof window.appMessage==='function')window.appMessage('Seu usuário não possui permissão para excluir registros.');
+      else alert('Seu usuário não possui permissão para excluir registros.');
+    }
+  },true);
+
   let sidebar=document.querySelector('.sidebar');
   if(!sidebar){
     sidebar=document.createElement('aside');
@@ -491,6 +577,18 @@
           const backupLinkInMenu=menu.querySelector('[data-action="open-backup-modal"]');
           if(backupLinkInMenu)menu.insertBefore(refreshLink,backupLinkInMenu);else menu.appendChild(refreshLink);
         }
+        if(menu){
+          const canBkp=canExportBackupSession(sess);
+          const isMst=isMasterSession(sess);
+          const bkpLink=menu.querySelector('[data-action="open-backup-modal"]');
+          if(bkpLink)bkpLink.style.display=canBkp?'':'none';
+          menu.querySelectorAll('a[href^="configuracoes.html"],a[href^="conta-usuarios.html"]').forEach(function(link){
+            const href=link.getAttribute('href')||'';
+            if(href.indexOf('#conta')===-1){
+              link.style.display=isMst?'':'none';
+            }
+          });
+        }
         const fileInput=menu.querySelector('.user-avatar-file-input');
         fileInput.addEventListener('click',function(ev){ev.stopPropagation();});
         fileInput.addEventListener('change',function(){
@@ -567,13 +665,7 @@
     }
   }
   function isCurrentUserAdmin(){
-    let sess=null;
-    try{sess=JSON.parse(localStorage.getItem('piremaxx_sessao')||'null')}catch(e){}
-    if(!sess||typeof sess!=='object')return false;
-    const p=String(sess.perfil||'').toLowerCase().trim();
-    if(p==='admin'||p==='administrador')return true;
-    const perms=sess.permissoes||{};
-    return ['vendas','compras','financeiro','clientes','produtos','frota','configuracoes'].some(function(key){return perms[key]===true;});
+    return canExportBackupSession();
   }
   function ensureBackupLinkInNav(){
     const nav=sidebar.querySelector('nav')||document.querySelector('aside.sidebar nav');
@@ -595,8 +687,8 @@
       if(sup)nav.insertBefore(a,sup);
       else nav.appendChild(a);
     }
-    const isAdmin=isCurrentUserAdmin();
-    a.style.setProperty('display',isAdmin?'flex':'none','important');
+    const canBkp=canExportBackupSession();
+    a.style.setProperty('display',canBkp?'flex':'none','important');
   }
   function applySessionPermissions(){
     ensureBackupLinkInNav();
@@ -2844,6 +2936,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
     'piremaxx_fornecedores',
     'deletedContactCodes',
     'localSales',
+    'piremaxx_vendas_excluidas',
     'localReturns',
     'deletedSaleCodes',
     'deletedSalesCodes',
@@ -3180,49 +3273,116 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
           if (k === 'deletedSaleCodes' || k === 'deletedSalesCodes' || k === 'deletedReceivableCodes' || k === 'deletedPayableCodes' || k === 'deletedTransferCodes' || k === 'deletedRecurrenceCodes' || k === 'deletedReceiptCodes' || k === 'deletedConciliationCodes') return;
           const localVal = origGetItem(k);
           const serverVal = serverDB[k];
-          if (k === 'localSales' && serverVal) {
+          if (k === 'piremaxx_vendas_excluidas') {
             try {
-              const srvSales = JSON.parse(serverVal || '[]');
-              const locSales = JSON.parse(localVal || '[]');
-              
+              const sessNow = getPiremaxxSession();
+              const isMst = isMasterSession(sessNow);
+              const purgedSet = new Set((JSON.parse(serverDB['purgedDeletedSaleHistoryIds'] || '[]') || []).map(function(x) { return String(x || '').trim(); }).filter(Boolean));
+              const srvHist = JSON.parse(serverVal || '[]');
+              const locHist = JSON.parse(localVal || '[]');
+              const histMap = new Map();
+              const getKey = function(it) {
+                if (!it || typeof it !== 'object') return '';
+                const code = String(it.code || '').trim();
+                const created = String(it.createdAt || '').trim();
+                return String(it.historyId || (created ? (code + '::' + created) : code)).trim();
+              };
+              const addEntry = function(it, fromServer) {
+                if (!it || typeof it !== 'object') return;
+                if (!isMst && !saleBelongsToSession(it, sessNow)) return;
+                const key = getKey(it);
+                const code = String(it.code || '').trim();
+                const ident = it.createdAt ? (code + '::' + String(it.createdAt).trim()) : code;
+                if (!key || purgedSet.has(key) || (ident && purgedSet.has(ident))) return;
+                if (fromServer || !histMap.has(key)) histMap.set(key, it);
+              };
+              (Array.isArray(srvHist) ? srvHist : []).forEach(function(it) { addEntry(it, true); });
+              (Array.isArray(locHist) ? locHist : []).forEach(function(it) { addEntry(it, false); });
+              const mergedHist = Array.from(histMap.values()).sort(function(a, b) {
+                return String(b.deletedAt || '').localeCompare(String(a.deletedAt || ''));
+              });
+              const mergedStr = JSON.stringify(mergedHist);
+              if (localVal !== mergedStr) {
+                origSetItem('piremaxx_vendas_excluidas', mergedStr);
+                updatedAny = true;
+              }
+              if (mergedHist.length > (Array.isArray(srvHist) ? srvHist.length : 0)) {
+                toPush['piremaxx_vendas_excluidas'] = mergedStr;
+              }
+            } catch (e) {}
+            return;
+          }
+          if (k === 'localSales' && (serverVal !== undefined || localVal)) {
+            try {
+              const sessNow = getPiremaxxSession();
+              const isMst = isMasterSession(sessNow);
+              const srvSalesRaw = JSON.parse(serverVal || '[]');
+              const locSalesRaw = JSON.parse(localVal || '[]');
+              const srvSales = (Array.isArray(srvSalesRaw) ? srvSalesRaw : []).filter(function(s) {
+                return isMst || saleBelongsToSession(s, sessNow);
+              });
+              const locSales = (Array.isArray(locSalesRaw) ? locSalesRaw : []).filter(function(s) {
+                return isMst || saleBelongsToSession(s, sessNow);
+              });
+
               let maxCodeNum = 0;
               [...srvSales, ...locSales].forEach(function(s) {
-                const n = Number(s.code);
+                const n = Number(s && s.code);
                 if (!isNaN(n) && n > maxCodeNum) maxCodeNum = n;
               });
 
               const map = new Map();
-              (Array.isArray(srvSales) ? srvSales : []).forEach(function(s) {
+              srvSales.forEach(function(s) {
                 const c = String(s.code || '').trim();
                 if (c && !activeDeletedSales.has(c)) map.set(c, s);
               });
 
-              let localConflictCount = 0;
-              (Array.isArray(locSales) ? locSales : []).forEach(function(s) {
+              let localNewOrEditedCount = 0;
+              locSales.forEach(function(s) {
                 let c = String(s.code || '').trim();
                 if (!c || activeDeletedSales.has(c)) return;
 
                 const existing = map.get(c);
                 if (existing) {
-                  const isSame = String(existing.client || '').trim().toLowerCase() === String(s.client || '').trim().toLowerCase() &&
-                                 Math.abs((Number(existing.total) || 0) - (Number(s.total) || 0)) < 0.05 &&
-                                 String(existing.date || '').trim() === String(s.date || '').trim();
-                  if (!isSame) {
+                  const bothHaveCreated = Boolean(existing.createdAt && s.createdAt);
+                  const isDistinctOfflineSale =
+                    (bothHaveCreated && String(existing.createdAt) !== String(s.createdAt)) ||
+                    (!bothHaveCreated && Boolean(s.isPendingSync) && String(existing.client || '').trim().toLowerCase() !== String(s.client || '').trim().toLowerCase());
+                  if (isDistinctOfflineSale) {
                     maxCodeNum++;
                     const oldCode = c;
                     c = String(maxCodeNum).padStart(2, '0');
                     s.code = c;
                     s.conflictReassignedFrom = oldCode;
                     delete s.isPendingSync;
-                    localConflictCount++;
-                    console.warn('[Sync] Conflito de protocolo resolvido: Venda #' + oldCode + ' de ' + s.client + ' renomeada para #' + c);
+                    localNewOrEditedCount++;
+                    map.set(c, s);
+                    console.warn('[Sync] Conflito de protocolo offline resolvido: Venda #' + oldCode + ' de ' + s.client + ' renomeada para #' + c);
+                  } else {
+                    // Mesma venda: preserva a versão mais recente (updatedAt) sem duplicar protocolo
+                    const srvTs = String(existing.updatedAt || existing.createdAt || '');
+                    const locTs = String(s.updatedAt || s.createdAt || '');
+                    if (locTs && (!srvTs || locTs > srvTs)) {
+                      delete s.isPendingSync;
+                      map.set(c, s);
+                      localNewOrEditedCount++;
+                    }
                   }
-                } else if (s.isPendingSync || c.startsWith('OFF-') || c.startsWith('TMP-')) {
-                  maxCodeNum++;
-                  c = String(maxCodeNum).padStart(2, '0');
-                  s.code = c;
+                  return;
+                }
+                if (s.isPendingSync || c.startsWith('OFF-') || c.startsWith('TMP-')) {
+                  if (c.startsWith('OFF-') || c.startsWith('TMP-')) {
+                    maxCodeNum++;
+                    c = String(maxCodeNum).padStart(2, '0');
+                    s.code = c;
+                  }
                   delete s.isPendingSync;
-                  localConflictCount++;
+                  localNewOrEditedCount++;
+                } else if (!serverVal) {
+                  localNewOrEditedCount++;
+                } else {
+                  // Venda local que ainda não consta no servidor (ex: criada antes do sync)
+                  localNewOrEditedCount++;
                 }
                 map.set(c, s);
               });
@@ -3235,7 +3395,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
                 origSetItem('localSales', finalStr);
                 updatedAny = true;
               }
-              if (serverVal !== finalStr || localConflictCount > 0) {
+              if (localNewOrEditedCount > 0 && serverVal !== finalStr) {
                 toPush['localSales'] = finalStr;
               }
             } catch (e) {}
@@ -3480,6 +3640,9 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
           if (typeof window.reloadSalesFromStorage === 'function') {
             window.reloadSalesFromStorage();
           }
+          if (typeof window.renderDeletedSalesHistory === 'function') {
+            window.renderDeletedSalesHistory();
+          }
           if (typeof window.refreshCatalogProducts === 'function') {
             window.refreshCatalogProducts();
           }
@@ -3499,9 +3662,20 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
       })
       .catch(function(){});
   }
+  let lastAutoSyncTime = Date.now();
+  function runThrottledSync() {
+    const now = Date.now();
+    if (now - lastAutoSyncTime < 15000) return;
+    lastAutoSyncTime = now;
+    runTwoWaySync();
+  }
   runTwoWaySync();
   window.piremaxxRunSyncNow = runTwoWaySync;
-  window.addEventListener('online', function() { runTwoWaySync(); });
+  window.addEventListener('online', function() { lastAutoSyncTime = Date.now(); runTwoWaySync(); });
+  window.addEventListener('focus', runThrottledSync);
+  document.addEventListener('visibilitychange', function() {
+    if (!document.hidden) runThrottledSync();
+  });
 })();
 
 // =========================================================================
@@ -3963,6 +4137,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
     'localCashTransactions',
     'returnReceivableAdjustments',
     'localReturns',
+    'piremaxx_vendas_excluidas',
     'deletedSaleCodes',
     'deletedSalesCodes',
     'piremaxx_stock_ledger',
@@ -3975,7 +4150,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
   ];
 
   const BACKUP_MODULE_KEYS = {
-    vendas: ['localSales', 'localReturns', 'deletedSaleCodes', 'deletedSalesCodes'],
+    vendas: ['localSales', 'piremaxx_vendas_excluidas', 'localReturns', 'deletedSaleCodes', 'deletedSalesCodes'],
     compras: ['piremaxx_compras', 'piremaxx_fornecedores', 'piremaxx_clientes_compras', 'piremaxx_compradores', 'piremaxx_medidas_compras', 'piremaxx_coletas', 'deletedCollectionCodes'],
     financeiro: ['piremaxx_contas_receber', 'deletedReceivableCodes', 'piremaxx_contas_pagar', 'deletedPayableCodes', 'piremaxx_transferencias', 'deletedTransferCodes', 'piremaxx_recorrencias', 'deletedRecurrenceCodes', 'piremaxx_recibos', 'deletedReceiptCodes', 'piremaxx_conciliacoes', 'deletedConciliationCodes', 'localCashBalance', 'localCashTransactions', 'returnReceivableAdjustments'],
     clientes: ['piremaxx_contatos', 'piremaxx_clientes_compras'],
@@ -3985,15 +4160,18 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
   };
 
   function getBackupContext(){
-    let sess=null;
-    try{sess=JSON.parse(localStorage.getItem('piremaxx_sessao')||'null')}catch(e){}
-    if(!sess||typeof sess!=='object')return {allowed:false,full:false,modules:[],keys:[],session:null};
-    const perms=sess.permissoes||{}, profile=String(sess.perfil||'').toLowerCase().trim();
+    const sess=typeof window.piremaxxGetSession==='function'?window.piremaxxGetSession():null;
+    if(!sess||typeof sess!=='object')return {allowed:false,full:false,canRestore:false,modules:[],keys:[],session:null};
+    // Regra de segurança: Vendedores nunca fazem nem restauram backup; Restauração é exclusiva de usuários Master
+    const isSeller=typeof window.piremaxxIsSeller==='function'&&window.piremaxxIsSeller(sess);
+    if(isSeller)return {allowed:false,full:false,canRestore:false,modules:[],keys:[],session:sess};
+    const isMaster=typeof window.piremaxxIsMaster==='function'&&window.piremaxxIsMaster(sess);
+    const perms=sess.permissoes||{};
     const moduleNames=Object.keys(BACKUP_MODULE_KEYS);
-    const full=profile==='admin'||profile==='administrador'||moduleNames.every(function(key){return perms[key]===true});
+    const full=isMaster;
     const modules=moduleNames.filter(function(key){return full||perms[key]===true});
     const keys=full?BACKUP_STORAGE_KEYS:Array.from(new Set(modules.reduce(function(all,key){return all.concat(BACKUP_MODULE_KEYS[key]);},[])));
-    return {allowed:modules.length>0,full,modules,keys,session:sess};
+    return {allowed:modules.length>0,full,canRestore:isMaster,modules,keys,session:sess};
   }
 
   function ensureBackupModalStyles() {
@@ -4111,7 +4289,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
     const context=getBackupContext();
     if (!context.allowed) {
       if (typeof window.appMessage === 'function') {
-        window.appMessage('Acesso restrito: seu usuário não possui privilégio de backup.');
+        window.appMessage('Acesso restrito: vendedores não possuem acesso à função de backup.');
       }
       return;
     }
@@ -4128,12 +4306,12 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
     overlay.innerHTML = `
       <div class="pmx-backup-card">
         <div class="pmx-backup-head">
-          <h3>💾 Backup e Restauração do Sistema</h3>
+          <h3>💾 ${context.canRestore ? 'Backup e Restauração do Sistema' : 'Backup de Dados'}</h3>
           <button type="button" class="pmx-backup-close" aria-label="Fechar">&times;</button>
         </div>
         <div class="pmx-backup-tabs">
           <button type="button" class="pmx-backup-tab active" data-tab="export">📥 Fazer Backup</button>
-          <button type="button" class="pmx-backup-tab" data-tab="import">📤 Restaurar Dados</button>
+          ${context.canRestore ? '<button type="button" class="pmx-backup-tab" data-tab="import">📤 Restaurar Dados (Master)</button>' : ''}
         </div>
         <div class="pmx-backup-body">
           <div id="pmxTabExport">
@@ -4158,18 +4336,18 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
             </div>
             <div id="pmxFileInfoBlock" style="display:none; background:#f0f7f9; border:1px solid #c2dbe3; border-radius:6px; padding:10px; margin-bottom:12px;"></div>
             <div class="pmx-backup-options">
-              <label class="pmx-backup-opt" data-full-restore-option>
+              <label class="pmx-backup-opt">
                 <input type="radio" name="pmxRestoreMode" value="merge" checked>
                 <div>
                   <strong>Mesclagem Segura (Recomendado)</strong>
                   <small>Junta os dados do backup com o sistema atual. Vendas novas feitas na rua ou offline NÃO serão apagadas nem sobrescritas.</small>
                 </div>
               </label>
-              <label class="pmx-backup-opt">
+              <label class="pmx-backup-opt" data-full-restore-option>
                 <input type="radio" name="pmxRestoreMode" value="full">
                 <div>
-                  <strong style="color:#b22a2a;">Substituição Completa</strong>
-                  <small>Substitui integralmente o banco pelo backup. Use apenas em caso de restauração após perda total do aparelho.</small>
+                  <strong style="color:#b22a2a;">Substituição Completa (Master)</strong>
+                  <small>Substitui integralmente o banco pelo backup (o servidor salva automaticamente uma cópia do estado atual antes de aplicar).</small>
                 </div>
               </label>
             </div>
@@ -4183,7 +4361,10 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
 
     document.body.appendChild(overlay);
 
-    if(!context.full){
+    if(!context.canRestore){
+      const importPanel=overlay.querySelector('#pmxTabImport');
+      if(importPanel)importPanel.remove();
+    } else if(!context.full){
       const fullOption=overlay.querySelector('[data-full-restore-option]');
       if(fullOption)fullOption.remove();
     }
@@ -4200,18 +4381,21 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
         tabBtns.forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         const isExport = btn.dataset.tab === 'export';
-        tabExport.style.display = isExport ? 'block' : 'none';
-        tabImport.style.display = isExport ? 'none' : 'block';
+        if (tabExport) tabExport.style.display = isExport ? 'block' : 'none';
+        if (tabImport) tabImport.style.display = isExport ? 'none' : 'block';
       };
     });
 
     overlay.querySelector('#pmxBtnDownloadBackup').onclick = downloadBackupFile;
+
+    if (!context.canRestore) return;
 
     const fileInput = overlay.querySelector('#pmxBackupFileInput');
     const dropZone = overlay.querySelector('#pmxDropZone');
     const fileLabel = overlay.querySelector('#pmxFileLabel');
     const infoBlock = overlay.querySelector('#pmxFileInfoBlock');
     const restoreBtn = overlay.querySelector('#pmxBtnApplyRestore');
+    if (!fileInput || !dropZone || !restoreBtn) return;
     let parsedBackup = null;
 
     dropZone.onclick = () => fileInput.click();
@@ -4251,25 +4435,33 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
 
     restoreBtn.onclick = function() {
       if (!parsedBackup) return;
+      if (!context.canRestore) {
+        if (typeof window.appMessage === 'function') window.appMessage('Somente usuários Master podem restaurar backups.');
+        return;
+      }
       const mode = overlay.querySelector('input[name="pmxRestoreMode"]:checked').value;
       if (mode === 'full' && !context.full) {
-        if(typeof window.appMessage==='function')window.appMessage('Somente usuários com acesso total podem fazer restauração completa.');
+        if(typeof window.appMessage==='function')window.appMessage('Somente usuários Master podem fazer restauração completa.');
         return;
       }
       const allowedKeys=new Set(context.keys);
       if (mode === 'full') {
-        const ok = confirm('ATENÇÃO: A substituição completa irá substituir todos os dados atuais do sistema pelo conteúdo do arquivo de backup.\n\nDeseja realmente continuar?');
+        const ok = confirm('ATENÇÃO: A substituição completa irá substituir todos os dados atuais do sistema pelo conteúdo do arquivo de backup (uma cópia de segurança automática será salva no servidor antes).\n\nDeseja realmente continuar?');
         if (!ok) return;
       }
 
       const payload = parsedBackup.payload || parsedBackup;
       const toPushServer = {};
+      const setLocalOnly = typeof window.piremaxxSetLocalStorageOnly === 'function'
+        ? window.piremaxxSetLocalStorageOnly
+        : function(k, v) { try { localStorage.setItem(k, v); } catch(e) {} };
 
       if (mode === 'full') {
         context.keys.forEach(k => {
           if (allowedKeys.has(k) && payload[k] !== undefined) {
-            localStorage.setItem(k, typeof payload[k] === 'string' ? payload[k] : JSON.stringify(payload[k]));
-            toPushServer[k] = localStorage.getItem(k);
+            const valStr = typeof payload[k] === 'string' ? payload[k] : JSON.stringify(payload[k]);
+            setLocalOnly(k, valStr);
+            toPushServer[k] = valStr;
           }
         });
       } else {
@@ -4292,49 +4484,72 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
             if (!c) return;
             const existing = salesMap.get(c);
             if (existing) {
-              const isSame = String(existing.client || '').trim().toLowerCase() === String(s.client || '').trim().toLowerCase() &&
-                             Math.abs((Number(existing.total) || 0) - (Number(s.total) || 0)) < 0.05;
-              if (!isSame) {
+              const bothCreated = Boolean(existing.createdAt && s.createdAt);
+              const isDistinct = bothCreated
+                ? String(existing.createdAt) !== String(s.createdAt)
+                : (String(existing.client || '').trim().toLowerCase() !== String(s.client || '').trim().toLowerCase());
+              if (isDistinct) {
                 maxCode++;
-                c = String(maxCode);
+                c = String(maxCode).padStart(2, '0');
                 s.code = c;
+                salesMap.set(c, s);
+              } else if (String(s.updatedAt || s.createdAt || '') >= String(existing.updatedAt || existing.createdAt || '')) {
+                salesMap.set(c, s);
               }
+              return;
             }
             salesMap.set(c, s);
           });
           const mergedSales = Array.from(salesMap.values()).sort((a,b) => (Number(b.code)||0) - (Number(a.code)||0));
           const salesStr = JSON.stringify(mergedSales);
-          localStorage.setItem('localSales', salesStr);
+          setLocalOnly('localSales', salesStr);
           toPushServer['localSales'] = salesStr;
         } catch(e) {}
 
         context.keys.forEach(k => {
           if (k === 'localSales') return;
           if (payload[k] !== undefined) {
+            const valStr = typeof payload[k] === 'string' ? payload[k] : JSON.stringify(payload[k]);
             const curVal = localStorage.getItem(k);
             if (!curVal || curVal === '[]' || curVal === '{}') {
-              const valStr = typeof payload[k] === 'string' ? payload[k] : JSON.stringify(payload[k]);
-              localStorage.setItem(k, valStr);
-              toPushServer[k] = valStr;
+              setLocalOnly(k, valStr);
             }
+            toPushServer[k] = valStr;
           }
         });
       }
 
+      restoreBtn.disabled = true;
+      restoreBtn.textContent = '⏳ Restaurando no servidor...';
+      const finishRestore = function() {
+        overlay.remove();
+        if (typeof window.appMessage === 'function') {
+          window.appMessage('Restauração concluída com sucesso! Recarregando...');
+        }
+        setTimeout(() => { location.reload(); }, 900);
+      };
+
       if (Object.keys(toPushServer).length && location.protocol !== 'file:') {
-        fetch('/api/storage', {
+        fetch('/api/backup/restore', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'same-origin',
-          body: JSON.stringify(toPushServer)
-        }).catch(() => {});
+          body: JSON.stringify({ mode, data: toPushServer })
+        })
+          .then(function(r) { return r.json().catch(function() { return { ok: r.ok }; }); })
+          .then(function(resp) {
+            if (resp && resp.ok === false) {
+              restoreBtn.disabled = false;
+              restoreBtn.textContent = '⚡ Restaurar Dados Agora';
+              alert(resp.error || 'Não foi possível restaurar o backup.');
+              return;
+            }
+            finishRestore();
+          })
+          .catch(function() { finishRestore(); });
+      } else {
+        finishRestore();
       }
-
-      overlay.remove();
-      if (typeof window.appMessage === 'function') {
-        window.appMessage('Restauração concluída com sucesso! Recarregando...');
-      }
-      setTimeout(() => { location.reload(); }, 1200);
     };
   }
 

@@ -76,7 +76,8 @@
 
   function loadSystemData(){
     var delSales = new Set(readJson('deletedSaleCodes', []).map(String));
-    var sales = readJson('localSales', []).filter(function(s){ return s && !delSales.has(String(s.code)); });
+    var canSeeSale = function(s){ return typeof window.piremaxxSaleBelongsToUser === 'function' ? window.piremaxxSaleBelongsToUser(s) : true; };
+    var sales = readJson('localSales', []).filter(function(s){ return s && !delSales.has(String(s.code)) && canSeeSale(s); });
     var delRec = new Set(readJson('deletedReceivableCodes', []).map(String));
     var receivables = readJson('piremaxx_contas_receber', []).filter(function(r){ return r && !delRec.has(String(r.id || r.code || '')); });
     var delPay = new Set(readJson('deletedPayableCodes', []).map(String));

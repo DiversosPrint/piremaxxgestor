@@ -6,7 +6,7 @@ const crypto = require('crypto');
 
 const root = __dirname;
 const port = Number(process.env.PORT || 3000);
-const ASSET_VERSION = '64';
+const ASSET_VERSION = '65';
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -187,6 +187,63 @@ function clearSessionCookie(req, res) {
   res.setHeader('Set-Cookie', parts.join('; '));
 }
 
+function normRoleText(v) {
+  return String(v || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function isAdminUser(user) {
+  if (!user || typeof user !== 'object') return false;
+  const role = normRoleText(user.perfil);
+  if (role === 'admin' || role === 'administrador' || role === 'master') return true;
+  return Boolean(user.permissoes && user.permissoes.configuracoes === true);
+}
+const isMasterUser = isAdminUser;
+
+function isSellerUser(user) {
+  if (!user || typeof user !== 'object' || isMasterUser(user)) return false;
+  const role = normRoleText(user.perfil);
+  if (role === 'comercial' || role === 'vendedor' || role === 'vendas') return true;
+  if (role === 'financeiro' || role === 'operacional') return false;
+  return true;
+}
+
+function canUserDeleteRecords(user) {
+  if (!user || typeof user !== 'object') return false;
+  if (isMasterUser(user)) return true;
+  return !(user.permissoes && user.permissoes.excluir === false);
+}
+
+function saleBelongsToUser(sale, user) {
+  if (isMasterUser(user)) return true;
+  if (!sale || typeof sale !== 'object' || !user || typeof user !== 'object') return false;
+  const uLogin = normRoleText(user.login);
+  const sLogin = normRoleText(sale.vendorLogin);
+  if (uLogin && sLogin && uLogin === sLogin) return true;
+  if (
+    sale.vendorId != null &&
+    user.id != null &&
+    String(sale.vendorId).trim() !== '' &&
+    Number(sale.vendorId) === Number(user.id)
+  ) {
+    return true;
+  }
+  const uName = normRoleText(user.nome);
+  const sVendor = normRoleText(sale.vendor);
+  if (!uName || !sVendor) return false;
+  if (sVendor === uName) return true;
+  const uParts = uName.split(/\s+/).filter(Boolean);
+  const sParts = sVendor.split(/\s+/).filter(Boolean);
+  if (
+    uParts.length >= 2 &&
+    sParts.length >= 2 &&
+    uParts[0] === sParts[0] &&
+    uParts[uParts.length - 1] === sParts[sParts.length - 1]
+  ) {
+    return true;
+  }
+  return false;
+}
+
 function getAuthSession(req) {
   const cookies = parseCookies(req);
   const token = cookies[SESSION_COOKIE];
@@ -197,11 +254,24 @@ function getAuthSession(req) {
     sessions.delete(token);
     return null;
   }
+  try {
+    const db = readServerDB();
+    const users = getUsersListFromDB(db);
+    const fresh = users.find(u =>
+      (entry.user && entry.user.id != null && Number(u.id) === Number(entry.user.id)) ||
+      normRoleText(u && u.login) === normRoleText(entry.user && entry.user.login)
+    );
+    if (fresh) {
+      if (fresh.ativo === false) {
+        sessions.delete(token);
+        return null;
+      }
+      const prevAvatar = entry.user && entry.user.avatar;
+      entry.user = sanitizeUser(fresh);
+      if (prevAvatar && !entry.user.avatar) entry.user.avatar = prevAvatar;
+    }
+  } catch (e) {}
   return entry;
-}
-
-function isAdminUser(user) {
-  return Boolean(user && (user.perfil === 'admin' || (user.permissoes && user.permissoes.configuracoes === true)));
 }
 
 function applyCors(req, res, methods, extraHeaders) {
@@ -407,6 +477,125 @@ const FINANCE_STORE_MAP = {
   receipts: ['piremaxx_recibos', 'deletedReceiptCodes'],
   conciliation: ['piremaxx_conciliacoes', 'deletedConciliationCodes']
 };
+
+const backupsDir = path.join(path.dirname(dbFile), 'backups');
+let lastAutoSnapshotAt = 0;
+
+function createServerSnapshot(db, reason, force) {
+  try {
+    const now = Date.now();
+    if (!force && now - lastAutoSnapshotAt < 5 * 60 * 1000) return null;
+    if (!db || typeof db !== 'object' || !Object.keys(db).length) return null;
+    fs.mkdirSync(backupsDir, { recursive: true });
+    const safeReason = String(reason || 'auto').replace(/[^a-z0-9_-]/gi, '_').slice(0, 32);
+    const stamp = new Date(now).toISOString().replace(/[:.]/g, '-');
+    const snapPath = path.join(backupsDir, `database-${stamp}-${safeReason}.json`);
+    fs.writeFileSync(snapPath, JSON.stringify(db, null, 2), 'utf8');
+    lastAutoSnapshotAt = now;
+    const files = fs.readdirSync(backupsDir)
+      .filter(f => f.startsWith('database-') && f.endsWith('.json'))
+      .sort();
+    while (files.length > 20) {
+      const oldest = files.shift();
+      try { fs.unlinkSync(path.join(backupsDir, oldest)); } catch (e) {}
+    }
+    return snapPath;
+  } catch (e) {
+    return null;
+  }
+}
+
+function getDeletedSaleIdentity(entry) {
+  if (!entry || typeof entry !== 'object') return '';
+  const code = String(entry.code || '').trim();
+  if (!code) return '';
+  const created = String(entry.createdAt || '').trim();
+  return created ? `${code}::${created}` : code;
+}
+
+function archiveSalesIntoHistory(db, salesToArchive, actorUser) {
+  if (!Array.isArray(salesToArchive) || !salesToArchive.length) return [];
+  const history = parseArr(db.piremaxx_vendas_excluidas);
+  const purgedSet = new Set(parseArr(db.purgedDeletedSaleHistoryIds).map(x => String(x || '').trim()).filter(Boolean));
+  const byIdentity = new Map();
+  history.forEach(item => {
+    if (!item || typeof item !== 'object') return;
+    const key = String(item.historyId || getDeletedSaleIdentity(item) || '').trim();
+    if (key) byIdentity.set(key, item);
+  });
+
+  const nowIso = new Date().toISOString();
+  const actorName = String((actorUser && (actorUser.nome || actorUser.login)) || 'Usuário');
+  const actorLogin = String((actorUser && actorUser.login) || '').toLowerCase();
+  const actorId = (actorUser && actorUser.id != null) ? actorUser.id : null;
+  const archivedNow = [];
+
+  salesToArchive.forEach(sale => {
+    if (!sale || typeof sale !== 'object') return;
+    const code = String(sale.code || '').trim();
+    if (!code) return;
+    const identity = getDeletedSaleIdentity(sale) || `${code}::${nowIso}`;
+    // Se uma venda ativa está sendo excluída agora, garante que não fique bloqueada em purgedSet
+    purgedSet.delete(identity);
+    purgedSet.delete(code);
+    const prev = byIdentity.get(identity);
+    const entry = Object.assign({}, prev || {}, sale, {
+      code,
+      historyId: prev && prev.historyId ? String(prev.historyId) : identity,
+      deletedAt: (prev && prev.deletedAt) || sale.deletedAt || nowIso,
+      deletedBy: (prev && prev.deletedBy) || sale.deletedBy || actorName,
+      deletedByLogin: (prev && prev.deletedByLogin) || sale.deletedByLogin || actorLogin,
+      deletedById: (prev && prev.deletedById != null) ? prev.deletedById : (sale.deletedById != null ? sale.deletedById : actorId)
+    });
+    purgedSet.delete(entry.historyId);
+    byIdentity.set(entry.historyId, entry);
+    archivedNow.push(entry);
+  });
+
+  const finalHistory = Array.from(byIdentity.values()).sort((a, b) =>
+    String(b.deletedAt || '').localeCompare(String(a.deletedAt || ''))
+  );
+  db.piremaxx_vendas_excluidas = JSON.stringify(finalHistory);
+  db.purgedDeletedSaleHistoryIds = JSON.stringify(Array.from(purgedSet));
+  return archivedNow;
+}
+
+function returnBelongsToUser(ret, user, salesByCode) {
+  if (isMasterUser(user)) return true;
+  if (!ret || typeof ret !== 'object' || !user) return false;
+  if (saleBelongsToUser(ret, user)) return true;
+  const sc = String(ret.saleCode || '').trim();
+  if (sc && salesByCode && salesByCode.has(sc)) {
+    return saleBelongsToUser(salesByCode.get(sc), user);
+  }
+  return false;
+}
+
+function mergeSafeCollection(existingArr, incomingArr, deletedSet, getKeyFn) {
+  const map = new Map();
+  const put = (item, preferIncomingOnTie) => {
+    if (!item || typeof item !== 'object') return;
+    const key = String(getKeyFn(item) || '').trim();
+    if (!key || (deletedSet && deletedSet.has(key))) return;
+    const prev = map.get(key);
+    if (!prev) {
+      map.set(key, item);
+      return;
+    }
+    const prevTs = String(prev.updatedAt || prev.createdAt || prev.date || '');
+    const nextTs = String(item.updatedAt || item.createdAt || item.date || '');
+    if (nextTs && prevTs) {
+      if (nextTs > prevTs || (preferIncomingOnTie && nextTs === prevTs)) {
+        map.set(key, item);
+      }
+    } else if (preferIncomingOnTie) {
+      map.set(key, item);
+    }
+  };
+  (Array.isArray(existingArr) ? existingArr : []).forEach(it => put(it, false));
+  (Array.isArray(incomingArr) ? incomingArr : []).forEach(it => put(it, true));
+  return Array.from(map.values());
+}
 
 const server = http.createServer((req, res) => {
   let requested;
@@ -871,6 +1060,13 @@ const server = http.createServer((req, res) => {
           }
 
           const db = readServerDB({ strict: true });
+          if (!isMasterUser(authSess.user)) {
+            const existingSale = parseArr(db.localSales).find(s => String(s && s.code || '').trim() === saleCode);
+            if (existingSale && !saleBelongsToUser(existingSale, authSess.user)) {
+              sendJson(res, 403, { ok: false, error: 'Você não tem permissão para alterar lançamentos de vendas de outro vendedor.' });
+              return;
+            }
+          }
           const current = parseArr(db.piremaxx_contas_receber);
           const delSet = new Set(parseArr(db.deletedReceivableCodes).map(x => String(x || '').trim()).filter(Boolean));
           const removedIds = [];
@@ -904,6 +1100,325 @@ const server = http.createServer((req, res) => {
           db.deletedReceivableCodes = JSON.stringify(Array.from(delSet));
           writeServerDB(db);
           sendJson(res, 200, { ok: true, count: kept.length, removedIds });
+        } catch (err) {
+          sendJson(res, 500, { ok: false, error: String(err.message || err) });
+        }
+      });
+      return;
+    }
+
+    // ---- Anti-fraud soft delete of sales (moves to Histórico de Excluídos) ----
+    if (requested === '/api/sales/delete') {
+      if (req.method !== 'POST') { sendJson(res, 405, { ok: false, error: 'Method not allowed' }); return; }
+      readRequestBuffer(req, res, 5 * 1024 * 1024, buf => {
+        try {
+          const payload = JSON.parse(buf.toString('utf8') || '{}');
+          const reqCodes = Array.from(new Set(
+            (Array.isArray(payload.codes) ? payload.codes : [])
+              .map(c => String(c || '').trim())
+              .filter(Boolean)
+          ));
+          if (!reqCodes.length) {
+            sendJson(res, 400, { ok: false, error: 'Nenhum protocolo informado para exclusão.' });
+            return;
+          }
+
+          const db = readServerDB({ strict: true });
+          const existingSales = parseArr(db.localSales);
+          const existingByCode = new Map(existingSales.map(s => [String(s && s.code || '').trim(), s]));
+          const snapshots = Array.isArray(payload.salesSnapshots) ? payload.salesSnapshots : [];
+          const snapByCode = new Map(snapshots.map(s => [String(s && s.code || '').trim(), s]));
+
+          const allowedCodes = new Set();
+          const toArchive = [];
+          const deniedCodes = [];
+
+          reqCodes.forEach(code => {
+            const srvSale = existingByCode.get(code);
+            let target = srvSale || snapByCode.get(code);
+            if (!target) return;
+            if (!isMasterUser(authSess.user)) {
+              if (srvSale && !saleBelongsToUser(srvSale, authSess.user)) {
+                deniedCodes.push(code);
+                return;
+              }
+              if (!srvSale) {
+                target = Object.assign({}, target, {
+                  vendor: authSess.user.nome || target.vendor || '',
+                  vendorLogin: String(authSess.user.login || '').toLowerCase(),
+                  vendorId: authSess.user.id
+                });
+              }
+            }
+            allowedCodes.add(code);
+            toArchive.push(target);
+          });
+
+          if (!allowedCodes.size && deniedCodes.length) {
+            sendJson(res, 403, { ok: false, error: 'Você só pode excluir vendas realizadas pelo seu próprio usuário.' });
+            return;
+          }
+
+          createServerSnapshot(db, 'sale-soft-delete', false);
+          archiveSalesIntoHistory(db, toArchive, authSess.user);
+
+          db.localSales = JSON.stringify(existingSales.filter(s => !allowedCodes.has(String(s && s.code || '').trim())));
+          const delSet = new Set([
+            ...parseArr(db.deletedSaleCodes),
+            ...parseArr(db.deletedSalesCodes),
+            ...Array.from(allowedCodes)
+          ].map(x => String(x || '').trim()).filter(Boolean));
+          const delJson = JSON.stringify(Array.from(delSet));
+          db.deletedSaleCodes = delJson;
+          db.deletedSalesCodes = delJson;
+
+          // Remove receivables tied to soft-deleted sales
+          const currentRecs = parseArr(db.piremaxx_contas_receber);
+          const recDelSet = new Set(parseArr(db.deletedReceivableCodes).map(x => String(x || '').trim()).filter(Boolean));
+          const keptRecs = currentRecs.filter(item => {
+            if (!item || typeof item !== 'object') return false;
+            const sc = String(item.saleCode || '').trim();
+            const desc = String(item.description || item.descricao || '');
+            const descMatch = desc.match(/(?:c[óo]digo|venda\s*#?)\s*(\d+)/i);
+            const matchedCode = sc || (descMatch ? String(descMatch[1]).trim() : '');
+            if (matchedCode && allowedCodes.has(matchedCode)) {
+              const idStr = String(item.id ?? item.code ?? '').trim();
+              if (idStr) recDelSet.add(idStr);
+              return false;
+            }
+            return true;
+          });
+          db.piremaxx_contas_receber = JSON.stringify(keptRecs);
+          db.deletedReceivableCodes = JSON.stringify(Array.from(recDelSet));
+
+          writeServerDB(db);
+          const allHistory = parseArr(db.piremaxx_vendas_excluidas);
+          const visibleHistory = isMasterUser(authSess.user)
+            ? allHistory
+            : allHistory.filter(h => saleBelongsToUser(h, authSess.user));
+          sendJson(res, 200, {
+            ok: true,
+            deletedCodes: Array.from(allowedCodes),
+            deniedCodes,
+            history: visibleHistory
+          });
+        } catch (err) {
+          sendJson(res, 500, { ok: false, error: String(err.message || err) });
+        }
+      });
+      return;
+    }
+
+    // ---- Permanent purge from Histórico de Excluídos (STRICTLY MASTER ONLY) ----
+    if (requested === '/api/deleted-sales/purge') {
+      if (req.method !== 'POST') { sendJson(res, 405, { ok: false, error: 'Method not allowed' }); return; }
+      if (!isMasterUser(authSess.user)) {
+        sendJson(res, 403, { ok: false, error: 'Apenas usuários com controle total (Master) podem excluir registros do histórico de excluídos.' });
+        return;
+      }
+      readRequestBuffer(req, res, 2 * 1024 * 1024, buf => {
+        try {
+          const payload = JSON.parse(buf.toString('utf8') || '{}');
+          const idSet = new Set(
+            (Array.isArray(payload.historyIds) ? payload.historyIds : [])
+              .map(x => String(x || '').trim())
+              .filter(Boolean)
+          );
+          const codeSet = new Set(
+            (Array.isArray(payload.codes) ? payload.codes : [])
+              .map(x => String(x || '').trim())
+              .filter(Boolean)
+          );
+          if (!idSet.size && !codeSet.size) {
+            sendJson(res, 400, { ok: false, error: 'Selecione ao menos um registro do histórico para excluir definitivamente.' });
+            return;
+          }
+
+          const db = readServerDB({ strict: true });
+          createServerSnapshot(db, 'before-history-purge', true);
+
+          const history = parseArr(db.piremaxx_vendas_excluidas);
+          const purgedSet = new Set(parseArr(db.purgedDeletedSaleHistoryIds).map(x => String(x || '').trim()).filter(Boolean));
+          let purgedCount = 0;
+          const remaining = history.filter(item => {
+            if (!item || typeof item !== 'object') return false;
+            const hid = String(item.historyId || getDeletedSaleIdentity(item) || '').trim();
+            const c = String(item.code || '').trim();
+            const match = (hid && idSet.has(hid)) || (!idSet.size && c && codeSet.has(c));
+            if (match) {
+              if (hid) purgedSet.add(hid);
+              const ident = getDeletedSaleIdentity(item);
+              if (ident) purgedSet.add(ident);
+              purgedCount++;
+              return false;
+            }
+            return true;
+          });
+
+          db.piremaxx_vendas_excluidas = JSON.stringify(remaining);
+          db.purgedDeletedSaleHistoryIds = JSON.stringify(Array.from(purgedSet));
+          writeServerDB(db);
+          sendJson(res, 200, { ok: true, purgedCount, history: remaining });
+        } catch (err) {
+          sendJson(res, 500, { ok: false, error: String(err.message || err) });
+        }
+      });
+      return;
+    }
+
+    // ---- Restore deleted sales from Histórico de Excluídos (STRICTLY MASTER ONLY) ----
+    if (requested === '/api/deleted-sales/restore') {
+      if (req.method !== 'POST') { sendJson(res, 405, { ok: false, error: 'Method not allowed' }); return; }
+      if (!isMasterUser(authSess.user)) {
+        sendJson(res, 403, { ok: false, error: 'Apenas usuários com controle total (Master) podem restaurar vendas excluídas.' });
+        return;
+      }
+      readRequestBuffer(req, res, 2 * 1024 * 1024, buf => {
+        try {
+          const payload = JSON.parse(buf.toString('utf8') || '{}');
+          const idSet = new Set(
+            (Array.isArray(payload.historyIds) ? payload.historyIds : [])
+              .map(x => String(x || '').trim())
+              .filter(Boolean)
+          );
+          if (!idSet.size) {
+            sendJson(res, 400, { ok: false, error: 'Selecione ao menos um registro do histórico para restaurar.' });
+            return;
+          }
+
+          const db = readServerDB({ strict: true });
+          const history = parseArr(db.piremaxx_vendas_excluidas);
+          const sales = parseArr(db.localSales);
+          const purgedSet = new Set(parseArr(db.purgedDeletedSaleHistoryIds).map(x => String(x || '').trim()).filter(Boolean));
+          const delSalesSet = new Set([
+            ...parseArr(db.deletedSaleCodes),
+            ...parseArr(db.deletedSalesCodes)
+          ].map(x => String(x || '').trim()).filter(Boolean));
+
+          let maxNum = 0;
+          [...sales, ...history].forEach(s => {
+            const n = Number(s && s.code);
+            if (!Number.isNaN(n) && n > maxNum) maxNum = n;
+          });
+          const salesMap = new Map(sales.map(s => [String(s && s.code || '').trim(), s]));
+          const restoredSales = [];
+          const nowIso = new Date().toISOString();
+
+          const remainingHistory = history.filter(item => {
+            if (!item || typeof item !== 'object') return false;
+            const hid = String(item.historyId || getDeletedSaleIdentity(item) || '').trim();
+            if (!hid || !idSet.has(hid)) return true;
+
+            const copy = Object.assign({}, item);
+            delete copy.historyId;
+            delete copy.deletedAt;
+            delete copy.deletedBy;
+            delete copy.deletedByLogin;
+            delete copy.deletedById;
+            let code = String(copy.code || '').trim();
+            if (salesMap.has(code)) {
+              const cur = salesMap.get(code);
+              if (String(cur.createdAt || '') !== String(copy.createdAt || '')) {
+                maxNum++;
+                code = String(maxNum).padStart(2, '0');
+                copy.code = code;
+              }
+            }
+            copy.updatedAt = nowIso;
+            delSalesSet.delete(code);
+            purgedSet.add(hid);
+            const ident = getDeletedSaleIdentity(item);
+            if (ident) purgedSet.add(ident);
+            salesMap.set(code, copy);
+            restoredSales.push(copy);
+            return false;
+          });
+
+          const mergedSales = Array.from(salesMap.values()).sort((a, b) => (Number(b.code) || 0) - (Number(a.code) || 0));
+          db.localSales = JSON.stringify(mergedSales);
+          const delJson = JSON.stringify(Array.from(delSalesSet));
+          db.deletedSaleCodes = delJson;
+          db.deletedSalesCodes = delJson;
+          db.piremaxx_vendas_excluidas = JSON.stringify(remainingHistory);
+          db.purgedDeletedSaleHistoryIds = JSON.stringify(Array.from(purgedSet));
+          writeServerDB(db);
+          sendJson(res, 200, { ok: true, restoredSales, history: remainingHistory });
+        } catch (err) {
+          sendJson(res, 500, { ok: false, error: String(err.message || err) });
+        }
+      });
+      return;
+    }
+
+    // ---- Master-only Backup Restore endpoint ----
+    if (requested === '/api/backup/restore') {
+      if (req.method !== 'POST') { sendJson(res, 405, { ok: false, error: 'Method not allowed' }); return; }
+      if (!isMasterUser(authSess.user)) {
+        sendJson(res, 403, { ok: false, error: 'Somente usuários Master podem restaurar backups.' });
+        return;
+      }
+      readRequestBuffer(req, res, 35 * 1024 * 1024, buf => {
+        try {
+          const body = JSON.parse(buf.toString('utf8') || '{}');
+          const mode = body.mode === 'full' ? 'full' : 'merge';
+          const incomingData = body.data && typeof body.data === 'object' ? body.data : null;
+          if (!incomingData) {
+            sendJson(res, 400, { ok: false, error: 'Dados de backup inválidos.' });
+            return;
+          }
+
+          const db = readServerDB({ strict: true });
+          createServerSnapshot(db, `before-restore-${mode}`, true);
+
+          Object.entries(incomingData).forEach(([k, rawVal]) => {
+            if (typeof k !== 'string') return;
+            const valStr = typeof rawVal === 'string' ? rawVal : JSON.stringify(rawVal);
+            if (k === 'piremaxx_usuarios') {
+              const existingUsers = getUsersListFromDB(db);
+              const existingById = new Map(existingUsers.map(u => [Number(u.id), u]));
+              const existingByLogin = new Map(existingUsers.map(u => [String(u.login || '').toLowerCase(), u]));
+              const incUsers = parseArr(valStr);
+              if (!incUsers.length) return;
+              const mergedUsers = incUsers.map(u => {
+                if (!u || typeof u !== 'object') return u;
+                const prev = existingById.get(Number(u.id)) || existingByLogin.get(String(u.login || '').toLowerCase());
+                const incomingPass = typeof u.senha === 'string' ? u.senha.trim() : '';
+                const finalPass = incomingPass && incomingPass !== '••••••••'
+                  ? incomingPass
+                  : ((prev && prev.senha) || '123456');
+                return Object.assign({}, u, { senha: finalPass });
+              });
+              db[k] = JSON.stringify(mergedUsers);
+              return;
+            }
+            if (mode === 'full') {
+              db[k] = valStr;
+            } else {
+              const curStr = db[k];
+              if (!curStr || curStr === '[]' || curStr === '{}') {
+                db[k] = valStr;
+              } else {
+                try {
+                  const curParsed = JSON.parse(curStr);
+                  const incParsed = JSON.parse(valStr);
+                  if (Array.isArray(curParsed) && Array.isArray(incParsed)) {
+                    const merged = mergeSafeCollection(
+                      curParsed,
+                      incParsed,
+                      null,
+                      it => it && (it.historyId ?? it.code ?? it.id ?? it.login ?? it.placa ?? it.nome ?? it.name ?? JSON.stringify(it))
+                    );
+                    db[k] = JSON.stringify(merged);
+                  } else if (curParsed && incParsed && typeof curParsed === 'object' && typeof incParsed === 'object') {
+                    db[k] = JSON.stringify(Object.assign({}, incParsed, curParsed));
+                  }
+                } catch (e) {}
+              }
+            }
+          });
+
+          writeServerDB(db);
+          sendJson(res, 200, { ok: true, mode });
         } catch (err) {
           sendJson(res, 500, { ok: false, error: String(err.message || err) });
         }
@@ -1009,6 +1524,10 @@ const server = http.createServer((req, res) => {
           const db = readServerDB({ strict: true });
 
           if (requested === '/api/finance-delete') {
+            if (!canUserDeleteRecords(authSess.user)) {
+              sendJson(res, 403, { ok: false, error: 'Seu usuário não tem permissão para excluir lançamentos financeiros.' });
+              return;
+            }
             const ids = new Set(
               (Array.isArray(payload.ids) ? payload.ids : [])
                 .map(x => String(x == null ? '' : x).replace('♨', '').trim().split(/\s+/)[0])
@@ -1018,6 +1537,7 @@ const server = http.createServer((req, res) => {
               sendJson(res, 400, { ok: false, error: 'Nenhum código informado para exclusão.' });
               return;
             }
+            createServerSnapshot(db, 'finance-delete', false);
             const kind = String(payload.kind || 'receivables').toLowerCase();
             const targetEntries = kind === 'both'
               ? [['receivables', FINANCE_STORE_MAP.receivables], ['payables', FINANCE_STORE_MAP.payables]]
@@ -1138,12 +1658,33 @@ const server = http.createServer((req, res) => {
             ? new Set(excludeParam.split(',').map(s => s.trim()).filter(Boolean))
             : new Set();
 
+          const master = isMasterUser(authSess.user);
+          const allSalesList = !master ? parseArr(db.localSales) : null;
+          const allSalesByCode = !master
+            ? new Map(allSalesList.map(s => [String(s && s.code || '').trim(), s]))
+            : null;
+
           const responseObj = {};
           Object.entries(db).forEach(([k, v]) => {
             if (excludeSet.has(k)) return;
             if (k === 'piremaxx_usuarios') {
               const sanitized = parseArr(v).map(sanitizeUser).filter(Boolean);
               responseObj[k] = JSON.stringify(sanitized);
+              return;
+            }
+            if (!master && k === 'localSales') {
+              const ownSales = parseArr(v).filter(s => saleBelongsToUser(s, authSess.user));
+              responseObj[k] = JSON.stringify(ownSales);
+              return;
+            }
+            if (!master && k === 'piremaxx_vendas_excluidas') {
+              const ownDeleted = parseArr(v).filter(h => saleBelongsToUser(h, authSess.user));
+              responseObj[k] = JSON.stringify(ownDeleted);
+              return;
+            }
+            if (!master && k === 'localReturns') {
+              const ownReturns = parseArr(v).filter(r => returnBelongsToUser(r, authSess.user, allSalesByCode));
+              responseObj[k] = JSON.stringify(ownReturns);
               return;
             }
             responseObj[k] = v;
@@ -1160,17 +1701,106 @@ const server = http.createServer((req, res) => {
           try {
             const payload = JSON.parse(buf.toString('utf8') || '{}');
             const db = readServerDB({ strict: true });
+            const master = isMasterUser(authSess.user);
+            const canDelete = canUserDeleteRecords(authSess.user);
             const allFinDeletedKeys = new Set(Object.values(FINANCE_STORE_MAP).map(p => p[1]));
+            const allFinStoreKeys = new Map(Object.values(FINANCE_STORE_MAP).map(p => [p[0], p[1]]));
+            const generalDeletedKeys = new Set([
+              'deletedProductCodes',
+              'deletedServiceCodes',
+              'deletedContactCodes',
+              'deletedCollectionCodes',
+              'deletedReturnCodes'
+            ]);
+
             const mergeDeletedSet = (key, incomingRaw) => {
               const cur = parseArr(db[key]);
+              if (!canDelete) {
+                return new Set(cur.map(x => String(x || '').trim()).filter(Boolean));
+              }
               const inc = parseArr(incomingRaw);
               return new Set([...cur, ...inc].map(x => String(x || '').trim()).filter(Boolean));
             };
 
+            // 1) Processa exclusões de vendas de forma antifraude (arquivando sempre no Histórico de Excluídos)
+            const hasIncomingDelSales =
+              Object.prototype.hasOwnProperty.call(payload, 'deletedSaleCodes') ||
+              Object.prototype.hasOwnProperty.call(payload, 'deletedSalesCodes');
+            const existingServerDelSales = new Set([
+              ...parseArr(db.deletedSaleCodes),
+              ...parseArr(db.deletedSalesCodes)
+            ].map(x => String(x || '').trim()).filter(Boolean));
+
+            if (hasIncomingDelSales) {
+              const requestedDel = new Set([
+                ...parseArr(payload.deletedSaleCodes),
+                ...parseArr(payload.deletedSalesCodes)
+              ].map(x => String(x || '').trim()).filter(Boolean));
+
+              const currentSales = parseArr(db.localSales);
+              const salesByCode = new Map(currentSales.map(s => [String(s && s.code || '').trim(), s]));
+              const toAutoArchive = [];
+
+              requestedDel.forEach(code => {
+                if (existingServerDelSales.has(code)) return;
+                const activeSale = salesByCode.get(code);
+                if (activeSale) {
+                  if (!master && !saleBelongsToUser(activeSale, authSess.user)) {
+                    // Bloqueia tentativa de excluir venda de outro vendedor
+                    return;
+                  }
+                  toAutoArchive.push(activeSale);
+                  salesByCode.delete(code);
+                }
+                existingServerDelSales.add(code);
+              });
+
+              if (toAutoArchive.length) {
+                createServerSnapshot(db, 'auto-sale-delete', false);
+                archiveSalesIntoHistory(db, toAutoArchive, authSess.user);
+                db.localSales = JSON.stringify(Array.from(salesByCode.values()));
+              }
+
+              const mergedDelStr = JSON.stringify(Array.from(existingServerDelSales));
+              db.deletedSaleCodes = mergedDelStr;
+              db.deletedSalesCodes = mergedDelStr;
+            }
+
+            // Mapa da última data de exclusão por código para impedir que cache antigo ressuscite vendas excluídas
+            const deletedAtByCode = new Map();
+            parseArr(db.piremaxx_vendas_excluidas).forEach(h => {
+              if (!h || typeof h !== 'object') return;
+              const c = String(h.code || '').trim();
+              const dAt = String(h.deletedAt || '');
+              if (c && dAt && (!deletedAtByCode.has(c) || dAt > deletedAtByCode.get(c))) {
+                deletedAtByCode.set(c, dAt);
+              }
+            });
+
             Object.entries(payload).forEach(([k, v]) => {
               if (typeof k !== 'string') return;
+              if (k === 'deletedSaleCodes' || k === 'deletedSalesCodes' || k === 'purgedDeletedSaleHistoryIds') {
+                return;
+              }
+              if (k === 'piremaxx_vendas_excluidas') {
+                // Histórico de excluídos é somente-adição na sincronização; remoção só via /api/deleted-sales/purge (Master)
+                const incomingHist = parseArr(v).filter(item => {
+                  if (!item || typeof item !== 'object') return false;
+                  return master || saleBelongsToUser(item, authSess.user);
+                });
+                const purgedSet = new Set(parseArr(db.purgedDeletedSaleHistoryIds).map(x => String(x || '').trim()).filter(Boolean));
+                const filteredHist = incomingHist.filter(item => {
+                  const hid = String(item.historyId || getDeletedSaleIdentity(item) || '').trim();
+                  const ident = getDeletedSaleIdentity(item);
+                  return !(purgedSet.has(hid) || (ident && purgedSet.has(ident)));
+                });
+                if (filteredHist.length) {
+                  archiveSalesIntoHistory(db, filteredHist, authSess.user);
+                }
+                return;
+              }
               if (k === 'piremaxx_usuarios') {
-                if (!isAdminUser(authSess.user)) return;
+                if (!master) return;
                 const existingUsers = getUsersListFromDB(db);
                 const existingById = new Map(existingUsers.map(u => [Number(u.id), u]));
                 const existingByLogin = new Map(existingUsers.map(u => [String(u.login || '').toLowerCase(), u]));
@@ -1191,37 +1821,86 @@ const server = http.createServer((req, res) => {
               if (k === 'localSales') {
                 const existingSales = parseArr(db.localSales);
                 const incomingSales = parseArr(v);
-                const explicitDel = new Set([
-                  ...parseArr(payload.deletedSaleCodes),
-                  ...parseArr(payload.deletedSalesCodes)
-                ].map(x => String(x || '').trim()).filter(Boolean));
                 let maxNum = 0;
-                [...existingSales, ...incomingSales].forEach(s => {
+                [...existingSales, ...incomingSales, ...parseArr(db.piremaxx_vendas_excluidas)].forEach(s => {
                   const n = Number(s && s.code);
                   if (!Number.isNaN(n) && n > maxNum) maxNum = n;
                 });
                 const map = new Map();
                 existingSales.forEach(s => {
                   const c = String(s && s.code || '').trim();
-                  if (c && !explicitDel.has(c)) map.set(c, s);
+                  if (c && !existingServerDelSales.has(c)) map.set(c, s);
                 });
-                incomingSales.forEach(s => {
-                  if (!s || typeof s !== 'object') return;
+                let unblockedAnyDeleted = false;
+                incomingSales.forEach(rawSale => {
+                  if (!rawSale || typeof rawSale !== 'object') return;
+                  let s = Object.assign({}, rawSale);
                   let c = String(s.code || '').trim();
-                  if (!c || explicitDel.has(c)) return;
+                  if (!c) return;
+
+                  // Para vendedores não-Master: impede falsificar vendedor ou alterar venda de terceiro
+                  if (!master) {
+                    const existing = map.get(c);
+                    if (existing && !saleBelongsToUser(existing, authSess.user)) {
+                      const bothCreated = Boolean(existing.createdAt && s.createdAt);
+                      const isOfflineNewCollision = Boolean(s.isPendingSync) || (bothCreated && String(existing.createdAt) !== String(s.createdAt));
+                      if (!isOfflineNewCollision) {
+                        return;
+                      }
+                      maxNum++;
+                      const oldCode = c;
+                      c = String(maxNum).padStart(2, '0');
+                      s.code = c;
+                      s.conflictReassignedFrom = oldCode;
+                      s.isPendingSync = false;
+                    }
+                    s.vendor = authSess.user.nome || s.vendor || '';
+                    s.vendorLogin = String(authSess.user.login || '').toLowerCase();
+                    s.vendorId = authSess.user.id;
+                  }
+
+                  // Impede que navegador desatualizado ressuscite venda já excluída
+                  if (existingServerDelSales.has(c)) {
+                    const delTs = deletedAtByCode.get(c) || '';
+                    const saleCreated = String(s.createdAt || '');
+                    if (!delTs || !saleCreated || saleCreated <= delTs) {
+                      return;
+                    }
+                    existingServerDelSales.delete(c);
+                    unblockedAnyDeleted = true;
+                  }
+
                   const existing = map.get(c);
                   if (existing) {
-                    const sameCreated = Boolean(existing.createdAt && s.createdAt && String(existing.createdAt) === String(s.createdAt));
-                    const sameClient = String(existing.client || '').trim().toLowerCase() === String(s.client || '').trim().toLowerCase();
-                    if (!sameCreated && !sameClient) {
+                    const bothHaveCreated = Boolean(existing.createdAt && s.createdAt);
+                    const isDistinctOfflineSale =
+                      (bothHaveCreated && String(existing.createdAt) !== String(s.createdAt)) ||
+                      (!bothHaveCreated && Boolean(s.isPendingSync) && String(existing.client || '').trim().toLowerCase() !== String(s.client || '').trim().toLowerCase());
+
+                    if (isDistinctOfflineSale) {
                       maxNum++;
                       const oldCode = c;
                       c = String(maxNum).padStart(2, '0');
                       s = Object.assign({}, s, { code: c, conflictReassignedFrom: oldCode, isPendingSync: false });
+                      map.set(c, s);
+                    } else {
+                      // É a MESMA venda (possivelmente editada): preserva a versão com updatedAt mais recente sem duplicar protocolo
+                      const srvTs = String(existing.updatedAt || existing.createdAt || '');
+                      const incTs = String(s.updatedAt || s.createdAt || '');
+                      if (!srvTs || (incTs && incTs >= srvTs)) {
+                        map.set(c, Object.assign({}, existing, s, { code: c, isPendingSync: false }));
+                      }
                     }
+                    return;
                   }
+
                   map.set(c, s);
                 });
+                if (unblockedAnyDeleted) {
+                  const delJson = JSON.stringify(Array.from(existingServerDelSales));
+                  db.deletedSaleCodes = delJson;
+                  db.deletedSalesCodes = delJson;
+                }
                 const mergedSales = Array.from(map.values()).sort((a, b) => (Number(b.code) || 0) - (Number(a.code) || 0));
                 db.localSales = JSON.stringify(mergedSales);
                 if (maxNum > (Number.parseInt(String(db.lastProtocolCode || '0'), 10) || 0)) {
@@ -1232,8 +1911,6 @@ const server = http.createServer((req, res) => {
               if (k === 'piremaxx_compras') {
                 const existingPurchases = parseArr(db.piremaxx_compras);
                 const incomingPurchases = parseArr(v);
-                // Nunca substitua o conjunto do servidor por uma lista local menor:
-                // uma atualização/recarregamento pode estar usando uma cópia antiga.
                 let maxP = 0;
                 [...existingPurchases, ...incomingPurchases].forEach(p => {
                   const raw = String(p && p.code || '').trim();
@@ -1253,25 +1930,92 @@ const server = http.createServer((req, res) => {
                   if (!c) return;
                   const existing = pMap.get(c);
                   if (existing) {
-                    const sameSupplier = String(existing.supplier || '').trim().toLowerCase() === String(p.supplier || '').trim().toLowerCase();
-                    const sameDate = String(existing.date || '').trim() === String(p.date || '').trim();
-                    if (!sameSupplier && !sameDate) {
+                    const bothHaveCreated = Boolean(existing.createdAt && p.createdAt);
+                    const isDistinctPurchase =
+                      (bothHaveCreated && String(existing.createdAt) !== String(p.createdAt)) ||
+                      (!bothHaveCreated && Boolean(p.isPendingSync) && String(existing.supplier || '').trim().toLowerCase() !== String(p.supplier || '').trim().toLowerCase());
+                    if (isDistinctPurchase) {
                       maxP++;
                       const oldCode = c;
                       c = String(maxP).padStart(2, '0');
                       p = Object.assign({}, p, { code: c, conflictReassignedFrom: oldCode });
+                      pMap.set(c, p);
+                    } else {
+                      const srvTs = String(existing.updatedAt || existing.createdAt || '');
+                      const incTs = String(p.updatedAt || p.createdAt || '');
+                      if (!srvTs || (incTs && incTs >= srvTs)) {
+                        pMap.set(c, Object.assign({}, existing, p, { code: c }));
+                      }
                     }
+                    return;
                   }
                   pMap.set(c, p);
                 });
                 db.piremaxx_compras = JSON.stringify(Array.from(pMap.values()));
                 return;
               }
+              if (generalDeletedKeys.has(k)) {
+                db[k] = JSON.stringify(Array.from(mergeDeletedSet(k, v)));
+                return;
+              }
               if (allFinDeletedKeys.has(k)) {
                 db[k] = JSON.stringify(Array.from(mergeDeletedSet(k, v)));
-              } else {
-                db[k] = v;
+                return;
               }
+              if (allFinStoreKeys.has(k)) {
+                const delKey = allFinStoreKeys.get(k);
+                const delSet = mergeDeletedSet(delKey, payload[delKey]);
+                const existingArr = parseArr(db[k]);
+                const incomingArr = parseArr(v);
+                const mergedArr = mergeSafeCollection(
+                  existingArr,
+                  incomingArr,
+                  delSet,
+                  it => it && (it.id ?? it.code)
+                );
+                db[k] = JSON.stringify(mergedArr);
+                return;
+              }
+              if (
+                k === 'localProducts' ||
+                k === 'localServices' ||
+                k === 'localReturns' ||
+                k === 'piremaxx_contatos' ||
+                k === 'piremaxx_fornecedores' ||
+                k === 'piremaxx_clientes_compras' ||
+                k === 'piremaxx_coletas' ||
+                k === 'piremaxx_frota'
+              ) {
+                const delKeyByStore = {
+                  localProducts: 'deletedProductCodes',
+                  localServices: 'deletedServiceCodes',
+                  localReturns: 'deletedReturnCodes',
+                  piremaxx_contatos: 'deletedContactCodes',
+                  piremaxx_fornecedores: 'deletedContactCodes',
+                  piremaxx_clientes_compras: 'deletedContactCodes',
+                  piremaxx_coletas: 'deletedCollectionCodes'
+                };
+                const delKey = delKeyByStore[k];
+                const delSet = delKey ? mergeDeletedSet(delKey, payload[delKey]) : null;
+                const existingArr = parseArr(db[k]);
+                let incomingArr = parseArr(v);
+                if (!master && k === 'localReturns') {
+                  const salesMap = new Map(parseArr(db.localSales).map(s => [String(s && s.code || '').trim(), s]));
+                  incomingArr = incomingArr.filter(r => returnBelongsToUser(r, authSess.user, salesMap));
+                }
+                const mergedArr = mergeSafeCollection(
+                  existingArr,
+                  incomingArr,
+                  delSet,
+                  it => it && (it.code ?? it.id ?? it.placa ?? it.chassis ?? it.nome ?? it.name)
+                );
+                db[k] = JSON.stringify(mergedArr);
+                return;
+              }
+              if ((k === 'piremaxx_config_geral' || k === 'piremaxx_permissoes_usuarios') && !master) {
+                return;
+              }
+              db[k] = v;
             });
 
             Object.values(FINANCE_STORE_MAP).forEach(([storeKey, deletedKey]) => {
@@ -1309,7 +2053,7 @@ const server = http.createServer((req, res) => {
   // ---- Static file serving with strict denylist & extension allowlist ----
   const relative = requested === '/' ? '/login.html' : requested;
   const segments = relative.split('/').filter(Boolean);
-  if (segments.some(seg => seg.startsWith('.') || seg === '..')) {
+  if (segments.some(seg => seg.startsWith('.') || seg === '..' || seg.toLowerCase() === 'backups')) {
     res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Forbidden');
     return;

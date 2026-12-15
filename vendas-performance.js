@@ -48,7 +48,11 @@
   function render(){
     if(!tbody||isRendering)return;
     const table=tbody.closest('.sales-table')||document.querySelector('.sales-table');
-    if(table&&table.dataset.returnsView==='1')return;
+    if(table&&(table.dataset.returnsView==='1'||table.dataset.deletedView==='1')){
+      const pg=document.getElementById('sales-pagination');
+      if(pg)pg.style.display='none';
+      return;
+    }
     isRendering=true;
     try{
       const rows=filtered(), pages=Math.max(1,Math.ceil(rows.length/PAGE_SIZE));
@@ -82,7 +86,7 @@
   window.getSalesFilters=function(){return {query:currentQuery,month:currentMonth,mode:currentMode}};
   Object.defineProperty(Element.prototype,'innerHTML',{configurable:original.configurable,enumerable:original.enumerable,get:original.get,set:function(value){
     const str=String(value);
-    const isReturns=str.includes('data-return-row')||str.includes('returnsEmptyRow')||(this.closest&&this.closest('.sales-table')?.dataset.returnsView==='1');
+    const isReturns=str.includes('data-return-row')||str.includes('returnsEmptyRow')||str.includes('data-deleted-sale-row')||str.includes('deletedSalesEmptyRow')||(this.closest&&(this.closest('.sales-table')?.dataset.returnsView==='1'||this.closest('.sales-table')?.dataset.deletedView==='1'));
     if(this.id==='saleRows' && !isReturns){
       tbody=this;
       cachedRows=str.includes('<tr')?rowParts(str):[];
