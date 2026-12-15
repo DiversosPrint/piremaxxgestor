@@ -556,8 +556,8 @@
     if(!sess||typeof sess!=='object')return false;
     const p=String(sess.perfil||'').toLowerCase().trim();
     if(p==='admin'||p==='administrador')return true;
-    if(sess.permissoes&&sess.permissoes.configuracoes===true)return true;
-    return false;
+    const perms=sess.permissoes||{};
+    return ['vendas','compras','financeiro','clientes','produtos','frota','configuracoes'].some(function(key){return perms[key]===true;});
   }
   function ensureBackupLinkInNav(){
     const nav=sidebar.querySelector('nav')||document.querySelector('aside.sidebar nav');
@@ -3965,6 +3965,28 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
     'piremaxx_gcr_api_config'
   ];
 
+  const BACKUP_MODULE_KEYS = {
+    vendas: ['localSales', 'localReturns', 'deletedSaleCodes', 'deletedSalesCodes'],
+    compras: ['piremaxx_compras', 'piremaxx_fornecedores', 'piremaxx_clientes_compras', 'piremaxx_compradores', 'piremaxx_medidas_compras', 'piremaxx_coletas', 'deletedCollectionCodes'],
+    financeiro: ['piremaxx_contas_receber', 'deletedReceivableCodes', 'piremaxx_contas_pagar', 'deletedPayableCodes', 'piremaxx_transferencias', 'deletedTransferCodes', 'piremaxx_recorrencias', 'deletedRecurrenceCodes', 'piremaxx_recibos', 'deletedReceiptCodes', 'piremaxx_conciliacoes', 'deletedConciliationCodes', 'localCashBalance', 'localCashTransactions', 'returnReceivableAdjustments'],
+    clientes: ['piremaxx_contatos', 'piremaxx_clientes_compras'],
+    produtos: ['localProducts', 'deletedProductCodes', 'localServices', 'deletedServiceCodes', 'piremaxx_stock_ledger'],
+    frota: ['piremaxx_frota'],
+    configuracoes: ['piremaxx_config_geral', 'piremaxx_logomarca_impressao', 'piremaxx_gcr_api_config', 'piremaxx_avatares']
+  };
+
+  function getBackupContext(){
+    let sess=null;
+    try{sess=JSON.parse(localStorage.getItem('piremaxx_sessao')||'null')}catch(e){}
+    if(!sess||typeof sess!=='object')return {allowed:false,full:false,modules:[],keys:[],session:null};
+    const perms=sess.permissoes||{}, profile=String(sess.perfil||'').toLowerCase().trim();
+    const moduleNames=Object.keys(BACKUP_MODULE_KEYS);
+    const full=profile==='admin'||profile==='administrador'||moduleNames.every(function(key){return perms[key]===true});
+    const modules=moduleNames.filter(function(key){return full||perms[key]===true});
+    const keys=full?BACKUP_STORAGE_KEYS:Array.from(new Set(modules.reduce(function(all,key){return all.concat(BACKUP_MODULE_KEYS[key]);},[])));
+    return {allowed:modules.length>0,full,modules,keys,session:sess};
+  }
+
   function ensureBackupModalStyles() {
     if (document.getElementById('piremaxx-backup-styles')) return;
     const style = document.createElement('style');
@@ -4028,25 +4050,30 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
     document.head.appendChild(style);
   }
 
-  function getBackupStats() {
+  function getBackupStats(keys) {
+    const allowed=new Set(keys||[]);
     let salesCount = 0, contactsCount = 0, productsCount = 0, finCount = 0;
-    try { salesCount = (JSON.parse(localStorage.getItem('localSales') || '[]')).length; } catch(e){}
-    try { contactsCount = (JSON.parse(localStorage.getItem('piremaxx_contatos') || '[]')).length; } catch(e){}
-    try { productsCount = (JSON.parse(localStorage.getItem('localProducts') || '[]')).length; } catch(e){}
-    try { finCount = (JSON.parse(localStorage.getItem('piremaxx_contas_receber') || '[]')).length; } catch(e){}
+    try { if(allowed.has('localSales')) salesCount = (JSON.parse(localStorage.getItem('localSales') || '[]')).length; } catch(e){}
+    try { if(allowed.has('piremaxx_contatos')) contactsCount = (JSON.parse(localStorage.getItem('piremaxx_contatos') || '[]')).length; } catch(e){}
+    try { if(allowed.has('localProducts')) productsCount = (JSON.parse(localStorage.getItem('localProducts') || '[]')).length; } catch(e){}
+    try { if(allowed.has('piremaxx_contas_receber')) finCount = (JSON.parse(localStorage.getItem('piremaxx_contas_receber') || '[]')).length; } catch(e){}
     return { salesCount, contactsCount, productsCount, finCount };
   }
 
   function downloadBackupFile() {
+    const context=getBackupContext();
+    if(!context.allowed){if(typeof window.appMessage==='function')window.appMessage('Você não possui privilégio para realizar backup.');return;}
     const backupData = {
       app: 'Piremaxx Gestor',
       version: '2.0',
       exportedAt: new Date().toISOString(),
       timestamp: Date.now(),
+      scope: context.full ? 'full' : 'modules',
+      modules: context.modules,
       payload: {}
     };
 
-    BACKUP_STORAGE_KEYS.forEach(k => {
+    context.keys.forEach(k => {
       const val = localStorage.getItem(k);
       if (val !== null) backupData.payload[k] = val;
     });
@@ -4072,12 +4099,10 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
   window.piremaxxDownloadBackup = downloadBackupFile;
 
   function openBackupModal() {
-    let sess = null;
-    try { sess = JSON.parse(localStorage.getItem('piremaxx_sessao') || 'null'); } catch(e){}
-    const isAdmin = !sess || sess.perfil === 'admin' || (sess.permissaoLabel && sess.permissaoLabel.toLowerCase().includes('completo'));
-    if (!isAdmin) {
+    const context=getBackupContext();
+    if (!context.allowed) {
       if (typeof window.appMessage === 'function') {
-        window.appMessage('Acesso restrito: Apenas administradores com controle total podem acessar o backup.');
+        window.appMessage('Acesso restrito: seu usuário não possui privilégio de backup.');
       }
       return;
     }
@@ -4086,7 +4111,8 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
     const old = document.getElementById('pmxBackupModal');
     if (old) old.remove();
 
-    const stats = getBackupStats();
+    const stats = getBackupStats(context.keys);
+    const scopeLabel=context.full?'Backup completo do sistema':'Backup dos módulos: '+context.modules.join(', ');
     const overlay = document.createElement('div');
     overlay.id = 'pmxBackupModal';
     overlay.className = 'pmx-backup-overlay';
@@ -4102,7 +4128,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
         </div>
         <div class="pmx-backup-body">
           <div id="pmxTabExport">
-            <p style="margin-top:0; color:#526f7d;">Baixe um arquivo seguro contendo todos os registros de vendas, contatos, compras, produtos, contas a receber e configurações para proteção contra perda de dados.</p>
+            <p style="margin-top:0; color:#526f7d;">${scopeLabel}. O arquivo conterá somente os dados permitidos para o seu usuário.</p>
             <div class="pmx-backup-stats">
               <div class="pmx-backup-stat-box"><div class="pmx-backup-stat-val">${stats.salesCount}</div><div class="pmx-backup-stat-lbl">Vendas salvas</div></div>
               <div class="pmx-backup-stat-box"><div class="pmx-backup-stat-val">${stats.contactsCount}</div><div class="pmx-backup-stat-lbl">Contatos</div></div>
@@ -4110,7 +4136,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
               <div class="pmx-backup-stat-box"><div class="pmx-backup-stat-val">${stats.finCount}</div><div class="pmx-backup-stat-lbl">Recebimentos</div></div>
             </div>
             <button type="button" class="pmx-btn-primary" id="pmxBtnDownloadBackup">
-              <span>💾</span> Baixar Arquivo de Backup Completo (.json)
+              <span>💾</span> Baixar Arquivo de Backup ${context.full?'Completo':'dos Módulos Autorizados'} (.json)
             </button>
           </div>
           <div id="pmxTabImport" style="display:none;">
@@ -4123,7 +4149,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
             </div>
             <div id="pmxFileInfoBlock" style="display:none; background:#f0f7f9; border:1px solid #c2dbe3; border-radius:6px; padding:10px; margin-bottom:12px;"></div>
             <div class="pmx-backup-options">
-              <label class="pmx-backup-opt">
+              <label class="pmx-backup-opt" data-full-restore-option>
                 <input type="radio" name="pmxRestoreMode" value="merge" checked>
                 <div>
                   <strong>Mesclagem Segura (Recomendado)</strong>
@@ -4147,6 +4173,11 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
     `;
 
     document.body.appendChild(overlay);
+
+    if(!context.full){
+      const fullOption=overlay.querySelector('[data-full-restore-option]');
+      if(fullOption)fullOption.remove();
+    }
 
     const closeBtn = overlay.querySelector('.pmx-backup-close');
     closeBtn.onclick = () => overlay.remove();
@@ -4212,6 +4243,11 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
     restoreBtn.onclick = function() {
       if (!parsedBackup) return;
       const mode = overlay.querySelector('input[name="pmxRestoreMode"]:checked').value;
+      if (mode === 'full' && !context.full) {
+        if(typeof window.appMessage==='function')window.appMessage('Somente usuários com acesso total podem fazer restauração completa.');
+        return;
+      }
+      const allowedKeys=new Set(context.keys);
       if (mode === 'full') {
         const ok = confirm('ATENÇÃO: A substituição completa irá substituir todos os dados atuais do sistema pelo conteúdo do arquivo de backup.\n\nDeseja realmente continuar?');
         if (!ok) return;
@@ -4221,14 +4257,15 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
       const toPushServer = {};
 
       if (mode === 'full') {
-        BACKUP_STORAGE_KEYS.forEach(k => {
-          if (payload[k] !== undefined) {
+        context.keys.forEach(k => {
+          if (allowedKeys.has(k) && payload[k] !== undefined) {
             localStorage.setItem(k, typeof payload[k] === 'string' ? payload[k] : JSON.stringify(payload[k]));
             toPushServer[k] = localStorage.getItem(k);
           }
         });
       } else {
         try {
+          if(!allowedKeys.has('localSales')) throw new Error('Sem permissão para restaurar vendas');
           const curSales = JSON.parse(localStorage.getItem('localSales') || '[]');
           const bkpSales = JSON.parse(payload.localSales || '[]');
           let maxCode = 0;
@@ -4262,7 +4299,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
           toPushServer['localSales'] = salesStr;
         } catch(e) {}
 
-        BACKUP_STORAGE_KEYS.forEach(k => {
+        context.keys.forEach(k => {
           if (k === 'localSales') return;
           if (payload[k] !== undefined) {
             const curVal = localStorage.getItem(k);
