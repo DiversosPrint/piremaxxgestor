@@ -276,19 +276,11 @@
 
   <script>
     (function(){
-      // Época dos dados unificada com menu-lateral.js (sem apagar piremaxx_usuarios).
+      // Época dos dados unificada com menu-lateral.js. Nunca apagar dados locais
+      // durante login ou atualização: eles podem ainda não ter sido sincronizados.
       try {
         var EPOCH = 'planilhas-2026-11-09-v2';
         if (localStorage.getItem('piremaxx_data_epoch') !== EPOCH) {
-          ['localSales','localReturns','returnReceivableAdjustments','deletedSaleCodes','deletedSalesCodes','deletedSales',
-           'localProducts','deletedProductCodes','archivedProductCodes','localServices','deletedServiceCodes',
-           'piremaxx_fornecedores','deletedContactCodes','piremaxx_contas_receber'].forEach(function(k){ localStorage.removeItem(k); });
-          try {
-            var keep = JSON.parse(localStorage.getItem('piremaxx_contatos') || '[]').filter(function(c){
-              return !(Array.isArray(c.tipos) ? c.tipos : []).some(function(t){ return t === 'cliente' || t === 'fornecedor'; });
-            });
-            localStorage.setItem('piremaxx_contatos', JSON.stringify(keep));
-          } catch(e) { localStorage.removeItem('piremaxx_contatos'); }
           localStorage.setItem('piremaxx_data_epoch', EPOCH);
         }
       } catch(e) {}

@@ -1232,17 +1232,8 @@ const server = http.createServer((req, res) => {
               if (k === 'piremaxx_compras') {
                 const existingPurchases = parseArr(db.piremaxx_compras);
                 const incomingPurchases = parseArr(v);
-                // Se o payload tem menos itens que o servidor e não veio de exclusão explícita, faz merge seguro
-                // (se o usuário excluiu uma compra, incomingPurchases.length < existingPurchases.length e não há novos códigos)
-                const existingCodes = new Set(existingPurchases.map(p => String(p && p.code || '').trim()).filter(Boolean));
-                const incomingHasNew = incomingPurchases.some(p => {
-                  const c = String(p && p.code || '').trim();
-                  return c && !existingCodes.has(c);
-                });
-                if (!incomingHasNew && incomingPurchases.length < existingPurchases.length) {
-                  db.piremaxx_compras = JSON.stringify(incomingPurchases);
-                  return;
-                }
+                // Nunca substitua o conjunto do servidor por uma lista local menor:
+                // uma atualização/recarregamento pode estar usando uma cópia antiga.
                 let maxP = 0;
                 [...existingPurchases, ...incomingPurchases].forEach(p => {
                   const raw = String(p && p.code || '').trim();

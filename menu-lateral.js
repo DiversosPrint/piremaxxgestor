@@ -2890,19 +2890,12 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
   const origSetItem = rawSetItem.bind(localStorage);
   const origGetItem = Storage.prototype.getItem.bind(localStorage);
 
-  // Época dos dados unificada com login.html (evita loop de limpeza de localStorage)
+  // Época dos dados unificada com login.html. Esta migração é deliberadamente
+  // não destrutiva: os dados locais podem ainda não ter sido sincronizados.
   const DATA_EPOCH = 'planilhas-2026-11-09-v2';
   try {
     if (origGetItem('piremaxx_data_epoch') !== DATA_EPOCH) {
-      ['localSales','localReturns','returnReceivableAdjustments','deletedSaleCodes','deletedSalesCodes','deletedSales',
-       'localProducts','deletedProductCodes','archivedProductCodes','localServices','deletedServiceCodes',
-       'piremaxx_fornecedores','deletedContactCodes','piremaxx_contas_receber'].forEach(function(k){ localStorage.removeItem(k); });
-      try {
-        const keepContacts = JSON.parse(origGetItem('piremaxx_contatos') || '[]').filter(function(c){
-          return !(Array.isArray(c.tipos) ? c.tipos : []).some(function(t){ return t === 'cliente' || t === 'fornecedor'; });
-        });
-        origSetItem('piremaxx_contatos', JSON.stringify(keepContacts));
-      } catch (e) { localStorage.removeItem('piremaxx_contatos'); }
+      // Não apagar nem filtrar localStorage durante recarregamento/atualização.
       origSetItem('piremaxx_data_epoch', DATA_EPOCH);
     }
   } catch (e) {}
