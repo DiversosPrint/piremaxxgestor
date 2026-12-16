@@ -3008,6 +3008,44 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
     if (idx < 0) return normSaleCodeKey(raw);
     return normSaleCodeKey(raw.slice(0, idx)) + '::' + raw.slice(idx + 2).trim();
   }
+  // Ativa e histórico com o mesmo protocolo podem ser vendas DIFERENTES
+  // (reuso legado do número): bloquear pelo código puro esconde a ativa
+  // neste aparelho. Identidade = createdAt; sem ele, cliente diferente
+  // ou criação após a exclusão também provam que é outra venda.
+  function normSaleIdentityText(v) {
+    return String(v || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+  }
+  function isSameSaleAsDeletedHistory(sale, histEntry) {
+    if (!sale || !histEntry) return false;
+    const codeKey = normSaleCodeKey(sale.code);
+    if (!codeKey || codeKey !== normSaleCodeKey(histEntry.code)) return false;
+    const saleCreated = String(sale.createdAt || '').trim();
+    const histCreated = String(histEntry.createdAt || '').trim();
+    if (saleCreated && histCreated) return saleCreated === histCreated;
+    if (saleCreated && histEntry.historyId &&
+        normHistoryIdKey(histEntry.historyId) === codeKey + '::' + saleCreated) return true;
+    const saleClient = normSaleIdentityText(sale.client || sale.cliente);
+    const histClient = normSaleIdentityText(histEntry.client || histEntry.cliente);
+    if (saleClient && histClient && saleClient !== histClient) return false;
+    const deletedAt = String(histEntry.deletedAt || '').trim();
+    if (saleCreated && deletedAt && saleCreated > deletedAt) return false;
+    return true;
+  }
+  // Venda está bloqueada pela exclusão? Só se for a MESMA do histórico,
+  // ou se o código está excluído sem histórico para comparar (purge).
+  function saleBlockedByDeletedHistory(sale, historyList, delSet) {
+    if (!sale || sale.isPendingSync === true) return false;
+    const code = String(sale.code || '').trim();
+    if (!code) return false;
+    const entries = (Array.isArray(historyList) ? historyList : [])
+      .filter(function(h) { return h && normSaleCodeKey(h.code) === normSaleCodeKey(code); });
+    if (entries.length) {
+      return entries.some(function(h) { return isSameSaleAsDeletedHistory(sale, h); });
+    }
+    return !!(delSet && (delSet.has(code) || delSet.has(normSaleCodeKey(code))));
+  }
+  window.piremaxxIsSameSaleAsDeletedHistory = isSameSaleAsDeletedHistory;
+  window.piremaxxSaleBlockedByDeletedHistory = saleBlockedByDeletedHistory;
 
   // Época dos dados unificada com login.html. Esta migração é deliberadamente
   // não destrutiva: os dados locais podem ainda não ter sido sincronizados.
@@ -3065,13 +3103,26 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
       let changed = (Array.isArray(d1) ? d1.length : 0) !== delSet.size || (Array.isArray(d2) ? d2.length : 0) !== delSet.size;
 
       if (delSet.size > 0) {
+        // Histórico local para distinguir a venda excluída de uma ativa
+        // distinta que reutilizou o protocolo no legado: esta última
+        // NÃO pode ser apagada/escondida pelo código puro.
+        let localHist = [];
+        try { localHist = JSON.parse(origGetItem('piremaxx_vendas_excluidas') || '[]'); } catch (e) {}
+        if (!Array.isArray(localHist)) localHist = [];
+        const distinctActiveCodes = new Set();
         try {
           const localSales = JSON.parse(origGetItem('localSales') || '[]');
           if (Array.isArray(localSales)) {
             const filteredLocal = localSales.filter(function(s) {
               if (!s || typeof s !== 'object') return false;
               if (s.isPendingSync === true) return true;
-              return !delSet.has(String(s.code || '').trim());
+              return !saleBlockedByDeletedHistory(s, localHist, delSet);
+            });
+            filteredLocal.forEach(function(s) {
+              const c = String((s && s.code) || '').trim();
+              if (c && localHist.some(function(h) { return h && normSaleCodeKey(h.code) === normSaleCodeKey(c); })) {
+                distinctActiveCodes.add(normSaleCodeKey(c));
+              }
             });
             if (filteredLocal.length !== localSales.length) {
               origSetItem('localSales', JSON.stringify(filteredLocal));
@@ -3085,7 +3136,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
           if (Array.isArray(recList) && recList.length) {
             const filteredRec = recList.filter(function(r) {
               const sc = extractReceivableSaleCode(r);
-              return !sc || !delSet.has(sc);
+              return !sc || !delSet.has(sc) || distinctActiveCodes.has(normSaleCodeKey(sc));
             });
             if (filteredRec.length !== recList.length) {
               origSetItem('piremaxx_contas_receber', JSON.stringify(filteredRec));
@@ -3270,35 +3321,43 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
           [...(Array.isArray(srvDel1) ? srvDel1 : []), ...(Array.isArray(srvDel2) ? srvDel2 : [])]
             .forEach(function(x) { addSaleCodeVariants(mergedDel, x); });
 
-          // Preserva exclusões feitas offline neste aparelho que já possuem snapshot em piremaxx_vendas_excluidas
+          // Preserva exclusões feitas offline neste aparelho que já possuem snapshot em piremaxx_vendas_excluidas.
+          // Mas se o servidor tem venda ATIVA distinta com o mesmo
+          // protocolo (reuso legado), o histórico antigo não pode
+          // re-bloquear o código e esconder a ativa neste aparelho.
           try {
             const locHistOnly = JSON.parse(origGetItem('piremaxx_vendas_excluidas') || '[]');
+            const srvSalesForHist = JSON.parse(serverDB['localSales'] || '[]');
             const purgedSrv = new Set((JSON.parse(serverDB['purgedDeletedSaleHistoryIds'] || '[]') || []).map(function(x) { return String(x || '').trim(); }).filter(Boolean));
+            const purgedNorm = new Set(Array.from(purgedSrv).map(normHistoryIdKey));
             if (Array.isArray(locHistOnly)) {
               locHistOnly.forEach(function(h) {
                 if (!h || !h.deletedAt) return;
                 const c = String(h.code || '').trim();
                 const hid = String(h.historyId || (h.createdAt ? (c + '::' + h.createdAt) : c)).trim();
-                const purgedNorm = new Set(Array.from(purgedSrv).map(normHistoryIdKey));
-                if (c && !purgedNorm.has(normHistoryIdKey(hid))) addSaleCodeVariants(mergedDel, c);
+                const hasDistinctActive = (Array.isArray(srvSalesForHist) ? srvSalesForHist : []).some(function(s) {
+                  return s && normSaleCodeKey(s.code) === normSaleCodeKey(c) &&
+                    !isSameSaleAsDeletedHistory(s, h);
+                });
+                if (c && !hasDistinctActive && !purgedNorm.has(normHistoryIdKey(hid))) addSaleCodeVariants(mergedDel, c);
               });
             }
           } catch (e) {}
 
-          // Venda ativa no servidor só desbloqueia o código se NÃO houver
-          // registro dela no histórico de excluídos do servidor. Se há
-          // histórico, a cópia ativa é ressurreição de aparelho
-          // desatualizado e a exclusão precisa continuar valendo aqui.
+          // Venda ativa no servidor desbloqueia o código quando ela é
+          // DISTINTA dos registros do histórico (reuso legado) ou quando
+          // não há histórico. Se ela é a MESMA venda do histórico, é
+          // ressurreição de aparelho desatualizado e a exclusão
+          // continua valendo aqui.
           try {
-            const srvHistKeys = new Set();
-            (JSON.parse(serverDB['piremaxx_vendas_excluidas'] || '[]') || []).forEach(function(h) {
-              if (h && h.code != null) srvHistKeys.add(normSaleCodeKey(h.code));
-            });
+            const srvHistList = JSON.parse(serverDB['piremaxx_vendas_excluidas'] || '[]');
             const srvSalesCheck = JSON.parse(serverDB['localSales'] || '[]');
             if (Array.isArray(srvSalesCheck)) {
               srvSalesCheck.forEach(function(s) {
                 const c = String((s && s.code) || '').trim();
-                if (c && !srvHistKeys.has(normSaleCodeKey(c))) {
+                const isSameAsHist = (Array.isArray(srvHistList) ? srvHistList : [])
+                  .some(function(h) { return isSameSaleAsDeletedHistory(s, h); });
+                if (c && !isSameAsHist) {
                   mergedDel.delete(c);
                   mergedDel.delete(normSaleCodeKey(c));
                   if (/^\d+$/.test(c)) mergedDel.delete(String(Number(c)).padStart(2, '0'));
@@ -3474,18 +3533,30 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
                 if (!isNaN(n) && n > maxCodeNum) maxCodeNum = n;
               });
 
+              // Bloqueio por identidade, não código puro: ativa distinta
+              // que reutilizou o protocolo no legado entra no merge;
+              // cópia da MESMA venda excluída continua fora.
+              let mergeHist = [];
+              try {
+                mergeHist = [
+                  ...(JSON.parse(serverDB['piremaxx_vendas_excluidas'] || '[]') || []),
+                  ...(JSON.parse(origGetItem('piremaxx_vendas_excluidas') || '[]') || [])
+                ];
+              } catch (e) {}
               const map = new Map();
               srvSales.forEach(function(s) {
                 const c = String(s.code || '').trim();
-                if (c && !activeDeletedSales.has(c)) map.set(c, s);
+                if (c && !saleBlockedByDeletedHistory(s, mergeHist, activeDeletedSales)) {
+                  map.set(normSaleCodeKey(c), s);
+                }
               });
 
               let localNewOrEditedCount = 0;
               locSales.forEach(function(s) {
                 let c = String(s.code || '').trim();
-                if (!c || activeDeletedSales.has(c)) return;
+                if (!c || saleBlockedByDeletedHistory(s, mergeHist, activeDeletedSales)) return;
 
-                const existing = map.get(c);
+                const existing = map.get(normSaleCodeKey(c));
                 if (existing) {
                   const bothHaveCreated = Boolean(existing.createdAt && s.createdAt);
                   const isDistinctOfflineSale =
@@ -3499,7 +3570,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
                     s.conflictReassignedFrom = oldCode;
                     delete s.isPendingSync;
                     localNewOrEditedCount++;
-                    map.set(c, s);
+                    map.set(normSaleCodeKey(c), s);
                     console.warn('[Sync] Conflito de protocolo offline resolvido: Venda #' + oldCode + ' de ' + s.client + ' renomeada para #' + c);
                   } else {
                     // Mesma venda: preserva a versão mais recente (updatedAt) sem duplicar protocolo
@@ -3507,7 +3578,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
                     const locTs = String(s.updatedAt || s.createdAt || '');
                     if (locTs && (!srvTs || locTs > srvTs)) {
                       delete s.isPendingSync;
-                      map.set(c, s);
+                      map.set(normSaleCodeKey(c), s);
                       localNewOrEditedCount++;
                     }
                   }
@@ -3527,7 +3598,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
                   // Venda local que ainda não consta no servidor (ex: criada antes do sync)
                   localNewOrEditedCount++;
                 }
-                map.set(c, s);
+                map.set(normSaleCodeKey(c), s);
               });
 
               const finalSales = Array.from(map.values()).sort(function(a, b) {

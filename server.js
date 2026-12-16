@@ -6,7 +6,7 @@ const crypto = require('crypto');
 
 const root = __dirname;
 const port = Number(process.env.PORT || 3000);
-const ASSET_VERSION = '72';
+const ASSET_VERSION = '73';
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -764,6 +764,37 @@ function normHistoryIdKey(id) {
   return normSaleCodeKey(raw.slice(0, idx)) + '::' + raw.slice(idx + 2).trim();
 }
 
+// Uma venda ativa e um registro do histórico com o MESMO protocolo nem
+// sempre são a mesma venda: no legado o número foi reutilizado e hoje
+// podem coexistir a ativa 01 e a excluída 01. Bloquear pelo código puro
+// esconde/apaga a ativa nos aparelhos que sincronizam. A identidade é o
+// createdAt; sem ele dos dois lados, cliente claramente diferente ou
+// criação posterior à exclusão também provam que é outra venda. Só no
+// caso ambíguo (sem como distinguir) vale a exclusão, para a venda
+// excluída de verdade não ressuscitar de aparelho desatualizado.
+function normSaleIdentityText(v) {
+  return String(v || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+}
+function isSameSaleAsDeletedHistory(sale, histEntry) {
+  if (!sale || !histEntry) return false;
+  const codeKey = normSaleCodeKey(sale.code);
+  if (!codeKey || codeKey !== normSaleCodeKey(histEntry.code)) return false;
+  const saleCreated = String(sale.createdAt || '').trim();
+  const histCreated = String(histEntry.createdAt || '').trim();
+  if (saleCreated && histCreated) return saleCreated === histCreated;
+  if (saleCreated && histEntry.historyId &&
+      normHistoryIdKey(histEntry.historyId) === codeKey + '::' + saleCreated) return true;
+  const saleClient = normSaleIdentityText(sale.client || sale.cliente);
+  const histClient = normSaleIdentityText(histEntry.client || histEntry.cliente);
+  if (saleClient && histClient && saleClient !== histClient) return false;
+  const deletedAt = String(histEntry.deletedAt || '').trim();
+  if (saleCreated && deletedAt && saleCreated > deletedAt) return false;
+  return true;
+}
+function saleMatchesDeletedHistory(sale, historyList) {
+  return (Array.isArray(historyList) ? historyList : []).some(h => isSameSaleAsDeletedHistory(sale, h));
+}
+
 // Um registro do histórico pode ser referenciado por ids diferentes
 // conforme o aparelho/versão que o criou: historyId gravado, identidade
 // "codigo::createdAt" ou, em vendas legadas sem createdAt, o front gera
@@ -865,14 +896,7 @@ function sanitizeServerDeletedSales(db) {
     if (!sale || typeof sale !== 'object') return false;
     const entries = histByCodeKey.get(normSaleCodeKey(sale.code));
     if (!entries || !entries.length) return true;
-    const saleCreated = String(sale.createdAt || '').trim();
-    const sameDeleted = entries.some(h => {
-      const hCreated = String(h.createdAt || '').trim();
-      if (saleCreated && hCreated) return saleCreated === hCreated;
-      const deletedAt = String(h.deletedAt || '').trim();
-      if (saleCreated && deletedAt) return saleCreated <= deletedAt;
-      return true;
-    });
+    const sameDeleted = entries.some(h => isSameSaleAsDeletedHistory(sale, h));
     if (sameDeleted) changed = true;
     return !sameDeleted;
   });
@@ -1463,7 +1487,7 @@ function handleRequest(req, res) {
           const salesMap = new Map();
           existingSales.forEach(s => {
             const c = String(s && s.code || '').trim();
-            if (c) salesMap.set(c, s);
+            if (c) salesMap.set(normSaleCodeKey(c), s);
           });
 
           const sale = Object.assign({}, rawSale);
@@ -1473,7 +1497,7 @@ function handleRequest(req, res) {
             code = String(maxNum).padStart(2, '0');
           }
 
-          const existing = salesMap.get(code);
+          const existing = salesMap.get(normSaleCodeKey(code));
           // Protocolo de venda cancelada/excluída NUNCA é reutilizado:
           // venda nova que chega com esse número (aparelho desatualizado)
           // é realocada para o próximo número livre. A cancelada mantém
@@ -1487,22 +1511,19 @@ function handleRequest(req, res) {
             const pc = String(pid || '').split('::')[0].trim();
             if (pc) { cancelledCodes.add(pc); const pn = Number(pc); if (!Number.isNaN(pn) && pn > 0) { cancelledCodes.add(String(pn)); cancelledCodes.add(String(pn).padStart(2, '0')); } }
           });
-          const sameCancelledSale = deletedHist.some(h =>
-            String((h && h.code) || '').trim() === code &&
-            sale.createdAt && String((h && h.createdAt) || '') === String(sale.createdAt)
-          );
+          const sameCancelledSale = saleMatchesDeletedHistory(sale, deletedHist);
           // Vale mesmo sem isNewRecord: se não há venda ativa com esse
           // código, não é edição de venda existente — é venda nova (ou a
           // própria cancelada sincronizando tarde) e o número de uma
           // cancelada/purgada não pode ser reutilizado.
-          if (!existing && (cancelledCodes.has(code) || delSet.has(code))) {
-            if (sameCancelledSale) {
-              // É a própria venda cancelada sincronizando tarde: ela
-              // continua cancelada, com o número dela, e não volta
-              // para a lista ativa.
-              sendJson(res, 200, { ok: true, sale: Object.assign({}, sale, { code, isPendingSync: false }), deletedSaleCodes: Array.from(delSet), cancelled: true });
-              return;
-            }
+          if (!existing && sameCancelledSale) {
+            // É a própria venda cancelada sincronizando tarde: ela
+            // continua cancelada, com o número dela, e não volta
+            // para a lista ativa.
+            sendJson(res, 200, { ok: true, sale: Object.assign({}, sale, { code, isPendingSync: false }), deletedSaleCodes: Array.from(delSet), cancelled: true });
+            return;
+          }
+          if (!existing && isNew && (cancelledCodes.has(code) || delSet.has(code))) {
             let candidate = maxNum + 1;
             let guard = 0;
             while (
@@ -1612,7 +1633,7 @@ function handleRequest(req, res) {
             delSet.delete(String(numericCode).padStart(2, '0'));
           }
 
-          salesMap.set(code, sale);
+          salesMap.set(normSaleCodeKey(code), sale);
           const mergedSales = Array.from(salesMap.values()).sort((a, b) => (Number(b.code) || 0) - (Number(a.code) || 0));
           db.localSales = JSON.stringify(mergedSales);
           const delJson = JSON.stringify(Array.from(delSet));
@@ -1864,6 +1885,7 @@ function handleRequest(req, res) {
 
           let purgedCount = 0;
           const matchedKeys = new Set();
+          let activeSales = parseArr(db.localSales);
           const remaining = history.filter(item => {
             if (!item || typeof item !== 'object') return false;
             if (historyEntryMatchesIds(item, idSet, uniqueCodeSet.size ? uniqueCodeSet : null)) {
@@ -1873,8 +1895,17 @@ function handleRequest(req, res) {
               if (ident) purgedSet.add(ident);
               const c = String(item.code || '').trim();
               if (c) {
-                addCodeVariants(purgedSet, c);
-                addCodeVariants(delSet, c);
+                // Se existe venda ATIVA distinta com o mesmo protocolo
+                // (reuso legado), bloquear o código puro esconderia a
+                // ativa nos outros aparelhos: aposenta só a identidade
+                // da excluída, sem tocar no número da ativa.
+                const hasDistinctActive = activeSales.some(s =>
+                  normSaleCodeKey(s && s.code) === normSaleCodeKey(c) &&
+                  !isSameSaleAsDeletedHistory(s, item));
+                if (!hasDistinctActive) {
+                  addCodeVariants(purgedSet, c);
+                  addCodeVariants(delSet, c);
+                }
                 matchedKeys.add(normSaleCodeKey(c));
               }
               purgedCount++;
@@ -1887,29 +1918,31 @@ function handleRequest(req, res) {
           // servidor: aposenta o protocolo e remove a venda ativa
           // correspondente (mesma venda), para a exclusão propagar para
           // todos os aparelhos em vez de falhar com "não localizado".
-          let activeSales = parseArr(db.localSales);
           entries.forEach(entry => {
             const c = String(entry.code || '').trim();
             const key = normSaleCodeKey(c);
             if (matchedKeys.has(key)) return;
             if (remaining.some(h => normSaleCodeKey(h && h.code) === key)) return;
-            const entryCreated = String(entry.createdAt || '').trim();
             const activeIdx = activeSales.findIndex(s => normSaleCodeKey(s && s.code) === key);
+            let hasDistinctActive = false;
             if (activeIdx >= 0) {
-              const activeCreated = String(activeSales[activeIdx].createdAt || '').trim();
-              if (entryCreated && activeCreated && entryCreated !== activeCreated) {
+              if (!isSameSaleAsDeletedHistory(activeSales[activeIdx], entry)) {
                 // Venda ativa de outro registro com o mesmo protocolo
-                // (reuso legado): não apaga a ativa nem aposenta o número.
-                return;
+                // (reuso legado): não apaga a ativa nem bloqueia o
+                // número dela; o purge vale só para este registro.
+                hasDistinctActive = true;
+              } else {
+                activeSales.splice(activeIdx, 1);
               }
-              activeSales.splice(activeIdx, 1);
             }
             const hid = String(entry.historyId || '').trim();
             if (hid) purgedSet.add(hid);
             const ident = getDeletedSaleIdentity(entry);
             if (ident) purgedSet.add(ident);
-            addCodeVariants(purgedSet, c);
-            addCodeVariants(delSet, c);
+            if (!hasDistinctActive) {
+              addCodeVariants(purgedSet, c);
+              addCodeVariants(delSet, c);
+            }
             matchedKeys.add(key);
             purgedCount++;
           });
@@ -2441,20 +2474,13 @@ function handleRequest(req, res) {
                   if (activeSale) {
                     if (!master && !saleBelongsToUser(activeSale, authSess.user)) return;
                     const activeCreated = String(activeSale.createdAt || '');
-                    const itemCreated = String(item.createdAt || '');
                     const delTs = String(item.deletedAt || '');
-                    // Só exclui se o registro do histórico for a MESMA venda
-                    // (mesmo createdAt). Histórico antigo de outra venda que
-                    // reutilizou o protocolo não pode apagar a venda ativa,
-                    // mesmo com relógio do aparelho divergente.
-                    // createdAt pode divergir entre aparelhos para a mesma
-                    // venda; o que separa reuso legado é a venda ativa ter
-                    // sido criada DEPOIS da exclusão registrada.
-                    const sameSale =
-                      (!itemCreated && !activeCreated) ||
-                      (itemCreated && activeCreated && itemCreated === activeCreated) ||
-                      (activeCreated && normHistoryIdKey(item.historyId || '') === normHistoryIdKey(c + '::' + activeCreated)) ||
-                      (activeCreated && delTs && delTs >= activeCreated);
+                    // Só exclui se o registro do histórico for a MESMA
+                    // venda (identidade, não só protocolo/data): histórico
+                    // antigo de outra venda que reutilizou o número no
+                    // legado não pode apagar a venda ativa atual, mesmo
+                    // com deletedAt posterior à criação dela.
+                    const sameSale = isSameSaleAsDeletedHistory(activeSale, item);
                     if (sameSale && (!activeCreated || !delTs || delTs >= activeCreated)) {
                       salesByCode.delete(normSaleCodeKey(c));
                       addCodeVariants(existingServerDelSales, c);
@@ -2606,23 +2632,32 @@ function handleRequest(req, res) {
                     if (pc) { cancelledHistCodes.add(pc); const pn = Number(pc); if (!Number.isNaN(pn) && pn > 0) { cancelledHistCodes.add(String(pn)); cancelledHistCodes.add(String(pn).padStart(2, '0')); } }
                   });
                   const existingBeforeCancelledCheck = map.get(normSaleCodeKey(c));
+                  // Já é a venda ativa existente (mesma identidade ou mesmo
+                  // cliente, em registro legado sem createdAt): respeita o
+                  // número dela, mesmo coexistindo histórico antigo de
+                  // outra venda com o mesmo protocolo.
                   const isExistingActiveSale = Boolean(
                     existingBeforeCancelledCheck &&
-                    existingBeforeCancelledCheck.createdAt && s.createdAt &&
-                    String(existingBeforeCancelledCheck.createdAt) === String(s.createdAt)
+                    ((existingBeforeCancelledCheck.createdAt && s.createdAt &&
+                      String(existingBeforeCancelledCheck.createdAt) === String(s.createdAt)) ||
+                     (!s.createdAt && !existingBeforeCancelledCheck.createdAt &&
+                      normSaleIdentityText(existingBeforeCancelledCheck.client) &&
+                      normSaleIdentityText(existingBeforeCancelledCheck.client) === normSaleIdentityText(s.client)))
                   );
                   if (!isExistingActiveSale && (cancelledHistCodes.has(c) || existingServerDelSales.has(c))) {
-                    const saleCreated = String(s.createdAt || '');
-                    const sameDeletedSale = saleCreated && deletedHistList.some(h =>
-                      normSaleCodeKey(h && h.code) === normSaleCodeKey(c) &&
-                      (String((h && h.createdAt) || '') === saleCreated ||
-                        (String((h && h.deletedAt) || '') && String(h.deletedAt) >= saleCreated))
-                    );
-                    if (sameDeletedSale || !saleCreated) {
-                      // Mesma venda cancelada (ou sem data para provar que
-                      // é outra): não ressuscita e não toma o número.
+                    const sameDeletedSale = saleMatchesDeletedHistory(s, deletedHistList);
+                    if (sameDeletedSale) {
+                      // Mesma venda cancelada sincronizando tarde: não
+                      // ressuscita e não toma o número.
                       return;
                     }
+                    if (!rawSale.isPendingSync) {
+                      // Venda ativa legada distinta da excluída (reuso
+                      // antigo de protocolo), já existente num aparelho:
+                      // respeita o número dela, não apaga nem renumera.
+                      // Só venda NOVA (pendente de sync) reutilizando
+                      // número de cancelada é realocada abaixo.
+                    } else {
                     // Venda nova distinta com número de cancelada: realoca
                     // só ela, para número livre que não seja de ativa,
                     // cancelada, excluída ou purgada.
@@ -2643,6 +2678,7 @@ function handleRequest(req, res) {
                     c = String(candidate).padStart(2, '0');
                     s.code = c;
                     maxNum = Math.max(maxNum, candidate);
+                    }
                   }
 
                   const existing = map.get(normSaleCodeKey(c));

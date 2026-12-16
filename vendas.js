@@ -221,6 +221,38 @@ function triggerInsufficientStockWarning(availStock,forUsedMode){
   }
 }
 const money=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});const total=()=>items.reduce((s,x)=>s+(Number(x.price)||0)*(Number(x.qty)||0),0);
+// Ativa e histórico com o mesmo protocolo podem ser vendas DIFERENTES
+// (reuso legado): bloquear pelo código puro esconde a ativa. Identidade
+// = createdAt; sem ele, cliente diferente ou criação após a exclusão
+// também provam que é outra venda. (Espelho do helper do servidor e do
+// menu-lateral; usa o exposto pelo menu quando disponível.)
+function normSaleCodeKeyV(code){const c=String(code==null?'':code).trim();return /^\d+$/.test(c)?String(Number(c)):c}
+function isSameSaleAsDeletedHistoryV(sale,histEntry){
+  if(typeof window!=='undefined'&&typeof window.piremaxxIsSameSaleAsDeletedHistory==='function'){
+    return window.piremaxxIsSameSaleAsDeletedHistory(sale,histEntry);
+  }
+  if(!sale||!histEntry)return false;
+  const codeKey=normSaleCodeKeyV(sale.code);
+  if(!codeKey||codeKey!==normSaleCodeKeyV(histEntry.code))return false;
+  const saleCreated=String(sale.createdAt||'').trim();
+  const histCreated=String(histEntry.createdAt||'').trim();
+  if(saleCreated&&histCreated)return saleCreated===histCreated;
+  const normTxt=v=>String(v||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');
+  const saleClient=normTxt(sale.client||sale.cliente);
+  const histClient=normTxt(histEntry.client||histEntry.cliente);
+  if(saleClient&&histClient&&saleClient!==histClient)return false;
+  const deletedAt=String(histEntry.deletedAt||'').trim();
+  if(saleCreated&&deletedAt&&saleCreated>deletedAt)return false;
+  return true;
+}
+function saleBlockedByDeletedHistoryV(sale,historyList,delSet){
+  if(!sale||sale.isPendingSync===true)return false;
+  const code=String(sale.code||'').trim();
+  if(!code)return false;
+  const entries=(Array.isArray(historyList)?historyList:[]).filter(h=>h&&normSaleCodeKeyV(h.code)===normSaleCodeKeyV(code));
+  if(entries.length)return entries.some(h=>isSameSaleAsDeletedHistoryV(sale,h));
+  return !!(delSet&&(delSet.has(code)||delSet.has(normSaleCodeKeyV(code))));
+}
 function generateNextProtocolCode(){
   const saved=JSON.parse(localStorage.getItem('localSales')||'[]');
   let hist=[];
@@ -539,6 +571,23 @@ function ensureDeletedSalesNormalized(){
     const d1=JSON.parse(localStorage.getItem('deletedSaleCodes')||'[]');
     const d2=JSON.parse(localStorage.getItem('deletedSalesCodes')||'[]');
     const delSet=new Set([...(Array.isArray(d1)?d1:[]),...(Array.isArray(d2)?d2:[])].map(c=>String(c||'').trim()).filter(Boolean));
+    // Ativa distinta que reutilizou o protocolo no legado não pode ficar
+    // bloqueada pelo código da excluída antiga: tira o código da lista
+    // local (a identidade da excluída continua no histórico).
+    try{
+      const histNow=JSON.parse(localStorage.getItem('piremaxx_vendas_excluidas')||'[]');
+      const activeNow=JSON.parse(localStorage.getItem('localSales')||'[]');
+      (Array.isArray(activeNow)?activeNow:[]).forEach(s=>{
+        if(!s||s.isPendingSync===true)return;
+        const c=String(s.code||'').trim();
+        if(!c||!(delSet.has(c)||delSet.has(normSaleCodeKeyV(c))))return;
+        const entries=(Array.isArray(histNow)?histNow:[]).filter(h=>h&&normSaleCodeKeyV(h.code)===normSaleCodeKeyV(c));
+        if(entries.length&&!entries.some(h=>isSameSaleAsDeletedHistoryV(s,h))){
+          delSet.delete(c);delSet.delete(normSaleCodeKeyV(c));
+          if(/^\d+$/.test(c))delSet.delete(String(Number(c)).padStart(2,'0'));
+        }
+      });
+    }catch(e){}
     const changed=(Array.isArray(d1)?d1.length:0)!==delSet.size||(Array.isArray(d2)?d2.length:0)!==delSet.size;
     if(changed){
       const arr=JSON.stringify([...delSet]);
@@ -565,7 +614,9 @@ function reloadSalesFromStorage(){
   }
   let storedSales=[];
   try{storedSales=JSON.parse(localStorage.getItem('localSales')||'[]')}catch(e){storedSales=[]}
-  const localSavedSales=storedSales.filter(s=>s&&(!deletedSaleSet.has(String(s.code))||s.isPendingSync===true)&&saleBelongsToCurrentUser(s,curSess));
+  let histForBlock=[];
+  try{histForBlock=JSON.parse(localStorage.getItem('piremaxx_vendas_excluidas')||'[]')}catch(e){histForBlock=[]}
+  const localSavedSales=storedSales.filter(s=>s&&!saleBlockedByDeletedHistoryV(s,histForBlock,deletedSaleSet)&&saleBelongsToCurrentUser(s,curSess));
   localSavedSales.slice().reverse().forEach(s=>{
     if(s.vendor==='Sim'||!s.vendor){s.vendor=(curSess&&curSess.nome)||'Diego Miranda';}
     const formatted=[String(s.code),s.client,s.vendor,(s.date||'').split('-').reverse().join('/'),s.type||'Venda',money(s.total)];
@@ -1030,7 +1081,7 @@ function saveSale(){
   setupQuoteControls();
   const searchInput=document.querySelector('.sales-search-input');
   if(searchInput)searchInput.value='';
-  {const deletedSaleSet=new Set(JSON.parse(localStorage.getItem('deletedSaleCodes')||'[]').map(String));for(let i=sales.length-1;i>=0;i--){if(deletedSaleSet.has(String(sales[i][0])))sales.splice(i,1)}}
+  {const deletedSaleSet=ensureDeletedSalesNormalized();for(let i=sales.length-1;i>=0;i--){if(deletedSaleSet.has(String(sales[i][0])))sales.splice(i,1)}}
   document.getElementById('saleRows').innerHTML=sales.map(r=>'<tr><td><input type="checkbox" class="sale-select"></td>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('');
   if(typeof window.setSalesPaginationMode==='function')window.setSalesPaginationMode(targetMode,true);
   filterSalesRows(targetMode);
@@ -1995,7 +2046,7 @@ function showReturnDetail(item){
     if(toolbar&&salesToolbarHTML!==null)toolbar.innerHTML=salesToolbarHTML;
     if(head&&salesHeadHTML!==null)head.innerHTML=salesHeadHTML;
     if(body){
-      const deletedSaleSet=new Set(JSON.parse(localStorage.getItem('deletedSaleCodes')||'[]').map(String));
+      const deletedSaleSet=ensureDeletedSalesNormalized();
       const activeSales=sales.filter(r=>!deletedSaleSet.has(String(r[0])));
       body.innerHTML=activeSales.map(r=>'<tr><td><input type="checkbox" class="sale-select"></td>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('');
     }
