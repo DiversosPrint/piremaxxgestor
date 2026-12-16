@@ -3154,8 +3154,21 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
         credentials: 'same-origin',
         body: bodyStr
       };
-      if (bodyStr.length < 60000) opts.keepalive = true;
-      return fetch('/api/storage', opts).catch(function(){});
+      try { if (new Blob([bodyStr]).size < 60000) opts.keepalive = true; } catch (e) {}
+      return fetch('/api/storage', opts).then(function(r) {
+        if (r && r.status === 401) { handleExpiredServerSession(); return r; }
+        if (r && !r.ok) {
+          console.warn('[Sync] Servidor retornou erro ao sincronizar:', r.status);
+          setTimeout(function() {
+            if (typeof window.piremaxxRunSyncNow === 'function') window.piremaxxRunSyncNow();
+          }, 15000);
+        }
+        return r;
+      }).catch(function(){
+        setTimeout(function() {
+          if (typeof window.piremaxxRunSyncNow === 'function') window.piremaxxRunSyncNow();
+        }, 15000);
+      });
     } catch (e) {
       return Promise.resolve();
     }
@@ -3514,11 +3527,17 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
               const srvUsers = JSON.parse(serverVal || '[]');
               if (Array.isArray(srvUsers) && srvUsers.length) {
                 const userMap = new Map();
-                srvUsers.forEach(function(u) { if (u && u.login) userMap.set(String(u.login).toLowerCase(), u); });
+                const srvIds = new Set();
+                srvUsers.forEach(function(u) {
+                  if (u && u.login) userMap.set(String(u.login).toLowerCase(), u);
+                  if (u && u.id != null) srvIds.add(Number(u.id));
+                });
                 locUsers.forEach(function(u) {
-                  if (u && u.login && !userMap.has(String(u.login).toLowerCase())) {
-                    userMap.set(String(u.login).toLowerCase(), u);
-                  }
+                  if (!u || !u.login || userMap.has(String(u.login).toLowerCase())) return;
+                  // Mesmo id com login diferente no servidor = login renomeado
+                  // no gerenciamento; não ressuscitar o login antigo deste aparelho.
+                  if (u.id != null && srvIds.has(Number(u.id))) return;
+                  userMap.set(String(u.login).toLowerCase(), u);
                 });
                 const mergedUsers = Array.from(userMap.values());
                 const mergedStr = JSON.stringify(mergedUsers);
@@ -3715,8 +3734,11 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
             credentials: 'same-origin',
             body: pushBody
           };
-          if (pushBody.length < 60000) pushOpts.keepalive = true;
-          fetch('/api/storage', pushOpts).catch(function(){});
+          try { if (new Blob([pushBody]).size < 60000) pushOpts.keepalive = true; } catch (e) {}
+          fetch('/api/storage', pushOpts).then(function(r) {
+            if (r && r.status === 401) handleExpiredServerSession();
+            else if (r && !r.ok) console.warn('[Sync] Servidor retornou erro ao sincronizar:', r.status);
+          }).catch(function(){});
         }
         if (updatedAny) {
           if (typeof window.renderContactsTable === 'function') {

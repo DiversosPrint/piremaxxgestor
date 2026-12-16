@@ -51,7 +51,27 @@ function resolveVendorIdentity(vendorName,previousSale,sess){
   try{
     const users=JSON.parse(localStorage.getItem('piremaxx_usuarios')||'[]');
     if(Array.isArray(users)){
-      const hit=users.find(u=>u&&normSalesRoleStr(u.nome)===chosenNorm);
+      // Gerenciamento de usuários é a fonte: ativo tem prioridade sobre
+      // desativado/recriado com o mesmo nome; palavrasChave serve de apelido.
+      const pools=[users.filter(u=>u&&u.ativo!==false),users];
+      let hit=null;
+      for(const pool of pools){
+        if(hit||!pool.length)continue;
+        const exact=pool.filter(u=>u&&normSalesRoleStr(u.nome)===chosenNorm);
+        if(exact.length===1){hit=exact[0];continue;}
+        if(exact.length>1)continue;
+        const byKeywords=pool.filter(u=>u&&normSalesRoleStr(u.palavrasChave)===chosenNorm);
+        if(byKeywords.length===1){hit=byKeywords[0];continue;}
+        const cParts=chosenNorm.split(/\s+/).filter(Boolean);
+        const candidates=pool.filter(u=>{
+          if(!u)return false;
+          const p=normSalesRoleStr(u.nome).split(/\s+/).filter(Boolean);
+          if(!p.length||!cParts.length)return false;
+          if(cParts.length>=2)return p.length>=2&&p[0]===cParts[0]&&p[p.length-1]===cParts[cParts.length-1];
+          return p[0]===cParts[0];
+        });
+        if(candidates.length===1)hit=candidates[0];
+      }
       if(hit){
         return{
           vendor:chosen,
@@ -210,10 +230,13 @@ function generateNextProtocolCode(){
     ...JSON.parse(localStorage.getItem('deletedSalesCodes')||'[]')
   ].map(x=>String(x||'').trim()).filter(Boolean));
   const totalReal=saved.length+(Array.isArray(hist)?hist.length:0);
+  // Protocolo de venda cancelada/excluída nunca é reutilizado: o
+  // histórico e a lista de excluídos entram no cálculo do próximo número.
   const validNums=[
     ...sales.map(r=>Number(r[0])||0),
     ...saved.map(s=>Number(s.code)||0),
-    ...(Array.isArray(hist)?hist.map(h=>Number(h&&h.code)||0):[])
+    ...(Array.isArray(hist)?hist.map(h=>Number(h&&h.code)||0):[]),
+    ...Array.from(delSet).map(c=>Number(c)||0)
   ].filter(n=>n>0&&(n<500||totalReal>=40));
   let max=Math.max(0,...validNums);
   let cand=max+1,guard=0;
@@ -230,7 +253,7 @@ function persistSaleToServerAtomically(saleObj,wasNew){
     credentials:'same-origin',
     body:bodyStr
   };
-  if(bodyStr.length<60000)fetchOpts.keepalive=true;
+  try{if(new Blob([bodyStr]).size<60000)fetchOpts.keepalive=true}catch(e){}
   fetch('/api/sales/save',fetchOpts)
     .then(function(r){
       if(r.status===401){

@@ -6,7 +6,7 @@ const crypto = require('crypto');
 
 const root = __dirname;
 const port = Number(process.env.PORT || 3000);
-const ASSET_VERSION = '67';
+const ASSET_VERSION = '69';
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -217,8 +217,8 @@ function canUserDeleteRecords(user) {
 function saleBelongsToUser(sale, user) {
   if (isMasterUser(user)) return true;
   if (!sale || typeof sale !== 'object' || !user || typeof user !== 'object') return false;
-  const uLogin = normRoleText(user.login);
-  const sLogin = normRoleText(sale.vendorLogin);
+  const uLogin = normRoleText(user.login).replace(/\s+/g, '');
+  const sLogin = normRoleText(sale.vendorLogin).replace(/\s+/g, '');
   if (uLogin && sLogin && uLogin === sLogin) return true;
   if (
     sale.vendorId != null &&
@@ -243,6 +243,102 @@ function saleBelongsToUser(sale, user) {
     return true;
   }
   return false;
+}
+
+// Resolve a identidade do vendedor (login/id) a partir do nome gravado na venda,
+// usando a lista de usuários do banco. Sem isso, venda lançada com o vendedor
+// escolhido só pelo nome (ex.: "Diego") fica sem vendorLogin/vendorId e some
+// para o próprio vendedor em qualquer outro dispositivo.
+function resolveVendorIdentityMatchFromUsers(users, sale) {
+  if (!sale || typeof sale !== 'object' || !Array.isArray(users)) return null;
+  const sLogin = normRoleText(sale.vendorLogin).replace(/\s+/g, '');
+  const byLogin = sLogin
+    ? users.find(u => u && normRoleText(u.login).replace(/\s+/g, '') === sLogin)
+    : null;
+  const byId = (sale.vendorId != null && String(sale.vendorId).trim() !== '')
+    ? users.find(u => u && u.id != null && Number(u.id) === Number(sale.vendorId))
+    : null;
+  if (byLogin && byId && Number(byLogin.id) !== Number(byId.id)) {
+    // Login e id apontam para cadastros diferentes (ex.: login renomeado
+    // no gerenciamento e cadastro antigo desativado): vale o ativo;
+    // entre ativos, o id, que é a identidade estável do gerenciamento.
+    if (byId.ativo !== false && byLogin.ativo === false) return { user: byId, via: 'id' };
+    if (byLogin.ativo !== false && byId.ativo === false) return { user: byLogin, via: 'login' };
+    return { user: byId, via: 'id' };
+  }
+  if (byLogin) return { user: byLogin, via: 'login' };
+  if (byId) return { user: byId, via: 'id' };
+  const sVendor = normRoleText(sale.vendor);
+  if (!sVendor) return null;
+  // Gerenciamento de usuários é a fonte: pelo nome, usuário ativo tem
+  // prioridade sobre desativado/recriado com o mesmo nome.
+  const activeUsers = users.filter(u => u && u.ativo !== false);
+  const pools = activeUsers.length ? [activeUsers, users] : [users];
+  for (const pool of pools) {
+    const exact = pool.filter(u => u && normRoleText(u.nome) === sVendor);
+    if (exact.length === 1) return { user: exact[0], via: 'nome' };
+    if (exact.length > 1) continue;
+    const byKeywords = pool.filter(u => u && normRoleText(u.palavrasChave) === sVendor);
+    if (byKeywords.length === 1) return { user: byKeywords[0], via: 'nome' };
+    const sParts = sVendor.split(/\s+/).filter(Boolean);
+    if (sParts.length >= 2) {
+      const firstLast = pool.filter(u => {
+        const p = normRoleText(u && u.nome).split(/\s+/).filter(Boolean);
+        return p.length >= 2 && p[0] === sParts[0] && p[p.length - 1] === sParts[sParts.length - 1];
+      });
+      if (firstLast.length === 1) return { user: firstLast[0], via: 'nome' };
+      if (firstLast.length > 1) continue;
+    }
+    if (sParts.length === 1) {
+      const firstOnly = pool.filter(u => {
+        const p = normRoleText(u && u.nome).split(/\s+/).filter(Boolean);
+        return p.length && p[0] === sParts[0];
+      });
+      if (firstOnly.length === 1) return { user: firstOnly[0], via: 'nome' };
+    }
+  }
+  return null;
+}
+
+function resolveVendorIdentityFromUsers(users, sale) {
+  const match = resolveVendorIdentityMatchFromUsers(users, sale);
+  return match ? match.user : null;
+}
+
+// Alinha login/id da venda ao cadastro atual do gerenciamento quando o
+// dono foi identificado por um dos dois (ex.: login renomeado, usuário
+// recriado com novo id). Pelo nome, só preenche o que falta.
+function applyVendorIdentityFromUsers(users, sale) {
+  const match = resolveVendorIdentityMatchFromUsers(users, sale);
+  if (!match || !match.user) return false;
+  const owner = match.user;
+  let changed = false;
+  const hasLogin = Boolean(normRoleText(sale.vendorLogin));
+  const hasId = sale.vendorId != null && String(sale.vendorId).trim() !== '';
+  if (owner.login && (!hasLogin || match.via === 'id') &&
+      normRoleText(sale.vendorLogin) !== normRoleText(owner.login)) {
+    sale.vendorLogin = String(owner.login).toLowerCase();
+    changed = true;
+  }
+  if (owner.id != null && (!hasId || match.via === 'login') &&
+      Number(sale.vendorId) !== Number(owner.id)) {
+    sale.vendorId = owner.id;
+    changed = true;
+  }
+  return changed;
+}
+
+function backfillSaleVendorIdentities(db) {
+  if (!db || typeof db !== 'object') return false;
+  const users = getUsersListFromDB(db);
+  const sales = parseArr(db.localSales);
+  let changed = false;
+  sales.forEach(sale => {
+    if (!sale || typeof sale !== 'object') return;
+    if (applyVendorIdentityFromUsers(users, sale)) changed = true;
+  });
+  if (changed) db.localSales = JSON.stringify(sales);
+  return changed;
 }
 
 const revokedTokens = new Set();
@@ -635,7 +731,9 @@ function archiveSalesIntoHistory(db, salesToArchive, actorUser) {
     purgedSet.delete(code);
     const prev = byIdentity.get(identity);
     const entry = Object.assign({}, prev || {}, sale, {
-      code,
+      // Venda cancelada mantém para sempre o número do protocolo:
+      // registro já existente no histórico nunca é renumerado.
+      code: prev && prev.code ? String(prev.code).trim() : code,
       historyId: prev && prev.historyId ? String(prev.historyId) : identity,
       deletedAt: (prev && prev.deletedAt) || sale.deletedAt || nowIso,
       deletedBy: (prev && prev.deletedBy) || sale.deletedBy || actorName,
@@ -754,7 +852,14 @@ function mergeSafeCollection(existingArr, incomingArr, deletedSet, getKeyFn) {
   return Array.from(map.values());
 }
 
-const server = http.createServer((req, res) => {
+let dbMutationQueue = Promise.resolve();
+function enqueueDbMutation(task) {
+  const run = dbMutationQueue.then(task, task);
+  dbMutationQueue = run.then(() => {}, () => {});
+  return run;
+}
+
+function handleRequest(req, res) {
   let requested;
   try {
     requested = decodeURIComponent((req.url || '/').split('?')[0]);
@@ -1270,6 +1375,48 @@ const server = http.createServer((req, res) => {
           }
 
           const existing = salesMap.get(code);
+          // Protocolo de venda cancelada/excluída NUNCA é reutilizado:
+          // venda nova que chega com esse número (aparelho desatualizado)
+          // é realocada para o próximo número livre. A cancelada mantém
+          // o número dela no histórico, sem alteração.
+          const cancelledCodes = new Set();
+          deletedHist.forEach(h => {
+            const hc = String((h && h.code) || '').trim();
+            if (hc) { cancelledCodes.add(hc); const hn = Number(hc); if (!Number.isNaN(hn) && hn > 0) { cancelledCodes.add(String(hn)); cancelledCodes.add(String(hn).padStart(2, '0')); } }
+          });
+          parseArr(db.purgedDeletedSaleHistoryIds).forEach(pid => {
+            const pc = String(pid || '').split('::')[0].trim();
+            if (pc) { cancelledCodes.add(pc); const pn = Number(pc); if (!Number.isNaN(pn) && pn > 0) { cancelledCodes.add(String(pn)); cancelledCodes.add(String(pn).padStart(2, '0')); } }
+          });
+          const sameCancelledSale = deletedHist.some(h =>
+            String((h && h.code) || '').trim() === code &&
+            sale.createdAt && String((h && h.createdAt) || '') === String(sale.createdAt)
+          );
+          if (isNew && !existing && (cancelledCodes.has(code) || delSet.has(code))) {
+            if (sameCancelledSale) {
+              // É a própria venda cancelada sincronizando tarde: ela
+              // continua cancelada, com o número dela, e não volta
+              // para a lista ativa.
+              sendJson(res, 200, { ok: true, sale: Object.assign({}, sale, { code, isPendingSync: false }), deletedSaleCodes: Array.from(delSet), cancelled: true });
+              return;
+            }
+            let candidate = maxNum + 1;
+            let guard = 0;
+            while (
+              guard < 10000 &&
+              (
+                salesMap.has(String(candidate).padStart(2, '0')) ||
+                salesMap.has(String(candidate)) ||
+                cancelledCodes.has(String(candidate).padStart(2, '0')) ||
+                cancelledCodes.has(String(candidate)) ||
+                delSet.has(String(candidate).padStart(2, '0')) ||
+                delSet.has(String(candidate))
+              )
+            ) { candidate++; guard++; }
+            sale.conflictReassignedFrom = code;
+            code = String(candidate).padStart(2, '0');
+            maxNum = Math.max(maxNum, candidate);
+          }
           if (!master) {
             if (!isNew && existing && !saleBelongsToUser(existing, authSess.user)) {
               sendJson(res, 403, { ok: false, error: 'Você só pode alterar vendas/orçamentos do seu próprio usuário.' });
@@ -1277,6 +1424,30 @@ const server = http.createServer((req, res) => {
             }
             if (existing && !saleBelongsToUser(existing, authSess.user)) {
               // Protocolo já pertence a outro vendedor: realoca automaticamente para o próximo código livre
+              let candidate = maxNum + 1;
+              let guard = 0;
+              while (
+                guard < 10000 &&
+                (
+                  salesMap.has(String(candidate).padStart(2, '0')) ||
+                  salesMap.has(String(candidate)) ||
+                  delSet.has(String(candidate).padStart(2, '0')) ||
+                  delSet.has(String(candidate))
+                )
+              ) {
+                candidate++;
+                guard++;
+              }
+              const oldCode = code;
+              code = String(candidate).padStart(2, '0');
+              sale.conflictReassignedFrom = oldCode;
+              maxNum = Math.max(maxNum, candidate);
+            } else if (
+              isNew && existing && existing.createdAt && sale.createdAt &&
+              String(existing.createdAt) !== String(sale.createdAt)
+            ) {
+              // Nova venda com protocolo já usado por venda própria antiga
+              // (lista local desatualizada): realoca em vez de sobrescrever.
               let candidate = maxNum + 1;
               let guard = 0;
               while (
@@ -1320,6 +1491,9 @@ const server = http.createServer((req, res) => {
             maxNum = Math.max(maxNum, candidate);
           }
 
+          if (master) {
+            applyVendorIdentityFromUsers(getUsersListFromDB(db), sale);
+          }
           const nowIso = new Date().toISOString();
           sale.code = code;
           sale.source = 'userOverride';
@@ -1623,13 +1797,14 @@ const server = http.createServer((req, res) => {
             delete copy.deletedBy;
             delete copy.deletedByLogin;
             delete copy.deletedById;
-            let code = String(copy.code || '').trim();
+            const code = String(copy.code || '').trim();
             if (salesMap.has(code)) {
               const cur = salesMap.get(code);
               if (String(cur.createdAt || '') !== String(copy.createdAt || '')) {
-                maxNum++;
-                code = String(maxNum).padStart(2, '0');
-                copy.code = code;
+                // Venda cancelada mantém o número do protocolo: em caso
+                // de colisão legada, ela NÃO é renumerada nem restaurada;
+                // permanece no histórico com o número original.
+                return true;
               }
             }
             copy.updatedAt = nowIso;
@@ -1961,7 +2136,8 @@ const server = http.createServer((req, res) => {
         try {
           const db = readServerDB();
           const cleaned = sanitizeServerDeletedSales(db);
-          if (cleaned.changed) {
+          const identitiesFixed = backfillSaleVendorIdentities(db);
+          if (cleaned.changed || identitiesFixed) {
             try { writeServerDB(db); } catch (e) {}
           }
           const params = new URL(req.url, 'http://localhost').searchParams;
@@ -2061,8 +2237,17 @@ const server = http.createServer((req, res) => {
                   if (activeSale) {
                     if (!master && !saleBelongsToUser(activeSale, authSess.user)) return;
                     const activeCreated = String(activeSale.createdAt || '');
+                    const itemCreated = String(item.createdAt || '');
                     const delTs = String(item.deletedAt || '');
-                    if (!activeCreated || (delTs && delTs >= activeCreated)) {
+                    // Só exclui se o registro do histórico for a MESMA venda
+                    // (mesmo createdAt). Histórico antigo de outra venda que
+                    // reutilizou o protocolo não pode apagar a venda ativa,
+                    // mesmo com relógio do aparelho divergente.
+                    const sameSale =
+                      (!itemCreated && !activeCreated) ||
+                      (itemCreated && activeCreated && itemCreated === activeCreated) ||
+                      (activeCreated && String(item.historyId || '') === (c + '::' + activeCreated));
+                    if (sameSale && (!activeCreated || !delTs || delTs >= activeCreated)) {
                       salesByCode.delete(c);
                       existingServerDelSales.add(c);
                       removedAnyActive = true;
@@ -2149,6 +2334,22 @@ const server = http.createServer((req, res) => {
 
                   // Para vendedores não-Master: impede falsificar vendedor ou alterar venda de terceiro
                   if (!master) {
+                    const claimedLogin = normRoleText(rawSale.vendorLogin).replace(/\s+/g, '');
+                    const myLogin = normRoleText(authSess.user.login).replace(/\s+/g, '');
+                    const claimedId = rawSale.vendorId;
+                    const loginMismatch = Boolean(claimedLogin && myLogin && claimedLogin !== myLogin);
+                    const idMismatch = Boolean(
+                      claimedId != null && String(claimedId).trim() !== '' &&
+                      authSess.user.id != null && Number(claimedId) !== Number(authSess.user.id)
+                    );
+                    // Login igual = venda do próprio vendedor, mesmo se o
+                    // vendorId for antigo (usuário recriado com outro id).
+                    const belongsToOther = loginMismatch || (!claimedLogin && idMismatch);
+                    if (belongsToOther && !rawSale.isPendingSync) {
+                      // Lista antiga de outro aparelho/usuário: ignora em vez de
+                      // realocar o protocolo e trocar o dono da venda.
+                      return;
+                    }
                     const existing = map.get(c);
                     if (existing && !saleBelongsToUser(existing, authSess.user)) {
                       // Vendedor não recebe vendas de outros vendedores: qualquer colisão de código aqui é nova venda do vendedor
@@ -2177,21 +2378,62 @@ const server = http.createServer((req, res) => {
                     s.vendorId = authSess.user.id;
                   }
 
-                  // Impede que navegador desatualizado ressuscite venda já excluída,
-                  // mas permite nova venda legítima caso o código estivesse em deletedSaleCodes antigo sem histórico
-                  if (existingServerDelSales.has(c)) {
-                    const delTs = deletedAtByCode.get(c) || '';
+                  if (master) {
+                    applyVendorIdentityFromUsers(getUsersListFromDB(db), s);
+                  }
+
+                  // Protocolo de venda cancelada/excluída NUNCA é
+                  // reutilizado nem renumerado. Venda nova que chega com
+                  // esse número (aparelho desatualizado) é realocada para
+                  // o próximo número livre; a cancelada continua no
+                  // histórico com o número dela. A própria venda cancelada
+                  // sincronizando tarde continua cancelada (não ressuscita).
+                  const cancelledHistCodes = new Set();
+                  deletedHistList.forEach(h => {
+                    const hc = String((h && h.code) || '').trim();
+                    if (hc) { cancelledHistCodes.add(hc); const hn = Number(hc); if (!Number.isNaN(hn) && hn > 0) { cancelledHistCodes.add(String(hn)); cancelledHistCodes.add(String(hn).padStart(2, '0')); } }
+                  });
+                  parseArr(db.purgedDeletedSaleHistoryIds).forEach(pid => {
+                    const pc = String(pid || '').split('::')[0].trim();
+                    if (pc) { cancelledHistCodes.add(pc); const pn = Number(pc); if (!Number.isNaN(pn) && pn > 0) { cancelledHistCodes.add(String(pn)); cancelledHistCodes.add(String(pn).padStart(2, '0')); } }
+                  });
+                  const existingBeforeCancelledCheck = map.get(c);
+                  const isExistingActiveSale = Boolean(
+                    existingBeforeCancelledCheck &&
+                    existingBeforeCancelledCheck.createdAt && s.createdAt &&
+                    String(existingBeforeCancelledCheck.createdAt) === String(s.createdAt)
+                  );
+                  if (!isExistingActiveSale && (cancelledHistCodes.has(c) || existingServerDelSales.has(c))) {
                     const saleCreated = String(s.createdAt || '');
-                    if ((delTs && (!saleCreated || saleCreated <= delTs)) || (!delTs && !saleCreated)) {
+                    const sameDeletedSale = saleCreated && deletedHistList.some(h =>
+                      String((h && h.code) || '').trim() === c &&
+                      String((h && h.createdAt) || '') === saleCreated
+                    );
+                    if (sameDeletedSale || !saleCreated) {
+                      // Mesma venda cancelada (ou sem data para provar que
+                      // é outra): não ressuscita e não toma o número.
                       return;
                     }
-                    existingServerDelSales.delete(c);
-                    const nCode = Number(c);
-                    if (!Number.isNaN(nCode) && nCode > 0) {
-                      existingServerDelSales.delete(String(nCode));
-                      existingServerDelSales.delete(String(nCode).padStart(2, '0'));
-                    }
-                    unblockedAnyDeleted = true;
+                    // Venda nova distinta com número de cancelada: realoca
+                    // só ela, para número livre que não seja de ativa,
+                    // cancelada, excluída ou purgada.
+                    let candidate = maxNum + 1;
+                    let guard = 0;
+                    while (
+                      guard < 10000 &&
+                      (
+                        map.has(String(candidate).padStart(2, '0')) ||
+                        map.has(String(candidate)) ||
+                        cancelledHistCodes.has(String(candidate).padStart(2, '0')) ||
+                        cancelledHistCodes.has(String(candidate)) ||
+                        existingServerDelSales.has(String(candidate).padStart(2, '0')) ||
+                        existingServerDelSales.has(String(candidate))
+                      )
+                    ) { candidate++; guard++; }
+                    s.conflictReassignedFrom = c;
+                    c = String(candidate).padStart(2, '0');
+                    s.code = c;
+                    maxNum = Math.max(maxNum, candidate);
                   }
 
                   const existing = map.get(c);
@@ -2199,10 +2441,25 @@ const server = http.createServer((req, res) => {
                     const bothHaveCreated = Boolean(existing.createdAt && s.createdAt);
                     const isDistinctOfflineSale =
                       (bothHaveCreated && String(existing.createdAt) !== String(s.createdAt)) ||
-                      (!bothHaveCreated && Boolean(s.isPendingSync) && String(existing.client || '').trim().toLowerCase() !== String(s.client || '').trim().toLowerCase());
+                      (!bothHaveCreated && Boolean(rawSale.isPendingSync) && String(existing.client || '').trim().toLowerCase() !== String(s.client || '').trim().toLowerCase());
 
                     if (isDistinctOfflineSale) {
-                      maxNum++;
+                      // Realoca só a venda nova, para número livre que
+                      // também não seja de venda cancelada/excluída.
+                      let candidate = maxNum + 1;
+                      let guard = 0;
+                      while (
+                        guard < 10000 &&
+                        (
+                          map.has(String(candidate).padStart(2, '0')) ||
+                          map.has(String(candidate)) ||
+                          cancelledHistCodes.has(String(candidate).padStart(2, '0')) ||
+                          cancelledHistCodes.has(String(candidate)) ||
+                          existingServerDelSales.has(String(candidate).padStart(2, '0')) ||
+                          existingServerDelSales.has(String(candidate))
+                        )
+                      ) { candidate++; guard++; }
+                      maxNum = candidate;
                       const oldCode = c;
                       c = String(maxNum).padStart(2, '0');
                       s = Object.assign({}, s, { code: c, conflictReassignedFrom: oldCode, isPendingSync: false });
@@ -2456,6 +2713,33 @@ const server = http.createServer((req, res) => {
     });
     fs.createReadStream(file).pipe(res);
   });
+}
+
+const server = http.createServer((req, res) => {
+  let pathname = '/';
+  try { pathname = decodeURIComponent((req.url || '/').split('?')[0]); } catch (e) {}
+  const isMutatingApi =
+    pathname.startsWith('/api/') &&
+    (req.method !== 'GET' || pathname === '/api/storage' || pathname === '/api/next-protocol');
+  if (!isMutatingApi) {
+    handleRequest(req, res);
+    return;
+  }
+  enqueueDbMutation(() => new Promise(resolve => {
+    let done = false;
+    const finish = () => { if (!done) { done = true; resolve(); } };
+    res.once('finish', finish);
+    res.once('close', finish);
+    try {
+      handleRequest(req, res);
+    } catch (err) {
+      try {
+        if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, error: String((err && err.message) || err) }));
+      } catch (e) {}
+      finish();
+    }
+  }));
 });
 
 server.listen(port, '0.0.0.0', () => {
