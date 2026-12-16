@@ -1245,14 +1245,29 @@ function deleteSelectedSales(){
     localStorage.setItem('deletedSaleCodes',delJson);
     localStorage.setItem('deletedSalesCodes',delJson);
 
-    // Confirma arquivamento atômico antifraude no servidor
+    // Confirma arquivamento atômico antifraude no servidor. Sem conferir
+    // a resposta, uma falha (sessão expirada, permissão) fazia a venda
+    // sumir só neste aparelho e continuar ativa nos outros.
     if(location.protocol!=='file:'){
       fetch('/api/sales/delete',{
         method:'POST',
         headers:{'Content-Type':'application/json'},
         credentials:'same-origin',
         body:JSON.stringify({codes:Array.from(allowedCodes),salesSnapshots:snapshotsToArchive})
-      }).catch(function(){});
+      }).then(function(r){return r.json().catch(function(){return null})})
+        .then(function(resp){
+          if(resp&&resp.ok&&Array.isArray(resp.history)){
+            const setLocal=typeof window.piremaxxSetLocalStorageOnly==='function'?window.piremaxxSetLocalStorageOnly:function(k,v){localStorage.setItem(k,v)};
+            setLocal('piremaxx_vendas_excluidas',JSON.stringify(resp.history));
+            return;
+          }
+          if(typeof window.piremaxxRunSyncNow==='function')window.piremaxxRunSyncNow();
+          appMessage('Atenção: o servidor não confirmou a exclusão. Verifique sua conexão/sessão e confira se a venda saiu dos outros aparelhos.');
+        })
+        .catch(function(){
+          if(typeof window.piremaxxRunSyncNow==='function')window.piremaxxRunSyncNow();
+          appMessage('Atenção: falha de conexão ao confirmar a exclusão no servidor. Ela será sincronizada ao reconectar.');
+        });
     }
 
     for(let i=sales.length-1;i>=0;i--){if(allowedCodes.has(String(sales[i][0])))sales.splice(i,1)}
@@ -2802,11 +2817,18 @@ document.addEventListener('DOMContentLoaded',function(){const input=document.get
             // divergir do gravado no servidor e o purge não encontrava o
             // registro, retornando sucesso sem remover nada.
             const sendIds=new Set(checked);
+            const sendCodes=new Set();
+            const sendEntries=[];
             (window.currentDeletedSalesHistory||[]).forEach(function(it){
               if(!idSet.has(getHistoryIdOf(it)))return;
               const c=String(it.code||'').trim();
               if(!c)return;
               sendIds.add(it.createdAt?(c+'::'+String(it.createdAt).trim()):c);
+              sendCodes.add(c);
+              // Registro completo: se ele só existe neste aparelho, o
+              // servidor aposenta o protocolo e tira a venda ativa dele,
+              // em vez de responder que não localizou o registro.
+              sendEntries.push(it);
             });
             const removeLocal=function(nextHistory,resp){
               const setLocal=typeof window.piremaxxSetLocalStorageOnly==='function'?window.piremaxxSetLocalStorageOnly:function(k,v){localStorage.setItem(k,v)};
@@ -2825,7 +2847,7 @@ document.addEventListener('DOMContentLoaded',function(){const input=document.get
                 method:'POST',
                 headers:{'Content-Type':'application/json'},
                 credentials:'same-origin',
-                body:JSON.stringify({historyIds:Array.from(sendIds)})
+                body:JSON.stringify({historyIds:Array.from(sendIds),codes:Array.from(sendCodes),entries:sendEntries})
               })
                 .then(function(r){return r.json()})
                 .then(function(resp){
@@ -2868,11 +2890,23 @@ document.addEventListener('DOMContentLoaded',function(){const input=document.get
           }).then(function(ok){
             if(!ok)return;
             if(location.protocol!=='file:'){
+              const idSetR=new Set(checked);
+              const sendIdsR=new Set(checked);
+              const sendCodesR=new Set();
+              const sendEntriesR=[];
+              (window.currentDeletedSalesHistory||[]).forEach(function(it){
+                if(!idSetR.has(getHistoryIdOf(it)))return;
+                const c=String(it.code||'').trim();
+                if(!c)return;
+                sendIdsR.add(it.createdAt?(c+'::'+String(it.createdAt).trim()):c);
+                sendCodesR.add(c);
+                sendEntriesR.push(it);
+              });
               fetch('/api/deleted-sales/restore',{
                 method:'POST',
                 headers:{'Content-Type':'application/json'},
                 credentials:'same-origin',
-                body:JSON.stringify({historyIds:checked})
+                body:JSON.stringify({historyIds:Array.from(sendIdsR),codes:Array.from(sendCodesR),entries:sendEntriesR})
               })
                 .then(function(r){return r.json()})
                 .then(function(resp){

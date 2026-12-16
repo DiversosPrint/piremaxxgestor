@@ -1114,7 +1114,10 @@
           body main>.titlebar,body main>.clients-title,body main>.purchase-header,body main>.dashboard-title,body main>.finance-title,body main>.fleet-title,body main>.products-title,body main>.reports-title,body main>.config-title,body.pix-page main>.pix-title{position:fixed!important;left:143px!important;top:49px!important;width:calc(100% - 143px)!important;height:49px!important;min-height:49px!important;z-index:80!important;background-color:#5e7d89!important;background-image:none!important;opacity:1!important}
           body .finance-form-overlay,body .transfer-form-overlay,body .recurrence-form-overlay,body .receipt-form-overlay,body .receipt-history-overlay,body .conciliation-upload-overlay,body .stock-adjust-modal,body .account-modal,body .user-modal-overlay{left:143px!important;top:49px!important;right:0!important;bottom:0!important;width:calc(100% - 143px)!important;height:calc(100vh - 49px)!important;z-index:82!important}
           body main>.sales-content:before{content:"";position:fixed;left:143px;top:98px;width:calc(100% - 143px);height:117px;background:#f2f3f4;z-index:33;pointer-events:none}
-          body main>.sales-content>.tabs{position:fixed!important;left:143px!important;top:122px!important;width:calc(100% - 143px)!important;height:38px!important;z-index:34!important;background:#f2f3f4!important}
+          body main>.sales-content>.tabs{position:fixed!important;left:143px!important;top:122px!important;width:calc(100% - 143px)!important;height:38px!important;z-index:34!important;background:#f2f3f4!important;display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch!important;scrollbar-width:none!important;box-sizing:border-box!important}
+          body main>.sales-content>.tabs::-webkit-scrollbar{display:none!important}
+          body main>.sales-content>.tabs .tab{flex:0 0 auto!important;white-space:nowrap!important}
+          @media screen and (min-width: 769px) and (max-width: 1100px){body main>.sales-content>.tabs .tab{padding:10px 8px!important;font-size:11px!important}}
           body main>.sales-content>.toolbar{position:fixed!important;left:143px!important;top:160px!important;width:calc(100% - 143px)!important;height:55px!important;z-index:34!important;background:#f2f3f4!important}
         }
         body .topbar .user-menu,body .products-topbar .user-menu{display:none!important;position:absolute!important;right:0!important;top:52px!important;width:258px!important;background:#f1f5fd!important;color:#193b78!important;border:1px solid #c7d3e8!important;border-radius:12px!important;padding:6px!important;z-index:220!important;box-shadow:0 14px 32px rgba(16,46,103,.32),0 4px 10px rgba(23,54,111,.16)!important;text-align:left!important;overflow:hidden!important}
@@ -1514,7 +1517,7 @@
             flex:0 0 auto!important;
             width:auto!important;
             white-space:nowrap!important;
-            padding:0 14px!important;
+            padding:0 8px!important;font-size:11px!important;
             height:38px!important;
             min-height:38px!important;
           }
@@ -2983,6 +2986,29 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
   const origSetItem = rawSetItem.bind(localStorage);
   const origGetItem = Storage.prototype.getItem.bind(localStorage);
 
+  // Protocolo pode estar '02' num aparelho e '2' em outro: comparar e
+  // guardar sempre as variantes, senão a exclusão não propaga.
+  function normSaleCodeKey(code) {
+    const c = String(code == null ? '' : code).trim();
+    return /^\d+$/.test(c) ? String(Number(c)) : c;
+  }
+  function addSaleCodeVariants(set, code) {
+    const c = String(code == null ? '' : code).trim();
+    if (!c) return;
+    set.add(c);
+    if (/^\d+$/.test(c)) {
+      set.add(String(Number(c)));
+      set.add(String(Number(c)).padStart(2, '0'));
+    }
+  }
+  function normHistoryIdKey(id) {
+    const raw = String(id || '').trim();
+    if (!raw) return '';
+    const idx = raw.indexOf('::');
+    if (idx < 0) return normSaleCodeKey(raw);
+    return normSaleCodeKey(raw.slice(0, idx)) + '::' + raw.slice(idx + 2).trim();
+  }
+
   // Época dos dados unificada com login.html. Esta migração é deliberadamente
   // não destrutiva: os dados locais podem ainda não ter sido sincronizados.
   const DATA_EPOCH = 'planilhas-2026-11-09-v2';
@@ -3015,13 +3041,13 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
           const activeLoc = JSON.parse(origGetItem('localSales') || '[]');
           const activeSet = new Set(
             (Array.isArray(activeLoc) ? activeLoc : [])
-              .map(function(s) { return String((s && s.code) || '').trim(); })
+              .map(function(s) { return normSaleCodeKey(s && s.code); })
               .filter(Boolean)
           );
           const validDel = new Set();
           (Array.isArray(localHist) ? localHist : []).forEach(function(h) {
             const c = String((h && h.code) || '').trim();
-            if (c && !activeSet.has(c)) validDel.add(c);
+            if (c && !activeSet.has(normSaleCodeKey(c))) addSaleCodeVariants(validDel, c);
           });
           const cleanJson = JSON.stringify(Array.from(validDel));
           origSetItem('deletedSaleCodes', cleanJson);
@@ -3032,11 +3058,9 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
 
       const d1 = JSON.parse(origGetItem('deletedSaleCodes') || '[]');
       const d2 = JSON.parse(origGetItem('deletedSalesCodes') || '[]');
-      const delSet = new Set(
-        [...(Array.isArray(d1) ? d1 : []), ...(Array.isArray(d2) ? d2 : [])]
-          .map(function(c) { return String(c || '').trim(); })
-          .filter(Boolean)
-      );
+      const delSet = new Set();
+      [...(Array.isArray(d1) ? d1 : []), ...(Array.isArray(d2) ? d2 : [])]
+        .forEach(function(c) { addSaleCodeVariants(delSet, c); });
 
       let changed = (Array.isArray(d1) ? d1.length : 0) !== delSet.size || (Array.isArray(d2) ? d2.length : 0) !== delSet.size;
 
@@ -3242,10 +3266,9 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
         try {
           const srvDel1 = JSON.parse(serverDB['deletedSaleCodes'] || '[]');
           const srvDel2 = JSON.parse(serverDB['deletedSalesCodes'] || '[]');
-          const mergedDel = new Set([
-            ...(Array.isArray(srvDel1) ? srvDel1 : []),
-            ...(Array.isArray(srvDel2) ? srvDel2 : [])
-          ].map(function(x) { return String(x || '').trim(); }).filter(Boolean));
+          const mergedDel = new Set();
+          [...(Array.isArray(srvDel1) ? srvDel1 : []), ...(Array.isArray(srvDel2) ? srvDel2 : [])]
+            .forEach(function(x) { addSaleCodeVariants(mergedDel, x); });
 
           // Preserva exclusões feitas offline neste aparelho que já possuem snapshot em piremaxx_vendas_excluidas
           try {
@@ -3256,18 +3279,30 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
                 if (!h || !h.deletedAt) return;
                 const c = String(h.code || '').trim();
                 const hid = String(h.historyId || (h.createdAt ? (c + '::' + h.createdAt) : c)).trim();
-                if (c && !purgedSrv.has(hid)) mergedDel.add(c);
+                const purgedNorm = new Set(Array.from(purgedSrv).map(normHistoryIdKey));
+                if (c && !purgedNorm.has(normHistoryIdKey(hid))) addSaleCodeVariants(mergedDel, c);
               });
             }
           } catch (e) {}
 
-          // Qualquer venda ativa no servidor nunca fica bloqueada localmente
+          // Venda ativa no servidor só desbloqueia o código se NÃO houver
+          // registro dela no histórico de excluídos do servidor. Se há
+          // histórico, a cópia ativa é ressurreição de aparelho
+          // desatualizado e a exclusão precisa continuar valendo aqui.
           try {
+            const srvHistKeys = new Set();
+            (JSON.parse(serverDB['piremaxx_vendas_excluidas'] || '[]') || []).forEach(function(h) {
+              if (h && h.code != null) srvHistKeys.add(normSaleCodeKey(h.code));
+            });
             const srvSalesCheck = JSON.parse(serverDB['localSales'] || '[]');
             if (Array.isArray(srvSalesCheck)) {
               srvSalesCheck.forEach(function(s) {
                 const c = String((s && s.code) || '').trim();
-                if (c) mergedDel.delete(c);
+                if (c && !srvHistKeys.has(normSaleCodeKey(c))) {
+                  mergedDel.delete(c);
+                  mergedDel.delete(normSaleCodeKey(c));
+                  if (/^\d+$/.test(c)) mergedDel.delete(String(Number(c)).padStart(2, '0'));
+                }
               });
             }
           } catch (e) {}
@@ -3279,7 +3314,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
             const delTsMap = new Map();
             if (Array.isArray(srvHistCheck)) {
               srvHistCheck.forEach(function(h) {
-                const c = String((h && h.code) || '').trim();
+                const c = normSaleCodeKey(h && h.code);
                 const dt = String((h && h.deletedAt) || '');
                 if (c && dt && (!delTsMap.has(c) || dt > delTsMap.get(c))) delTsMap.set(c, dt);
               });
@@ -3291,9 +3326,11 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
                 if (!c || !mergedDel.has(c)) return;
                 const createdStr = String((s && s.createdAt) || '');
                 const createdMs = Date.parse(createdStr) || 0;
-                const delTs = delTsMap.get(c) || '';
+                const delTs = delTsMap.get(normSaleCodeKey(c)) || '';
                 if (s.isPendingSync === true || (createdMs && nowMs - createdMs < 120000 && (!delTs || createdStr > delTs))) {
                   mergedDel.delete(c);
+                  mergedDel.delete(normSaleCodeKey(c));
+                  if (/^\d+$/.test(c)) mergedDel.delete(String(Number(c)).padStart(2, '0'));
                 }
               });
             }
@@ -3378,7 +3415,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
             try {
               const sessNow = getPiremaxxSession();
               const isMst = isMasterSession(sessNow);
-              const purgedSet = new Set((JSON.parse(serverDB['purgedDeletedSaleHistoryIds'] || '[]') || []).map(function(x) { return String(x || '').trim(); }).filter(Boolean));
+              const purgedSet = new Set((JSON.parse(serverDB['purgedDeletedSaleHistoryIds'] || '[]') || []).map(function(x) { return normHistoryIdKey(x); }).filter(Boolean));
               const srvHist = JSON.parse(serverVal || '[]');
               const locHist = JSON.parse(localVal || '[]');
               const histMap = new Map();
@@ -3390,7 +3427,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
                 // o mesmo registro pode ter historyIds diferentes neste
                 // aparelho e no servidor (legado sem createdAt) e aparecia
                 // duplicado; purgar um deixava o outro na tela.
-                return created ? (code + '::' + created) : code;
+                return created ? (normSaleCodeKey(code) + '::' + created) : normSaleCodeKey(code);
               };
               const addEntry = function(it, fromServer) {
                 if (!it || typeof it !== 'object') return;
@@ -3399,7 +3436,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
                 const code = String(it.code || '').trim();
                 const ident = it.createdAt ? (code + '::' + String(it.createdAt).trim()) : code;
                 const hid = String(it.historyId || '').trim();
-                if (!key || purgedSet.has(key) || (ident && purgedSet.has(ident)) || (hid && purgedSet.has(hid))) return;
+                if (!key || purgedSet.has(normHistoryIdKey(key)) || (ident && purgedSet.has(normHistoryIdKey(ident))) || (hid && purgedSet.has(normHistoryIdKey(hid)))) return;
                 if (fromServer || !histMap.has(key)) histMap.set(key, it);
               };
               (Array.isArray(srvHist) ? srvHist : []).forEach(function(it) { addEntry(it, true); });

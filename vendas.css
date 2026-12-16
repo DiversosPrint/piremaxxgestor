@@ -120,11 +120,15 @@
 @media screen and (min-width: 769px) {
   html body:has(.sales-content) .sales-content{padding-top:117px!important}
   html body:has(.sales-content) .sales-content:before{content:"";position:fixed;left:143px;top:98px;width:calc(100% - 143px);height:117px;background:#f2f3f4;z-index:33;pointer-events:none}
-  html body:has(.sales-content) .sales-content>.tabs{position:fixed!important;left:143px!important;top:122px!important;width:calc(100% - 143px)!important;height:38px!important;padding:0 11px!important;background:#f2f3f4!important;z-index:34!important}
+  html body:has(.sales-content) .sales-content>.tabs{position:fixed!important;left:143px!important;top:122px!important;width:calc(100% - 143px)!important;height:38px!important;padding:0 11px!important;background:#f2f3f4!important;z-index:34!important;display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch!important;scrollbar-width:none!important;box-sizing:border-box!important}
+  html body:has(.sales-content) .sales-content>.tabs::-webkit-scrollbar{display:none!important}
+  html body:has(.sales-content) .sales-content>.tabs .tab{flex:0 0 auto!important;white-space:nowrap!important}
   html body:has(.sales-content) .sales-content>.toolbar{position:fixed!important;left:143px!important;top:160px!important;width:calc(100% - 143px)!important;height:55px!important;padding:9px 11px!important;background:#f2f3f4!important;z-index:34!important}
   html body:has(.sales-content.returns-view) .sales-content{padding-top:129px!important}
   html body:has(.sales-content.returns-view) .sales-content>.toolbar{height:67px!important;padding:18px 23px 19px!important}
 }
+
+@media screen and (min-width: 769px) and (max-width: 1100px){html body:has(.sales-content) .sales-content>.tabs .tab{padding:10px 8px!important;font-size:11px!important}}
 
 /* No Mobile e Tablet (<= 768px), o layout flui naturalmente sem posicionamento fixo deslocado */
 @media screen and (max-width: 768px) {
@@ -132,7 +136,7 @@
   html body:has(.sales-content) .sales-content:before{display:none!important}
   html body:has(.sales-content) .sales-content>.tabs{position:relative!important;left:0!important;top:0!important;width:100%!important;height:auto!important;min-height:40px!important;padding:0!important;background:transparent!important;display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch!important;scrollbar-width:none!important;gap:6px!important;z-index:10!important;touch-action:pan-x}
   html body:has(.sales-content) .sales-content>.tabs::-webkit-scrollbar{display:none!important}
-  html body:has(.sales-content) .sales-content>.tabs .tab{flex:0 0 auto!important;height:38px!important;min-height:38px!important;padding:0 14px!important;margin:0!important;white-space:nowrap!important;border-radius:4px 4px 0 0!important;cursor:pointer}
+  html body:has(.sales-content) .sales-content>.tabs .tab{flex:0 0 auto!important;height:38px!important;min-height:38px!important;padding:0 8px!important;font-size:11px!important;margin:0!important;white-space:nowrap!important;border-radius:4px 4px 0 0!important;cursor:pointer}
   html body:has(.sales-content) .sales-content>.toolbar{position:relative!important;left:0!important;top:0!important;width:100%!important;height:auto!important;min-height:48px!important;padding:10px 0!important;display:flex!important;flex-wrap:wrap!important;gap:8px!important;z-index:10!important}
   html body:has(.sales-content.returns-view) .sales-content{padding-top:10px!important}
   html body:has(.sales-content.returns-view) .sales-content>.toolbar{height:auto!important;padding:10px 0!important}

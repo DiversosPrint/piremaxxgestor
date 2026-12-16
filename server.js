@@ -6,7 +6,7 @@ const crypto = require('crypto');
 
 const root = __dirname;
 const port = Number(process.env.PORT || 3000);
-const ASSET_VERSION = '71';
+const ASSET_VERSION = '72';
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -733,6 +733,37 @@ function getDeletedSaleIdentity(entry) {
   return created ? `${code}::${created}` : code;
 }
 
+// Protocolo pode estar gravado como '02', '2' ou número 2 conforme o
+// aparelho/versão que criou o registro. Toda comparação de código de
+// venda excluída precisa normalizar, senão a exclusão feita num aparelho
+// não é reconhecida no servidor nem nos outros aparelhos.
+function normSaleCodeKey(code) {
+  const c = String(code == null ? '' : code).trim();
+  return /^\d+$/.test(c) ? String(Number(c)) : c;
+}
+function saleCodeVariants(code) {
+  const c = String(code == null ? '' : code).trim();
+  if (!c) return [];
+  const out = new Set([c]);
+  if (/^\d+$/.test(c)) {
+    out.add(String(Number(c)));
+    out.add(String(Number(c)).padStart(2, '0'));
+  }
+  return Array.from(out);
+}
+function addCodeVariants(set, code) {
+  saleCodeVariants(code).forEach(v => set.add(v));
+}
+// Normaliza um id de histórico ("02::createdAt", "2", "02") para
+// comparar sem depender do formato do código.
+function normHistoryIdKey(id) {
+  const raw = String(id || '').trim();
+  if (!raw) return '';
+  const idx = raw.indexOf('::');
+  if (idx < 0) return normSaleCodeKey(raw);
+  return normSaleCodeKey(raw.slice(0, idx)) + '::' + raw.slice(idx + 2).trim();
+}
+
 // Um registro do histórico pode ser referenciado por ids diferentes
 // conforme o aparelho/versão que o criou: historyId gravado, identidade
 // "codigo::createdAt" ou, em vendas legadas sem createdAt, o front gera
@@ -744,16 +775,20 @@ function historyEntryMatchesIds(item, idSet, codeSet) {
   if (!item || typeof item !== 'object') return false;
   const code = String(item.code || '').trim();
   if (!code) return false;
-  if (codeSet && codeSet.has(code)) return true;
+  const codeKey = normSaleCodeKey(code);
+  if (codeSet) {
+    for (const c of codeSet) if (normSaleCodeKey(c) === codeKey) return true;
+  }
   if (!idSet || !idSet.size) return false;
+  const normIds = new Set(Array.from(idSet).map(normHistoryIdKey));
   const hid = String(item.historyId || '').trim();
   const ident = getDeletedSaleIdentity(item);
-  if (hid && idSet.has(hid)) return true;
-  if (ident && idSet.has(ident)) return true;
-  if (idSet.has(code)) return true;
+  if (hid && normIds.has(normHistoryIdKey(hid))) return true;
+  if (ident && normIds.has(normHistoryIdKey(ident))) return true;
+  if (normIds.has(codeKey)) return true;
   if (!String(item.createdAt || '').trim()) {
-    for (const id of idSet) {
-      if (id.startsWith(code + '::')) return true;
+    for (const id of normIds) {
+      if (id.startsWith(codeKey + '::')) return true;
     }
   }
   return false;
@@ -766,7 +801,7 @@ function archiveSalesIntoHistory(db, salesToArchive, actorUser) {
   const byIdentity = new Map();
   history.forEach(item => {
     if (!item || typeof item !== 'object') return;
-    const key = String(item.historyId || getDeletedSaleIdentity(item) || '').trim();
+    const key = normHistoryIdKey(item.historyId || getDeletedSaleIdentity(item) || '');
     if (key) byIdentity.set(key, item);
   });
 
@@ -783,8 +818,8 @@ function archiveSalesIntoHistory(db, salesToArchive, actorUser) {
     const identity = getDeletedSaleIdentity(sale) || `${code}::${nowIso}`;
     // Se uma venda ativa está sendo excluída agora, garante que não fique bloqueada em purgedSet
     purgedSet.delete(identity);
-    purgedSet.delete(code);
-    const prev = byIdentity.get(identity);
+    saleCodeVariants(code).forEach(v => purgedSet.delete(v));
+    const prev = byIdentity.get(normHistoryIdKey(identity));
     const entry = Object.assign({}, prev || {}, sale, {
       // Venda cancelada mantém para sempre o número do protocolo:
       // registro já existente no histórico nunca é renumerado.
@@ -796,7 +831,7 @@ function archiveSalesIntoHistory(db, salesToArchive, actorUser) {
       deletedById: (prev && prev.deletedById != null) ? prev.deletedById : (sale.deletedById != null ? sale.deletedById : actorId)
     });
     purgedSet.delete(entry.historyId);
-    byIdentity.set(entry.historyId, entry);
+    byIdentity.set(normHistoryIdKey(entry.historyId), entry);
     archivedNow.push(entry);
   });
 
@@ -812,44 +847,53 @@ function archiveSalesIntoHistory(db, salesToArchive, actorUser) {
 // no Histórico de Excluídos nem em purgedDeletedSaleHistoryIds, impedindo bloqueio entre dispositivos.
 function sanitizeServerDeletedSales(db) {
   if (!db || typeof db !== 'object') return { set: new Set(), changed: false };
-  const activeSales = parseArr(db.localSales);
-  const activeCodes = new Set();
-  activeSales.forEach(s => {
-    const c = String((s && s.code) || '').trim();
-    if (!c) return;
-    activeCodes.add(c);
-    const n = Number(c);
-    if (!Number.isNaN(n) && n > 0) {
-      activeCodes.add(String(n));
-      activeCodes.add(String(n).padStart(2, '0'));
-    }
+  const deletedHist = parseArr(db.piremaxx_vendas_excluidas)
+    .filter(h => h && typeof h === 'object' && String(h.code || '').trim());
+  const histByCodeKey = new Map();
+  deletedHist.forEach(h => {
+    const k = normSaleCodeKey(h.code);
+    if (!histByCodeKey.has(k)) histByCodeKey.set(k, []);
+    histByCodeKey.get(k).push(h);
   });
 
+  // Venda ativa que é a MESMA do histórico (mesmo protocolo normalizado e
+  // criada antes da exclusão) é ressurreição de aparelho desatualizado:
+  // sai da lista ativa. Venda criada DEPOIS da exclusão (reuso legado de
+  // protocolo) é outra venda e permanece.
+  let changed = false;
+  const activeSales = parseArr(db.localSales).filter(sale => {
+    if (!sale || typeof sale !== 'object') return false;
+    const entries = histByCodeKey.get(normSaleCodeKey(sale.code));
+    if (!entries || !entries.length) return true;
+    const saleCreated = String(sale.createdAt || '').trim();
+    const sameDeleted = entries.some(h => {
+      const hCreated = String(h.createdAt || '').trim();
+      if (saleCreated && hCreated) return saleCreated === hCreated;
+      const deletedAt = String(h.deletedAt || '').trim();
+      if (saleCreated && deletedAt) return saleCreated <= deletedAt;
+      return true;
+    });
+    if (sameDeleted) changed = true;
+    return !sameDeleted;
+  });
+  if (changed) db.localSales = JSON.stringify(activeSales);
+
+  const activeCodeKeys = new Set(activeSales.map(s => normSaleCodeKey(s && s.code)).filter(Boolean));
+
+  // Código com registro no histórico continua excluído mesmo se uma cópia
+  // ativa ressuscitou em algum aparelho. Código só em purged com venda
+  // ativa presente pode ser venda restaurada: não bloqueia.
   const backedDeleted = new Set();
-  const deletedHist = parseArr(db.piremaxx_vendas_excluidas);
   deletedHist.forEach(h => {
-    const c = String((h && h.code) || '').trim();
-    if (c && !activeCodes.has(c)) backedDeleted.add(c);
+    if (!activeCodeKeys.has(normSaleCodeKey(h.code))) addCodeVariants(backedDeleted, h.code);
   });
   parseArr(db.purgedDeletedSaleHistoryIds).forEach(pid => {
-    const raw = String(pid || '').trim();
-    const c = raw.split('::')[0].trim();
-    if (c && !activeCodes.has(c)) backedDeleted.add(c);
+    const c = String(pid || '').split('::')[0].trim();
+    if (c && !activeCodeKeys.has(normSaleCodeKey(c))) addCodeVariants(backedDeleted, c);
   });
 
-  const cur1 = parseArr(db.deletedSaleCodes).map(x => String(x || '').trim()).filter(Boolean);
-  const cur2 = parseArr(db.deletedSalesCodes).map(x => String(x || '').trim()).filter(Boolean);
-  const cleanSet = new Set();
-  [...cur1, ...cur2].forEach(c => {
-    if (backedDeleted.has(c) && !activeCodes.has(c)) cleanSet.add(c);
-  });
-  backedDeleted.forEach(c => {
-    if (!activeCodes.has(c)) cleanSet.add(c);
-  });
-
-  const cleanArr = Array.from(cleanSet);
-  const cleanJson = JSON.stringify(cleanArr);
-  let changed = false;
+  const cleanSet = new Set(backedDeleted);
+  const cleanJson = JSON.stringify(Array.from(cleanSet));
   if (db.deletedSaleCodes !== cleanJson || db.deletedSalesCodes !== cleanJson) {
     db.deletedSaleCodes = cleanJson;
     db.deletedSalesCodes = cleanJson;
@@ -1666,17 +1710,21 @@ function handleRequest(req, res) {
 
           const db = readServerDB({ strict: true });
           const existingSales = parseArr(db.localSales);
-          const existingByCode = new Map(existingSales.map(s => [String(s && s.code || '').trim(), s]));
+          // Código pode vir '02' do aparelho e estar '2' no servidor (ou
+          // vice-versa): casar pelo protocolo normalizado, senão a venda
+          // é arquivada no histórico mas continua ativa no servidor e
+          // reaparece nos outros aparelhos.
+          const existingByCode = new Map(existingSales.map(s => [normSaleCodeKey(s && s.code), s]));
           const snapshots = Array.isArray(payload.salesSnapshots) ? payload.salesSnapshots : [];
-          const snapByCode = new Map(snapshots.map(s => [String(s && s.code || '').trim(), s]));
+          const snapByCode = new Map(snapshots.map(s => [normSaleCodeKey(s && s.code), s]));
 
           const allowedCodes = new Set();
           const toArchive = [];
           const deniedCodes = [];
 
           reqCodes.forEach(code => {
-            const srvSale = existingByCode.get(code);
-            let target = srvSale || snapByCode.get(code);
+            const srvSale = existingByCode.get(normSaleCodeKey(code));
+            let target = srvSale || snapByCode.get(normSaleCodeKey(code));
             if (!target) return;
             if (!isMasterUser(authSess.user)) {
               if (srvSale && !saleBelongsToUser(srvSale, authSess.user)) {
@@ -1692,6 +1740,7 @@ function handleRequest(req, res) {
               }
             }
             allowedCodes.add(code);
+            if (target && target.code != null) allowedCodes.add(String(target.code).trim());
             toArchive.push(target);
           });
 
@@ -1703,12 +1752,13 @@ function handleRequest(req, res) {
           createServerSnapshot(db, 'sale-soft-delete', false);
           archiveSalesIntoHistory(db, toArchive, authSess.user);
 
-          db.localSales = JSON.stringify(existingSales.filter(s => !allowedCodes.has(String(s && s.code || '').trim())));
+          const allowedKeys = new Set(Array.from(allowedCodes).map(normSaleCodeKey));
+          db.localSales = JSON.stringify(existingSales.filter(s => !allowedKeys.has(normSaleCodeKey(s && s.code))));
           const delSet = new Set([
             ...parseArr(db.deletedSaleCodes),
-            ...parseArr(db.deletedSalesCodes),
-            ...Array.from(allowedCodes)
+            ...parseArr(db.deletedSalesCodes)
           ].map(x => String(x || '').trim()).filter(Boolean));
+          allowedCodes.forEach(c => addCodeVariants(delSet, c));
           const delJson = JSON.stringify(Array.from(delSet));
           db.deletedSaleCodes = delJson;
           db.deletedSalesCodes = delJson;
@@ -1722,7 +1772,7 @@ function handleRequest(req, res) {
             const desc = String(item.description || item.descricao || '');
             const descMatch = desc.match(/(?:c[óo]digo|venda\s*#?)\s*(\d+)/i);
             const matchedCode = sc || (descMatch ? String(descMatch[1]).trim() : '');
-            if (matchedCode && allowedCodes.has(matchedCode)) {
+            if (matchedCode && allowedKeys.has(normSaleCodeKey(matchedCode))) {
               const idStr = String(item.id ?? item.code ?? '').trim();
               if (idStr) recDelSet.add(idStr);
               return false;
@@ -1757,7 +1807,7 @@ function handleRequest(req, res) {
         sendJson(res, 403, { ok: false, error: 'Apenas usuários com controle total (Master) podem excluir registros do histórico de excluídos.' });
         return;
       }
-      readRequestBuffer(req, res, 2 * 1024 * 1024, buf => {
+      readRequestBuffer(req, res, 5 * 1024 * 1024, buf => {
         try {
           const payload = JSON.parse(buf.toString('utf8') || '{}');
           const idSet = new Set(
@@ -1770,6 +1820,18 @@ function handleRequest(req, res) {
               .map(x => String(x || '').trim())
               .filter(Boolean)
           );
+          // Registros completos selecionados na tela. Eles podem existir
+          // só no aparelho (exclusão que nunca chegou ao servidor): nesse
+          // caso o purge aposenta o protocolo e tira a venda ativa do
+          // servidor, em vez de responder "não localizado".
+          const entries = (Array.isArray(payload.entries) ? payload.entries : [])
+            .filter(e => e && typeof e === 'object' && String(e.code || '').trim());
+          entries.forEach(e => {
+            codeSet.add(String(e.code).trim());
+            if (e.historyId) idSet.add(String(e.historyId).trim());
+            const ident = getDeletedSaleIdentity(e);
+            if (ident) idSet.add(ident);
+          });
           if (!idSet.size && !codeSet.size) {
             sendJson(res, 400, { ok: false, error: 'Selecione ao menos um registro do histórico para excluir definitivamente.' });
             return;
@@ -1787,29 +1849,71 @@ function handleRequest(req, res) {
             ...parseArr(db.deletedSaleCodes),
             ...parseArr(db.deletedSalesCodes)
           ].map(x => String(x || '').trim()).filter(Boolean));
+
+          // Fallback por código só quando há UM registro daquele protocolo
+          // no histórico: nunca atinge outra venda de mesmo código.
+          const histCountByKey = new Map();
+          history.forEach(item => {
+            if (!item || typeof item !== 'object') return;
+            const k = normSaleCodeKey(item.code);
+            histCountByKey.set(k, (histCountByKey.get(k) || 0) + 1);
+          });
+          const uniqueCodeSet = new Set(
+            Array.from(codeSet).filter(c => histCountByKey.get(normSaleCodeKey(c)) === 1)
+          );
+
           let purgedCount = 0;
+          const matchedKeys = new Set();
           const remaining = history.filter(item => {
             if (!item || typeof item !== 'object') return false;
-            if (historyEntryMatchesIds(item, idSet, idSet.size ? null : codeSet)) {
+            if (historyEntryMatchesIds(item, idSet, uniqueCodeSet.size ? uniqueCodeSet : null)) {
               const hid = String(item.historyId || '').trim();
               if (hid) purgedSet.add(hid);
               const ident = getDeletedSaleIdentity(item);
               if (ident) purgedSet.add(ident);
               const c = String(item.code || '').trim();
               if (c) {
-                purgedSet.add(c);
-                delSet.add(c);
-                const n = Number(c);
-                if (!Number.isNaN(n) && n > 0) {
-                  delSet.add(String(n));
-                  delSet.add(String(n).padStart(2, '0'));
-                }
+                addCodeVariants(purgedSet, c);
+                addCodeVariants(delSet, c);
+                matchedKeys.add(normSaleCodeKey(c));
               }
               purgedCount++;
               return false;
             }
             return true;
           });
+
+          // Registros selecionados que não estavam no histórico do
+          // servidor: aposenta o protocolo e remove a venda ativa
+          // correspondente (mesma venda), para a exclusão propagar para
+          // todos os aparelhos em vez de falhar com "não localizado".
+          let activeSales = parseArr(db.localSales);
+          entries.forEach(entry => {
+            const c = String(entry.code || '').trim();
+            const key = normSaleCodeKey(c);
+            if (matchedKeys.has(key)) return;
+            if (remaining.some(h => normSaleCodeKey(h && h.code) === key)) return;
+            const entryCreated = String(entry.createdAt || '').trim();
+            const activeIdx = activeSales.findIndex(s => normSaleCodeKey(s && s.code) === key);
+            if (activeIdx >= 0) {
+              const activeCreated = String(activeSales[activeIdx].createdAt || '').trim();
+              if (entryCreated && activeCreated && entryCreated !== activeCreated) {
+                // Venda ativa de outro registro com o mesmo protocolo
+                // (reuso legado): não apaga a ativa nem aposenta o número.
+                return;
+              }
+              activeSales.splice(activeIdx, 1);
+            }
+            const hid = String(entry.historyId || '').trim();
+            if (hid) purgedSet.add(hid);
+            const ident = getDeletedSaleIdentity(entry);
+            if (ident) purgedSet.add(ident);
+            addCodeVariants(purgedSet, c);
+            addCodeVariants(delSet, c);
+            matchedKeys.add(key);
+            purgedCount++;
+          });
+          db.localSales = JSON.stringify(activeSales);
 
           db.piremaxx_vendas_excluidas = JSON.stringify(remaining);
           db.purgedDeletedSaleHistoryIds = JSON.stringify(Array.from(purgedSet));
@@ -1825,6 +1929,7 @@ function handleRequest(req, res) {
       return;
     }
 
+
     // ---- Restore deleted sales from Histórico de Excluídos (STRICTLY MASTER ONLY) ----
     if (requested === '/api/deleted-sales/restore') {
       if (req.method !== 'POST') { sendJson(res, 405, { ok: false, error: 'Method not allowed' }); return; }
@@ -1832,7 +1937,7 @@ function handleRequest(req, res) {
         sendJson(res, 403, { ok: false, error: 'Apenas usuários com controle total (Master) podem restaurar vendas excluídas.' });
         return;
       }
-      readRequestBuffer(req, res, 2 * 1024 * 1024, buf => {
+      readRequestBuffer(req, res, 5 * 1024 * 1024, buf => {
         try {
           const payload = JSON.parse(buf.toString('utf8') || '{}');
           const idSet = new Set(
@@ -1840,7 +1945,19 @@ function handleRequest(req, res) {
               .map(x => String(x || '').trim())
               .filter(Boolean)
           );
-          if (!idSet.size) {
+          const codeSet = new Set(
+            (Array.isArray(payload.codes) ? payload.codes : [])
+              .map(x => String(x || '').trim())
+              .filter(Boolean)
+          );
+          (Array.isArray(payload.entries) ? payload.entries : []).forEach(e => {
+            if (!e || typeof e !== 'object' || !String(e.code || '').trim()) return;
+            codeSet.add(String(e.code).trim());
+            if (e.historyId) idSet.add(String(e.historyId).trim());
+            const ident = getDeletedSaleIdentity(e);
+            if (ident) idSet.add(ident);
+          });
+          if (!idSet.size && !codeSet.size) {
             sendJson(res, 400, { ok: false, error: 'Selecione ao menos um registro do histórico para restaurar.' });
             return;
           }
@@ -1859,14 +1976,23 @@ function handleRequest(req, res) {
             const n = Number(s && s.code);
             if (!Number.isNaN(n) && n > maxNum) maxNum = n;
           });
-          const salesMap = new Map(sales.map(s => [String(s && s.code || '').trim(), s]));
+          const salesMap = new Map(sales.map(s => [normSaleCodeKey(s && s.code), s]));
+          const histCountByKey = new Map();
+          history.forEach(item => {
+            if (!item || typeof item !== 'object') return;
+            const k = normSaleCodeKey(item.code);
+            histCountByKey.set(k, (histCountByKey.get(k) || 0) + 1);
+          });
+          const uniqueCodeSet = new Set(
+            Array.from(codeSet).filter(c => histCountByKey.get(normSaleCodeKey(c)) === 1)
+          );
           const restoredSales = [];
           const nowIso = new Date().toISOString();
 
           const remainingHistory = history.filter(item => {
             if (!item || typeof item !== 'object') return false;
             const hid = String(item.historyId || getDeletedSaleIdentity(item) || '').trim();
-            if (!historyEntryMatchesIds(item, idSet, null)) return true;
+            if (!historyEntryMatchesIds(item, idSet, uniqueCodeSet.size ? uniqueCodeSet : null)) return true;
 
             const copy = Object.assign({}, item);
             delete copy.historyId;
@@ -1875,8 +2001,8 @@ function handleRequest(req, res) {
             delete copy.deletedByLogin;
             delete copy.deletedById;
             const code = String(copy.code || '').trim();
-            if (salesMap.has(code)) {
-              const cur = salesMap.get(code);
+            if (salesMap.has(normSaleCodeKey(code))) {
+              const cur = salesMap.get(normSaleCodeKey(code));
               if (String(cur.createdAt || '') !== String(copy.createdAt || '')) {
                 // Venda cancelada mantém o número do protocolo: em caso
                 // de colisão legada, ela NÃO é renumerada nem restaurada;
@@ -1885,11 +2011,11 @@ function handleRequest(req, res) {
               }
             }
             copy.updatedAt = nowIso;
-            delSalesSet.delete(code);
+            saleCodeVariants(code).forEach(v => delSalesSet.delete(v));
             purgedSet.add(hid);
             const ident = getDeletedSaleIdentity(item);
             if (ident) purgedSet.add(ident);
-            salesMap.set(code, copy);
+            salesMap.set(normSaleCodeKey(code), copy);
             restoredSales.push(copy);
             return false;
           });
@@ -2298,19 +2424,20 @@ function handleRequest(req, res) {
                 return master || saleBelongsToUser(item, authSess.user);
               });
               const purgedSet = new Set(parseArr(db.purgedDeletedSaleHistoryIds).map(x => String(x || '').trim()).filter(Boolean));
+              const purgedNorm = new Set(Array.from(purgedSet).map(normHistoryIdKey));
               const filteredHist = incomingHist.filter(item => {
                 const hid = String(item.historyId || getDeletedSaleIdentity(item) || '').trim();
                 const ident = getDeletedSaleIdentity(item);
-                return !(purgedSet.has(hid) || (ident && purgedSet.has(ident)));
+                return !(purgedNorm.has(normHistoryIdKey(hid)) || (ident && purgedNorm.has(normHistoryIdKey(ident))));
               });
               if (filteredHist.length) {
                 const currentSales = parseArr(db.localSales);
-                const salesByCode = new Map(currentSales.map(s => [String(s && s.code || '').trim(), s]));
+                const salesByCode = new Map(currentSales.map(s => [normSaleCodeKey(s && s.code), s]));
                 let removedAnyActive = false;
                 filteredHist.forEach(item => {
                   const c = String(item.code || '').trim();
                   if (!c) return;
-                  const activeSale = salesByCode.get(c);
+                  const activeSale = salesByCode.get(normSaleCodeKey(c));
                   if (activeSale) {
                     if (!master && !saleBelongsToUser(activeSale, authSess.user)) return;
                     const activeCreated = String(activeSale.createdAt || '');
@@ -2320,17 +2447,21 @@ function handleRequest(req, res) {
                     // (mesmo createdAt). Histórico antigo de outra venda que
                     // reutilizou o protocolo não pode apagar a venda ativa,
                     // mesmo com relógio do aparelho divergente.
+                    // createdAt pode divergir entre aparelhos para a mesma
+                    // venda; o que separa reuso legado é a venda ativa ter
+                    // sido criada DEPOIS da exclusão registrada.
                     const sameSale =
                       (!itemCreated && !activeCreated) ||
                       (itemCreated && activeCreated && itemCreated === activeCreated) ||
-                      (activeCreated && String(item.historyId || '') === (c + '::' + activeCreated));
+                      (activeCreated && normHistoryIdKey(item.historyId || '') === normHistoryIdKey(c + '::' + activeCreated)) ||
+                      (activeCreated && delTs && delTs >= activeCreated);
                     if (sameSale && (!activeCreated || !delTs || delTs >= activeCreated)) {
-                      salesByCode.delete(c);
-                      existingServerDelSales.add(c);
+                      salesByCode.delete(normSaleCodeKey(c));
+                      addCodeVariants(existingServerDelSales, c);
                       removedAnyActive = true;
                     }
                   } else {
-                    existingServerDelSales.add(c);
+                    addCodeVariants(existingServerDelSales, c);
                   }
                 });
                 if (removedAnyActive) {
@@ -2400,7 +2531,7 @@ function handleRequest(req, res) {
                 const map = new Map();
                 existingSales.forEach(s => {
                   const c = String(s && s.code || '').trim();
-                  if (c && !existingServerDelSales.has(c)) map.set(c, s);
+                  if (c && !existingServerDelSales.has(c)) map.set(normSaleCodeKey(c), s);
                 });
                 let unblockedAnyDeleted = false;
                 incomingSales.forEach(rawSale => {
@@ -2427,7 +2558,7 @@ function handleRequest(req, res) {
                       // realocar o protocolo e trocar o dono da venda.
                       return;
                     }
-                    const existing = map.get(c);
+                    const existing = map.get(normSaleCodeKey(c));
                     if (existing && !saleBelongsToUser(existing, authSess.user)) {
                       // Vendedor não recebe vendas de outros vendedores: qualquer colisão de código aqui é nova venda do vendedor
                       let candidate = maxNum + 1;
@@ -2474,7 +2605,7 @@ function handleRequest(req, res) {
                     const pc = String(pid || '').split('::')[0].trim();
                     if (pc) { cancelledHistCodes.add(pc); const pn = Number(pc); if (!Number.isNaN(pn) && pn > 0) { cancelledHistCodes.add(String(pn)); cancelledHistCodes.add(String(pn).padStart(2, '0')); } }
                   });
-                  const existingBeforeCancelledCheck = map.get(c);
+                  const existingBeforeCancelledCheck = map.get(normSaleCodeKey(c));
                   const isExistingActiveSale = Boolean(
                     existingBeforeCancelledCheck &&
                     existingBeforeCancelledCheck.createdAt && s.createdAt &&
@@ -2483,8 +2614,9 @@ function handleRequest(req, res) {
                   if (!isExistingActiveSale && (cancelledHistCodes.has(c) || existingServerDelSales.has(c))) {
                     const saleCreated = String(s.createdAt || '');
                     const sameDeletedSale = saleCreated && deletedHistList.some(h =>
-                      String((h && h.code) || '').trim() === c &&
-                      String((h && h.createdAt) || '') === saleCreated
+                      normSaleCodeKey(h && h.code) === normSaleCodeKey(c) &&
+                      (String((h && h.createdAt) || '') === saleCreated ||
+                        (String((h && h.deletedAt) || '') && String(h.deletedAt) >= saleCreated))
                     );
                     if (sameDeletedSale || !saleCreated) {
                       // Mesma venda cancelada (ou sem data para provar que
@@ -2513,7 +2645,7 @@ function handleRequest(req, res) {
                     maxNum = Math.max(maxNum, candidate);
                   }
 
-                  const existing = map.get(c);
+                  const existing = map.get(normSaleCodeKey(c));
                   if (existing) {
                     const bothHaveCreated = Boolean(existing.createdAt && s.createdAt);
                     const isDistinctOfflineSale =
@@ -2540,19 +2672,19 @@ function handleRequest(req, res) {
                       const oldCode = c;
                       c = String(maxNum).padStart(2, '0');
                       s = Object.assign({}, s, { code: c, conflictReassignedFrom: oldCode, isPendingSync: false });
-                      map.set(c, s);
+                      map.set(normSaleCodeKey(c), s);
                     } else {
                       // É a MESMA venda (possivelmente editada): preserva a versão com updatedAt mais recente sem duplicar protocolo
                       const srvTs = String(existing.updatedAt || existing.createdAt || '');
                       const incTs = String(s.updatedAt || s.createdAt || '');
                       if (!srvTs || (incTs && incTs >= srvTs)) {
-                        map.set(c, Object.assign({}, existing, s, { code: c, isPendingSync: false }));
+                        map.set(normSaleCodeKey(c), Object.assign({}, existing, s, { code: c, isPendingSync: false }));
                       }
                     }
                     return;
                   }
 
-                  map.set(c, s);
+                  map.set(normSaleCodeKey(c), s);
                 });
                 if (unblockedAnyDeleted) {
                   const delJson = JSON.stringify(Array.from(existingServerDelSales));
