@@ -3019,6 +3019,18 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
     if (!sale || !histEntry) return false;
     const codeKey = normSaleCodeKey(sale.code);
     if (!codeKey || codeKey !== normSaleCodeKey(histEntry.code)) return false;
+    // Histórico "bare" (só código/deletedAt) não prova ser a mesma venda
+    // (exclusão real arquiva snapshot completo): não bloquear a ativa.
+    const histHasIdentity = Boolean(
+      String(histEntry.createdAt || '').trim() ||
+      String(histEntry.client || histEntry.cliente || '').trim() ||
+      String(histEntry.date || '').trim() ||
+      Number(histEntry.total) > 0 ||
+      String(histEntry.type || '').trim() ||
+      String(histEntry.vendor || histEntry.vendorLogin || '').trim() ||
+      (Array.isArray(histEntry.items) && histEntry.items.length)
+    );
+    if (!histHasIdentity) return false;
     const saleCreated = String(sale.createdAt || '').trim();
     const histCreated = String(histEntry.createdAt || '').trim();
     if (saleCreated && histCreated) return saleCreated === histCreated;
@@ -3629,7 +3641,19 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
                 updatedAny = true;
               }
               if (localNewOrEditedCount > 0 && serverVal !== finalStr) {
-                toPush['localSales'] = finalStr;
+                // Preserva isPendingSync no payload: o merge acima limpa a
+                // flag localmente, mas o servidor precisa saber que é venda
+                // nova/pendente deste aparelho (senão trata como legado e
+                // pode descartar por histórico antigo de mesmo protocolo).
+                const pendingKeys = new Set(
+                  locSales.filter(function(s) { return s && s.isPendingSync === true; })
+                    .map(function(s) { return normSaleCodeKey(s.code) + '::' + String(s.createdAt || s.client || ''); })
+                );
+                const pushSales = finalSales.map(function(s) {
+                  const key = normSaleCodeKey(s && s.code) + '::' + String((s && (s.createdAt || s.client)) || '');
+                  return pendingKeys.has(key) ? Object.assign({}, s, { isPendingSync: true }) : s;
+                });
+                toPush['localSales'] = JSON.stringify(pushSales);
               }
             } catch (e) {}
             return;

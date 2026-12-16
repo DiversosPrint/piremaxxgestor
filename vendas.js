@@ -234,6 +234,8 @@ function isSameSaleAsDeletedHistoryV(sale,histEntry){
   if(!sale||!histEntry)return false;
   const codeKey=normSaleCodeKeyV(sale.code);
   if(!codeKey||codeKey!==normSaleCodeKeyV(histEntry.code))return false;
+  const histHasIdentity=Boolean(String(histEntry.createdAt||'').trim()||String(histEntry.client||histEntry.cliente||'').trim()||String(histEntry.date||'').trim()||Number(histEntry.total)>0||String(histEntry.type||'').trim()||String(histEntry.vendor||histEntry.vendorLogin||'').trim()||(Array.isArray(histEntry.items)&&histEntry.items.length));
+  if(!histHasIdentity)return false;
   const saleCreated=String(sale.createdAt||'').trim();
   const histCreated=String(histEntry.createdAt||'').trim();
   if(saleCreated&&histCreated)return saleCreated===histCreated;
@@ -290,18 +292,23 @@ function generateNextProtocolCode(){
     ...JSON.parse(localStorage.getItem('deletedSaleCodes')||'[]'),
     ...JSON.parse(localStorage.getItem('deletedSalesCodes')||'[]')
   ].map(x=>String(x||'').trim()).filter(Boolean));
+  let purgedIds=[];try{purgedIds=JSON.parse(localStorage.getItem('purgedDeletedSaleHistoryIds')||'[]')}catch(e){purgedIds=[]}
+  const imported=(window.importedSales||[]);
   const totalReal=saved.length+(Array.isArray(hist)?hist.length:0);
   // Protocolo de venda cancelada/excluída nunca é reutilizado: o
-  // histórico e a lista de excluídos entram no cálculo do próximo número.
+  // histórico, excluídos, purgados e importadas entram no cálculo.
   const validNums=[
     ...sales.map(r=>Number(r[0])||0),
     ...saved.map(s=>Number(s.code)||0),
+    ...imported.map(s=>Number(s&&s.code)||0),
     ...(Array.isArray(hist)?hist.map(h=>Number(h&&h.code)||0):[]),
-    ...Array.from(delSet).map(c=>Number(c)||0)
+    ...Array.from(delSet).map(c=>Number(c)||0),
+    ...(Array.isArray(purgedIds)?purgedIds.map(x=>Number(String(x||'').split('::')[0])||0):[])
   ].filter(n=>n>0&&(n<500||totalReal>=40));
   let max=Math.max(0,...validNums);
+  const usedKeys=new Set(validNums.map(n=>String(n)));
   let cand=max+1,guard=0;
-  while(guard<10000&&(delSet.has(String(cand).padStart(2,'0'))||delSet.has(String(cand)))){cand++;guard++}
+  while(guard<10000&&(usedKeys.has(String(cand))||delSet.has(String(cand).padStart(2,'0'))||delSet.has(String(cand)))){cand++;guard++}
   return String(cand).padStart(2,'0');
 }
 function persistSaleToServerAtomically(saleObj,wasNew,attempt){
@@ -361,7 +368,15 @@ function persistSaleToServerAtomically(saleObj,wasNew,attempt){
       }
       try{
         const curList=JSON.parse(localStorage.getItem('localSales')||'[]');
-        const nextList=curList.filter(s=>String(s&&s.code||'').trim()!==origCode&&String(s&&s.code||'').trim()!==newCode);
+        const nextList=curList.filter(s=>{
+          const c=String(s&&s.code||'').trim();
+          if(c!==origCode&&c!==newCode)return true;
+          // Só remove a própria venda (mesma identidade); outra venda
+          // distinta com o mesmo protocolo neste aparelho é preservada.
+          const sameCreated=saleObj.createdAt&&s.createdAt&&String(s.createdAt)===String(saleObj.createdAt);
+          const sameClient=String(s.client||'').trim().toLowerCase()===String(saleObj.client||'').trim().toLowerCase();
+          return !(sameCreated||sameClient);
+        });
         nextList.unshift(srvSale);
         nextList.sort((a,b)=>(Number(b.code)||0)-(Number(a.code)||0));
         setLocal('localSales',JSON.stringify(nextList));
@@ -920,7 +935,11 @@ function showSale(forceNew){
           if(d && d.nextCode && isNewRecord){
             const srvNum=Number(d.nextCode);
             const curNum=Number(editingCode);
-            if(!isNaN(srvNum) && srvNum !== curNum){
+            // Servidor nunca REBAIXA o protocolo calculado neste aparelho:
+            // se ele conhece menos vendas que o PC (banco vazio/instância
+            // nova), aceitar o número menor gerava de novo o protocolo 01
+            // já existente localmente.
+            if(!isNaN(srvNum) && srvNum > curNum){
               editingCode=String(d.nextCode).padStart(2,'0');
               const inp=document.getElementById('saleProtocolInput');
               if(inp) inp.value=editingCode;
@@ -1024,8 +1043,28 @@ function saveSale(){
   localStorage.setItem('activeSalesTab',targetMode);
   const saved=JSON.parse(localStorage.getItem('localSales')||'[]');
   const wasEditing=!isNewRecord&&Boolean(editingCode);
-  const nextCode=editingCode||generateNextProtocolCode();
-  const previousSale=saved.find(s=>String(s.code)===String(nextCode))||(window.importedSales||[]).find(s=>String(s.code)===String(nextCode))||null;
+  let nextCode=editingCode||generateNextProtocolCode();
+  if(!wasEditing){
+    // Venda nova nunca nasce com protocolo já existente neste aparelho
+    // (ativa, importada, histórico ou excluído), mesmo se o formulário
+    // abriu com número antigo/rebaixado.
+    let histGuard=[];try{histGuard=JSON.parse(localStorage.getItem('piremaxx_vendas_excluidas')||'[]')}catch(e){histGuard=[]}
+    const usedGuard=new Set([
+      ...saved.map(s=>normSaleCodeKeyV(s&&s.code)),
+      ...(window.importedSales||[]).map(s=>normSaleCodeKeyV(s&&s.code)),
+      ...(Array.isArray(histGuard)?histGuard.map(h=>normSaleCodeKeyV(h&&h.code)):[]),
+      ...JSON.parse(localStorage.getItem('deletedSaleCodes')||'[]').map(c=>normSaleCodeKeyV(c)),
+      ...JSON.parse(localStorage.getItem('deletedSalesCodes')||'[]').map(c=>normSaleCodeKeyV(c))
+    ].filter(Boolean));
+    if(usedGuard.has(normSaleCodeKeyV(nextCode))){
+      nextCode=generateNextProtocolCode();
+      let guardN=Number(nextCode)||0,guardI=0;
+      while(guardI<10000&&usedGuard.has(String(guardN))){guardN++;guardI++}
+      nextCode=String(guardN).padStart(2,'0');
+      editingCode=nextCode;
+    }
+  }
+  const previousSale=wasEditing?(saved.find(s=>String(s.code)===String(nextCode))||(window.importedSales||[]).find(s=>String(s.code)===String(nextCode))||null):null;
   const curSess=getSalesSession();
   if(wasEditing&&previousSale&&!saleBelongsToCurrentUser(previousSale,curSess)){
     appMessage('Acesso negado: você só pode alterar vendas realizadas pelo seu próprio usuário.');
@@ -1083,7 +1122,7 @@ function saveSale(){
     parts:partsData,
     financial:financialData,
     source:'userOverride',
-    createdAt:previousSale?.createdAt||new Date().toISOString(),
+    createdAt:(wasEditing&&previousSale?.createdAt)||new Date().toISOString(),
     updatedAt:new Date().toISOString(),
     isPendingSync:true
   };
@@ -1106,7 +1145,7 @@ function saveSale(){
   // Item 8: Sincroniza vínculo financeiro em Contas a Receber
   syncReceivablesForSale(sale);
 
-  const oldIndex=saved.findIndex(s=>String(s.code)===String(nextCode));
+  const oldIndex=wasEditing?saved.findIndex(s=>String(s.code)===String(nextCode)):-1;
   if(oldIndex>=0)saved[oldIndex]=sale;else saved.unshift(sale);
   if(typeof window.piremaxxSetLocalStorageOnly==='function'){
     window.piremaxxSetLocalStorageOnly('localSales',JSON.stringify(saved));
@@ -1115,7 +1154,7 @@ function saveSale(){
   }
   persistSaleToServerAtomically(sale,!wasEditing);
   const formattedRow=[String(sale.code),sale.client,sale.vendor,sale.date.split('-').reverse().join('/'),sale.type,money(sale.total)];
-  const rowIndex=sales.findIndex(r=>String(r[0])===String(nextCode));
+  const rowIndex=wasEditing?sales.findIndex(r=>String(r[0])===String(nextCode)):-1;
   if(rowIndex>=0)sales[rowIndex]=formattedRow;else sales.unshift(formattedRow);
   editingCode=String(sale.code);
   isNewRecord=false;

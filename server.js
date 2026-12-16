@@ -6,7 +6,7 @@ const crypto = require('crypto');
 
 const root = __dirname;
 const port = Number(process.env.PORT || 3000);
-const ASSET_VERSION = '75';
+const ASSET_VERSION = '76';
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -793,6 +793,21 @@ function isSameSaleAsDeletedHistory(sale, histEntry) {
   if (!sale || !histEntry) return false;
   const codeKey = normSaleCodeKey(sale.code);
   if (!codeKey || codeKey !== normSaleCodeKey(histEntry.code)) return false;
+  // Registro de histórico "bare" (só código/deletedAt, sem nenhum campo
+  // de identidade da venda) não prova ser a mesma venda: o fluxo real de
+  // exclusão sempre arquiva o snapshot completo. Tratar bare como mesma
+  // venda impedia a ativa legada distinta de subir do aparelho (sync
+  // retornava 200 e descartava a venda em silêncio).
+  const histHasIdentity = Boolean(
+    String(histEntry.createdAt || '').trim() ||
+    String(histEntry.client || histEntry.cliente || '').trim() ||
+    String(histEntry.date || '').trim() ||
+    Number(histEntry.total) > 0 ||
+    String(histEntry.type || '').trim() ||
+    String(histEntry.vendor || histEntry.vendorLogin || '').trim() ||
+    (Array.isArray(histEntry.items) && histEntry.items.length)
+  );
+  if (!histHasIdentity) return false;
   const saleCreated = String(sale.createdAt || '').trim();
   const histCreated = String(histEntry.createdAt || '').trim();
   if (saleCreated && histCreated) return saleCreated === histCreated;
@@ -963,6 +978,12 @@ function sanitizeServerDeletedSales(db) {
   let realMax = 0;
   [...activeSales, ...deletedHist].forEach(s => {
     const n = Number(s && s.code);
+    if (!Number.isNaN(n) && n > realMax) realMax = n;
+  });
+  // Protocolos purgados continuam aposentados: contam para o teto, senão
+  // o sanitize rebaixava lastProtocolCode e o número voltava a ser gerado.
+  parseArr(db.purgedDeletedSaleHistoryIds).forEach(pid => {
+    const n = Number(String(pid || '').split('::')[0].trim());
     if (!Number.isNaN(n) && n > realMax) realMax = n;
   });
   const lastProto = Number.parseInt(String(db.lastProtocolCode || '0'), 10) || 0;
@@ -1453,7 +1474,20 @@ function handleRequest(req, res) {
         const { set: delSalesSet } = sanitizeServerDeletedSales(db);
         const sales = parseArr(db.localSales);
         const deletedHist = parseArr(db.piremaxx_vendas_excluidas);
-        const activeCodesSet = new Set(sales.map(s => String(s && s.code || '').trim()).filter(Boolean));
+        const purgedIds = parseArr(db.purgedDeletedSaleHistoryIds);
+        const usedCodeKeys = new Set();
+        [...sales, ...deletedHist].forEach(s => {
+          const k = normSaleCodeKey(s && s.code);
+          if (k) usedCodeKeys.add(k);
+        });
+        purgedIds.forEach(pid => {
+          const k = normSaleCodeKey(String(pid || '').split('::')[0]);
+          if (k) usedCodeKeys.add(k);
+        });
+        delSalesSet.forEach(c => {
+          const k = normSaleCodeKey(c);
+          if (k) usedCodeKeys.add(k);
+        });
 
         let max = 0;
         [...sales, ...deletedHist].forEach(s => {
@@ -1462,26 +1496,32 @@ function handleRequest(req, res) {
             max = num;
           }
         });
+        purgedIds.forEach(pid => {
+          const num = Number(String(pid || '').split('::')[0].trim());
+          if (!Number.isNaN(num) && num > max && num < 500) max = num;
+        });
+        delSalesSet.forEach(c => {
+          const num = Number(c);
+          if (!Number.isNaN(num) && num > max && num < 500) max = num;
+        });
+        // lastProtocolCode é piso permanente, mesmo sem vendas/histórico
+        // no servidor (ex.: tudo purgado): ignorá-lo quando sales estava
+        // vazio fazia o próximo protocolo voltar para 01.
         const lastSaved = Number.parseInt(String(db.lastProtocolCode || '0'), 10) || 0;
-        if (sales.length > 0 && lastSaved > max && lastSaved <= max + 10) {
+        if (lastSaved > max && lastSaved <= max + 10) {
+          max = lastSaved;
+        } else if (lastSaved > max && max === 0 && lastSaved < 500) {
           max = lastSaved;
         }
         let candidate = max + 1;
         let guard = 0;
-        while (
-          guard < 10000 &&
-          (
-            activeCodesSet.has(String(candidate).padStart(2, '0')) ||
-            activeCodesSet.has(String(candidate)) ||
-            delSalesSet.has(String(candidate).padStart(2, '0')) ||
-            delSalesSet.has(String(candidate))
-          )
-        ) {
+        while (guard < 10000 && usedCodeKeys.has(String(candidate))) {
           candidate++;
           guard++;
         }
         const nextCode = String(candidate).padStart(2, '0');
-        db.lastProtocolCode = nextCode;
+        // Nunca rebaixar o piso gravado.
+        if (candidate > lastSaved) db.lastProtocolCode = nextCode;
         writeServerDB(db);
         sendJson(res, 200, { ok: true, nextCode, maxCode: candidate - 1 });
       } catch (err) {
@@ -1577,6 +1617,18 @@ function handleRequest(req, res) {
             code = String(candidate).padStart(2, '0');
             maxNum = Math.max(maxNum, candidate);
           }
+          // Venda NOVA com protocolo já ativo: só é a mesma venda se for
+          // retry idêntico (mesmo createdAt, cliente, total e vendedor).
+          // createdAt herdado da venda antiga pelo front fazia a nova
+          // sobrescrever a ativa existente com o mesmo número.
+          const isExactRetryOfExisting = Boolean(
+            existing && sale.createdAt && existing.createdAt &&
+            String(existing.createdAt) === String(sale.createdAt) &&
+            normSaleIdentityText(existing.client) === normSaleIdentityText(sale.client) &&
+            Math.abs((Number(existing.total) || 0) - (Number(sale.total) || 0)) <= 0.005 &&
+            normSaleIdentityText(existing.vendor) === normSaleIdentityText(sale.vendor)
+          );
+          const isNewCollisionWithExisting = Boolean(isNew && existing && !isExactRetryOfExisting);
           if (!master) {
             if (!isNew && existing && !saleBelongsToUser(existing, authSess.user)) {
               sendJson(res, 403, { ok: false, error: 'Você só pode alterar vendas/orçamentos do seu próprio usuário.' });
@@ -1602,10 +1654,7 @@ function handleRequest(req, res) {
               code = String(candidate).padStart(2, '0');
               sale.conflictReassignedFrom = oldCode;
               maxNum = Math.max(maxNum, candidate);
-            } else if (
-              isNew && existing && existing.createdAt && sale.createdAt &&
-              String(existing.createdAt) !== String(sale.createdAt)
-            ) {
+            } else if (isNewCollisionWithExisting) {
               // Nova venda com protocolo já usado por venda própria antiga
               // (lista local desatualizada): realoca em vez de sobrescrever.
               let candidate = maxNum + 1;
@@ -1630,7 +1679,7 @@ function handleRequest(req, res) {
             sale.vendor = authSess.user.nome || sale.vendor || '';
             sale.vendorLogin = String(authSess.user.login || '').toLowerCase();
             sale.vendorId = authSess.user.id;
-          } else if (isNew && existing && existing.createdAt && sale.createdAt && String(existing.createdAt) !== String(sale.createdAt)) {
+          } else if (isNewCollisionWithExisting) {
             let candidate = maxNum + 1;
             let guard = 0;
             while (
@@ -1675,7 +1724,8 @@ function handleRequest(req, res) {
           const delJson = JSON.stringify(Array.from(delSet));
           db.deletedSaleCodes = delJson;
           db.deletedSalesCodes = delJson;
-          if (maxNum > 0 && maxNum < 500) {
+          if (maxNum > 0 && maxNum < 500 &&
+              maxNum > (Number.parseInt(String(db.lastProtocolCode || '0'), 10) || 0)) {
             db.lastProtocolCode = String(maxNum).padStart(2, '0');
           }
           writeServerDB(db);
