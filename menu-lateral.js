@@ -3386,7 +3386,11 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
                 if (!it || typeof it !== 'object') return '';
                 const code = String(it.code || '').trim();
                 const created = String(it.createdAt || '').trim();
-                return String(it.historyId || (created ? (code + '::' + created) : code)).trim();
+                // Deduplica pela identidade da venda, não pelo historyId:
+                // o mesmo registro pode ter historyIds diferentes neste
+                // aparelho e no servidor (legado sem createdAt) e aparecia
+                // duplicado; purgar um deixava o outro na tela.
+                return created ? (code + '::' + created) : code;
               };
               const addEntry = function(it, fromServer) {
                 if (!it || typeof it !== 'object') return;
@@ -3394,7 +3398,8 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
                 const key = getKey(it);
                 const code = String(it.code || '').trim();
                 const ident = it.createdAt ? (code + '::' + String(it.createdAt).trim()) : code;
-                if (!key || purgedSet.has(key) || (ident && purgedSet.has(ident))) return;
+                const hid = String(it.historyId || '').trim();
+                if (!key || purgedSet.has(key) || (ident && purgedSet.has(ident)) || (hid && purgedSet.has(hid))) return;
                 if (fromServer || !histMap.has(key)) histMap.set(key, it);
               };
               (Array.isArray(srvHist) ? srvHist : []).forEach(function(it) { addEntry(it, true); });

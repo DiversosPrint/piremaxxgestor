@@ -6,7 +6,7 @@ const crypto = require('crypto');
 
 const root = __dirname;
 const port = Number(process.env.PORT || 3000);
-const ASSET_VERSION = '69';
+const ASSET_VERSION = '70';
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -733,6 +733,32 @@ function getDeletedSaleIdentity(entry) {
   return created ? `${code}::${created}` : code;
 }
 
+// Um registro do histórico pode ser referenciado por ids diferentes
+// conforme o aparelho/versão que o criou: historyId gravado, identidade
+// "codigo::createdAt" ou, em vendas legadas sem createdAt, o front gera
+// "codigo::timestampDaExclusao" enquanto o servidor normaliza para só o
+// código. Sem aceitar essas variantes, o purge/restaurar não encontra o
+// registro (purgedCount 0) e ele "não exclui". Com createdAt presente,
+// exige a identidade exata para nunca atingir outra venda de mesmo código.
+function historyEntryMatchesIds(item, idSet, codeSet) {
+  if (!item || typeof item !== 'object') return false;
+  const code = String(item.code || '').trim();
+  if (!code) return false;
+  if (codeSet && codeSet.has(code)) return true;
+  if (!idSet || !idSet.size) return false;
+  const hid = String(item.historyId || '').trim();
+  const ident = getDeletedSaleIdentity(item);
+  if (hid && idSet.has(hid)) return true;
+  if (ident && idSet.has(ident)) return true;
+  if (idSet.has(code)) return true;
+  if (!String(item.createdAt || '').trim()) {
+    for (const id of idSet) {
+      if (id.startsWith(code + '::')) return true;
+    }
+  }
+  return false;
+}
+
 function archiveSalesIntoHistory(db, salesToArchive, actorUser) {
   if (!Array.isArray(salesToArchive) || !salesToArchive.length) return [];
   const history = parseArr(db.piremaxx_vendas_excluidas);
@@ -1421,7 +1447,11 @@ function handleRequest(req, res) {
             String((h && h.code) || '').trim() === code &&
             sale.createdAt && String((h && h.createdAt) || '') === String(sale.createdAt)
           );
-          if (isNew && !existing && (cancelledCodes.has(code) || delSet.has(code))) {
+          // Vale mesmo sem isNewRecord: se não há venda ativa com esse
+          // código, não é edição de venda existente — é venda nova (ou a
+          // própria cancelada sincronizando tarde) e o número de uma
+          // cancelada/purgada não pode ser reutilizado.
+          if (!existing && (cancelledCodes.has(code) || delSet.has(code))) {
             if (sameCancelledSale) {
               // É a própria venda cancelada sincronizando tarde: ela
               // continua cancelada, com o número dela, e não volta
@@ -1750,16 +1780,31 @@ function handleRequest(req, res) {
 
           const history = parseArr(db.piremaxx_vendas_excluidas);
           const purgedSet = new Set(parseArr(db.purgedDeletedSaleHistoryIds).map(x => String(x || '').trim()).filter(Boolean));
+          // Protocolo de venda excluída nunca é reutilizado, nem após a
+          // exclusão definitiva do histórico: o código permanece em
+          // deletedSaleCodes (e a identidade em purgedDeletedSaleHistoryIds).
+          const delSet = new Set([
+            ...parseArr(db.deletedSaleCodes),
+            ...parseArr(db.deletedSalesCodes)
+          ].map(x => String(x || '').trim()).filter(Boolean));
           let purgedCount = 0;
           const remaining = history.filter(item => {
             if (!item || typeof item !== 'object') return false;
-            const hid = String(item.historyId || getDeletedSaleIdentity(item) || '').trim();
-            const c = String(item.code || '').trim();
-            const match = (hid && idSet.has(hid)) || (!idSet.size && c && codeSet.has(c));
-            if (match) {
+            if (historyEntryMatchesIds(item, idSet, idSet.size ? null : codeSet)) {
+              const hid = String(item.historyId || '').trim();
               if (hid) purgedSet.add(hid);
               const ident = getDeletedSaleIdentity(item);
               if (ident) purgedSet.add(ident);
+              const c = String(item.code || '').trim();
+              if (c) {
+                purgedSet.add(c);
+                delSet.add(c);
+                const n = Number(c);
+                if (!Number.isNaN(n) && n > 0) {
+                  delSet.add(String(n));
+                  delSet.add(String(n).padStart(2, '0'));
+                }
+              }
               purgedCount++;
               return false;
             }
@@ -1768,8 +1813,11 @@ function handleRequest(req, res) {
 
           db.piremaxx_vendas_excluidas = JSON.stringify(remaining);
           db.purgedDeletedSaleHistoryIds = JSON.stringify(Array.from(purgedSet));
+          const delJson = JSON.stringify(Array.from(delSet));
+          db.deletedSaleCodes = delJson;
+          db.deletedSalesCodes = delJson;
           writeServerDB(db);
-          sendJson(res, 200, { ok: true, purgedCount, history: remaining });
+          sendJson(res, 200, { ok: true, purgedCount, history: remaining, deletedSaleCodes: Array.from(delSet) });
         } catch (err) {
           sendJson(res, 500, { ok: false, error: String(err.message || err) });
         }
@@ -1818,7 +1866,7 @@ function handleRequest(req, res) {
           const remainingHistory = history.filter(item => {
             if (!item || typeof item !== 'object') return false;
             const hid = String(item.historyId || getDeletedSaleIdentity(item) || '').trim();
-            if (!hid || !idSet.has(hid)) return true;
+            if (!historyEntryMatchesIds(item, idSet, null)) return true;
 
             const copy = Object.assign({}, item);
             delete copy.historyId;

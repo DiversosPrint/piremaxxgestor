@@ -2762,18 +2762,35 @@ document.addEventListener('DOMContentLoaded',function(){const input=document.get
           }).then(function(ok){
             if(!ok)return;
             const idSet=new Set(checked);
-            const removeLocal=function(nextHistory){
+            // Envia também a identidade "codigo::createdAt" (ou só o código
+            // em registro legado sem createdAt): o historyId local pode
+            // divergir do gravado no servidor e o purge não encontrava o
+            // registro, retornando sucesso sem remover nada.
+            const sendIds=new Set(checked);
+            (window.currentDeletedSalesHistory||[]).forEach(function(it){
+              if(!idSet.has(getHistoryIdOf(it)))return;
+              const c=String(it.code||'').trim();
+              if(!c)return;
+              sendIds.add(it.createdAt?(c+'::'+String(it.createdAt).trim()):c);
+            });
+            const removeLocal=function(nextHistory,resp){
               const setLocal=typeof window.piremaxxSetLocalStorageOnly==='function'?window.piremaxxSetLocalStorageOnly:function(k,v){localStorage.setItem(k,v)};
               setLocal('piremaxx_vendas_excluidas',JSON.stringify(nextHistory));
+              if(resp&&Array.isArray(resp.deletedSaleCodes)){
+                const delStr=JSON.stringify(resp.deletedSaleCodes);
+                setLocal('deletedSaleCodes',delStr);
+                setLocal('deletedSalesCodes',delStr);
+              }
               renderTableRows();
-              appMessage(checked.length+' registro(s) removido(s) definitivamente do histórico.');
+              const removed=resp&&typeof resp.purgedCount==='number'?resp.purgedCount:checked.length;
+              appMessage(removed+' registro(s) removido(s) definitivamente do histórico.');
             };
             if(location.protocol!=='file:'){
               fetch('/api/deleted-sales/purge',{
                 method:'POST',
                 headers:{'Content-Type':'application/json'},
                 credentials:'same-origin',
-                body:JSON.stringify({historyIds:checked})
+                body:JSON.stringify({historyIds:Array.from(sendIds)})
               })
                 .then(function(r){return r.json()})
                 .then(function(resp){
@@ -2781,7 +2798,11 @@ document.addEventListener('DOMContentLoaded',function(){const input=document.get
                     appMessage((resp&&resp.error)||'Não foi possível excluir do histórico.');
                     return;
                   }
-                  removeLocal(Array.isArray(resp.history)?resp.history:[]);
+                  if(!resp.purgedCount){
+                    appMessage('Nenhum registro foi excluído: o servidor não localizou o(s) registro(s) selecionado(s) no histórico. Atualize a página e tente novamente.');
+                    return;
+                  }
+                  removeLocal(Array.isArray(resp.history)?resp.history:[],resp);
                 })
                 .catch(function(){
                   appMessage('Falha de conexão com o servidor ao tentar excluir do histórico.');
