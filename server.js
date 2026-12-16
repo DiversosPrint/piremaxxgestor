@@ -6,7 +6,7 @@ const crypto = require('crypto');
 
 const root = __dirname;
 const port = Number(process.env.PORT || 3000);
-const ASSET_VERSION = '65';
+const ASSET_VERSION = '66';
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -244,19 +244,102 @@ function saleBelongsToUser(sale, user) {
   return false;
 }
 
+const revokedTokens = new Set();
+let cachedAuthSecret = '';
+
+function getOrCreateAuthSecret(dbOpt) {
+  if (process.env.AUTH_SECRET) return String(process.env.AUTH_SECRET);
+  if (cachedAuthSecret) return cachedAuthSecret;
+  try {
+    const db = dbOpt || readServerDB();
+    if (db && typeof db.__authSecret === 'string' && db.__authSecret.length >= 32) {
+      cachedAuthSecret = db.__authSecret;
+      return cachedAuthSecret;
+    }
+    const generated = crypto.randomBytes(32).toString('hex');
+    cachedAuthSecret = generated;
+    if (db && typeof db === 'object') {
+      db.__authSecret = generated;
+      try { writeServerDB(db); } catch (e) {}
+    }
+    return cachedAuthSecret;
+  } catch (e) {
+    if (!cachedAuthSecret) cachedAuthSecret = crypto.randomBytes(32).toString('hex');
+    return cachedAuthSecret;
+  }
+}
+
+function issueSignedSessionToken(user, remember, expiresAt, dbOpt) {
+  const secret = getOrCreateAuthSecret(dbOpt);
+  const uid = String(user && user.id != null ? user.id : '');
+  const ulogin = Buffer.from(String((user && user.login) || '').toLowerCase(), 'utf8').toString('base64url');
+  const rem = remember ? '1' : '0';
+  const exp = String(expiresAt);
+  const payload = `v1.${uid}.${ulogin}.${rem}.${exp}`;
+  const sig = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function verifySignedSessionToken(token, db) {
+  if (!token || typeof token !== 'string' || !token.startsWith('v1.')) return null;
+  const parts = token.split('.');
+  if (parts.length !== 6) return null;
+  const payload = parts.slice(0, 5).join('.');
+  const sig = parts[5];
+  const secret = getOrCreateAuthSecret(db);
+  const expectedSig = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
+  if (!timingSafeEqualStr(sig, expectedSig)) return null;
+  const expiresAt = Number(parts[4]) || 0;
+  if (!expiresAt || Date.now() > expiresAt) return null;
+  const uid = parts[1];
+  let ulogin = '';
+  try { ulogin = Buffer.from(parts[2], 'base64url').toString('utf8'); } catch (e) { return null; }
+  return {
+    uid: uid !== '' ? Number(uid) : null,
+    login: ulogin,
+    remember: parts[3] === '1',
+    expiresAt
+  };
+}
+
 function getAuthSession(req) {
   const cookies = parseCookies(req);
   const token = cookies[SESSION_COOKIE];
-  if (!token) return null;
-  const entry = sessions.get(token);
-  if (!entry) return null;
-  if (Date.now() > entry.expiresAt) {
+  if (!token || revokedTokens.has(token)) return null;
+
+  let entry = sessions.get(token) || null;
+  if (entry && Date.now() > entry.expiresAt) {
     sessions.delete(token);
-    return null;
+    entry = null;
   }
+
   try {
     const db = readServerDB();
     const users = getUsersListFromDB(db);
+    if (!entry) {
+      const verified = verifySignedSessionToken(token, db);
+      if (!verified) return null;
+      const matched = users.find(u =>
+        (verified.uid != null && !Number.isNaN(verified.uid) && Number(u.id) === Number(verified.uid)) ||
+        normRoleText(u && u.login) === normRoleText(verified.login)
+      );
+      if (!matched || matched.ativo === false) return null;
+      const safeUser = sanitizeUser(matched);
+      try {
+        const avMap = JSON.parse(db.piremaxx_avatares || '{}');
+        const av = avMap && avMap[String(matched.login || '').toLowerCase()];
+        if (av) safeUser.avatar = av;
+      } catch (e) {}
+      entry = {
+        token,
+        user: safeUser,
+        remember: verified.remember,
+        expiresAt: verified.expiresAt
+      };
+      sessions.set(token, entry);
+      return entry;
+    }
+
     const fresh = users.find(u =>
       (entry.user && entry.user.id != null && Number(u.id) === Number(entry.user.id)) ||
       normRoleText(u && u.login) === normRoleText(entry.user && entry.user.login)
@@ -659,13 +742,14 @@ const server = http.createServer((req, res) => {
         const safeUser = sanitizeUser(matched);
         safeUser.avatar = avatarUrl;
 
-        const token = crypto.randomBytes(32).toString('hex');
         const ttl = remember ? SESSION_TTL_REMEMBER_MS : SESSION_TTL_DEFAULT_MS;
+        const expiresAt = Date.now() + ttl;
+        const token = issueSignedSessionToken(safeUser, remember, expiresAt, db);
         sessions.set(token, {
           token,
           user: safeUser,
           remember,
-          expiresAt: Date.now() + ttl
+          expiresAt
         });
         setSessionCookie(req, res, token, remember);
 
@@ -685,7 +769,10 @@ const server = http.createServer((req, res) => {
     applyCors(req, res, 'POST, OPTIONS', 'Content-Type');
     if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
     const cookies = parseCookies(req);
-    if (cookies[SESSION_COOKIE]) sessions.delete(cookies[SESSION_COOKIE]);
+    if (cookies[SESSION_COOKIE]) {
+      revokedTokens.add(cookies[SESSION_COOKIE]);
+      sessions.delete(cookies[SESSION_COOKIE]);
+    }
     clearSessionCookie(req, res);
     sendJson(res, 200, { ok: true });
     return;
@@ -1026,22 +1113,168 @@ const server = http.createServer((req, res) => {
       try {
         const db = readServerDB({ strict: true });
         const sales = parseArr(db.localSales);
+        const deletedHist = parseArr(db.piremaxx_vendas_excluidas);
+        const delSalesSet = new Set([
+          ...parseArr(db.deletedSaleCodes),
+          ...parseArr(db.deletedSalesCodes)
+        ].map(x => String(x || '').trim()).filter(Boolean));
+        const activeCodesSet = new Set(sales.map(s => String(s && s.code || '').trim()).filter(Boolean));
+
         let max = 0;
-        sales.forEach(s => {
+        [...sales, ...deletedHist].forEach(s => {
           const num = Number(s && s.code);
           if (!Number.isNaN(num) && num > max) max = num;
         });
         const lastSaved = Number.parseInt(String(db.lastProtocolCode || '0'), 10) || 0;
-        if (sales.length > 0 && lastSaved > max && lastSaved <= max + 20) {
+        if (lastSaved > max && lastSaved <= max + 50) {
           max = lastSaved;
         }
-        const nextCode = String(max + 1).padStart(2, '0');
+        let candidate = max + 1;
+        let guard = 0;
+        while (
+          guard < 500 &&
+          (
+            activeCodesSet.has(String(candidate).padStart(2, '0')) ||
+            activeCodesSet.has(String(candidate)) ||
+            delSalesSet.has(String(candidate).padStart(2, '0')) ||
+            delSalesSet.has(String(candidate))
+          )
+        ) {
+          candidate++;
+          guard++;
+        }
+        const nextCode = String(candidate).padStart(2, '0');
         db.lastProtocolCode = nextCode;
         writeServerDB(db);
-        sendJson(res, 200, { ok: true, nextCode, maxCode: max });
+        sendJson(res, 200, { ok: true, nextCode, maxCode: candidate - 1 });
       } catch (err) {
         sendJson(res, 500, { ok: false, error: 'Erro ao reservar número de protocolo: ' + String(err.message || err) });
       }
+      return;
+    }
+
+    // ---- Atomic single sale/quote save (prevents deletedSaleCodes drop & multi-seller protocol collision) ----
+    if (requested === '/api/sales/save') {
+      if (req.method !== 'POST') { sendJson(res, 405, { ok: false, error: 'Method not allowed' }); return; }
+      readRequestBuffer(req, res, 5 * 1024 * 1024, buf => {
+        try {
+          const payload = JSON.parse(buf.toString('utf8') || '{}');
+          const rawSale = payload && payload.sale && typeof payload.sale === 'object' ? payload.sale : null;
+          if (!rawSale) {
+            sendJson(res, 400, { ok: false, error: 'Dados da venda/orçamento inválidos.' });
+            return;
+          }
+          const isNew = Boolean(payload.isNewRecord);
+          const master = isMasterUser(authSess.user);
+          const db = readServerDB({ strict: true });
+          const existingSales = parseArr(db.localSales);
+          const deletedHist = parseArr(db.piremaxx_vendas_excluidas);
+          const delSet = new Set([
+            ...parseArr(db.deletedSaleCodes),
+            ...parseArr(db.deletedSalesCodes)
+          ].map(x => String(x || '').trim()).filter(Boolean));
+
+          let maxNum = 0;
+          [...existingSales, ...deletedHist].forEach(s => {
+            const n = Number(s && s.code);
+            if (!Number.isNaN(n) && n > maxNum) maxNum = n;
+          });
+          const nRaw = Number(rawSale.code);
+          if (!Number.isNaN(nRaw) && nRaw > maxNum) maxNum = nRaw;
+
+          const salesMap = new Map();
+          existingSales.forEach(s => {
+            const c = String(s && s.code || '').trim();
+            if (c) salesMap.set(c, s);
+          });
+
+          const sale = Object.assign({}, rawSale);
+          let code = String(sale.code || '').trim();
+          if (!code) {
+            maxNum++;
+            code = String(maxNum).padStart(2, '0');
+          }
+
+          const existing = salesMap.get(code);
+          if (!master) {
+            if (!isNew && existing && !saleBelongsToUser(existing, authSess.user)) {
+              sendJson(res, 403, { ok: false, error: 'Você só pode alterar vendas/orçamentos do seu próprio usuário.' });
+              return;
+            }
+            if (existing && !saleBelongsToUser(existing, authSess.user)) {
+              // Protocolo já pertence a outro vendedor: realoca automaticamente para o próximo código livre
+              let candidate = maxNum + 1;
+              let guard = 0;
+              while (
+                guard < 500 &&
+                (
+                  salesMap.has(String(candidate).padStart(2, '0')) ||
+                  salesMap.has(String(candidate)) ||
+                  delSet.has(String(candidate).padStart(2, '0')) ||
+                  delSet.has(String(candidate))
+                )
+              ) {
+                candidate++;
+                guard++;
+              }
+              const oldCode = code;
+              code = String(candidate).padStart(2, '0');
+              sale.conflictReassignedFrom = oldCode;
+              maxNum = Math.max(maxNum, candidate);
+            }
+            sale.vendor = authSess.user.nome || sale.vendor || '';
+            sale.vendorLogin = String(authSess.user.login || '').toLowerCase();
+            sale.vendorId = authSess.user.id;
+          } else if (isNew && existing && existing.createdAt && sale.createdAt && String(existing.createdAt) !== String(sale.createdAt)) {
+            let candidate = maxNum + 1;
+            let guard = 0;
+            while (
+              guard < 500 &&
+              (
+                salesMap.has(String(candidate).padStart(2, '0')) ||
+                salesMap.has(String(candidate)) ||
+                delSet.has(String(candidate).padStart(2, '0')) ||
+                delSet.has(String(candidate))
+              )
+            ) {
+              candidate++;
+              guard++;
+            }
+            const oldCode = code;
+            code = String(candidate).padStart(2, '0');
+            sale.conflictReassignedFrom = oldCode;
+            maxNum = Math.max(maxNum, candidate);
+          }
+
+          const nowIso = new Date().toISOString();
+          sale.code = code;
+          sale.createdAt = (existing && !isNew && existing.createdAt) || sale.createdAt || nowIso;
+          sale.updatedAt = nowIso;
+          sale.isPendingSync = false;
+
+          // Remove o protocolo salvo de qualquer lista antiga de excluídos
+          delSet.delete(code);
+          const numericCode = Number(code);
+          if (!Number.isNaN(numericCode) && numericCode > 0) {
+            delSet.delete(String(numericCode));
+            delSet.delete(String(numericCode).padStart(2, '0'));
+          }
+
+          salesMap.set(code, sale);
+          const mergedSales = Array.from(salesMap.values()).sort((a, b) => (Number(b.code) || 0) - (Number(a.code) || 0));
+          db.localSales = JSON.stringify(mergedSales);
+          const delJson = JSON.stringify(Array.from(delSet));
+          db.deletedSaleCodes = delJson;
+          db.deletedSalesCodes = delJson;
+          if (maxNum > (Number.parseInt(String(db.lastProtocolCode || '0'), 10) || 0)) {
+            db.lastProtocolCode = String(maxNum).padStart(2, '0');
+          }
+          writeServerDB(db);
+          sendJson(res, 200, { ok: true, sale, deletedSaleCodes: Array.from(delSet) });
+        } catch (err) {
+          sendJson(res, 500, { ok: false, error: String(err.message || err) });
+        }
+      });
       return;
     }
 
@@ -1666,7 +1899,7 @@ const server = http.createServer((req, res) => {
 
           const responseObj = {};
           Object.entries(db).forEach(([k, v]) => {
-            if (excludeSet.has(k)) return;
+            if (k === '__authSecret' || excludeSet.has(k)) return;
             if (k === 'piremaxx_usuarios') {
               const sanitized = parseArr(v).map(sanitizeUser).filter(Boolean);
               responseObj[k] = JSON.stringify(sanitized);
@@ -1779,7 +2012,7 @@ const server = http.createServer((req, res) => {
 
             Object.entries(payload).forEach(([k, v]) => {
               if (typeof k !== 'string') return;
-              if (k === 'deletedSaleCodes' || k === 'deletedSalesCodes' || k === 'purgedDeletedSaleHistoryIds') {
+              if (k === '__authSecret' || k === 'deletedSaleCodes' || k === 'deletedSalesCodes' || k === 'purgedDeletedSaleHistoryIds') {
                 return;
               }
               if (k === 'piremaxx_vendas_excluidas') {
@@ -1842,14 +2075,24 @@ const server = http.createServer((req, res) => {
                   if (!master) {
                     const existing = map.get(c);
                     if (existing && !saleBelongsToUser(existing, authSess.user)) {
-                      const bothCreated = Boolean(existing.createdAt && s.createdAt);
-                      const isOfflineNewCollision = Boolean(s.isPendingSync) || (bothCreated && String(existing.createdAt) !== String(s.createdAt));
-                      if (!isOfflineNewCollision) {
-                        return;
+                      // Vendedor não recebe vendas de outros vendedores: qualquer colisão de código aqui é nova venda do vendedor
+                      let candidate = maxNum + 1;
+                      let guard = 0;
+                      while (
+                        guard < 500 &&
+                        (
+                          map.has(String(candidate).padStart(2, '0')) ||
+                          map.has(String(candidate)) ||
+                          existingServerDelSales.has(String(candidate).padStart(2, '0')) ||
+                          existingServerDelSales.has(String(candidate))
+                        )
+                      ) {
+                        candidate++;
+                        guard++;
                       }
-                      maxNum++;
                       const oldCode = c;
-                      c = String(maxNum).padStart(2, '0');
+                      c = String(candidate).padStart(2, '0');
+                      maxNum = Math.max(maxNum, candidate);
                       s.code = c;
                       s.conflictReassignedFrom = oldCode;
                       s.isPendingSync = false;
@@ -1859,14 +2102,20 @@ const server = http.createServer((req, res) => {
                     s.vendorId = authSess.user.id;
                   }
 
-                  // Impede que navegador desatualizado ressuscite venda já excluída
+                  // Impede que navegador desatualizado ressuscite venda já excluída,
+                  // mas permite nova venda legítima caso o código estivesse em deletedSaleCodes antigo sem histórico
                   if (existingServerDelSales.has(c)) {
                     const delTs = deletedAtByCode.get(c) || '';
                     const saleCreated = String(s.createdAt || '');
-                    if (!delTs || !saleCreated || saleCreated <= delTs) {
+                    if ((delTs && (!saleCreated || saleCreated <= delTs)) || (!delTs && !saleCreated)) {
                       return;
                     }
                     existingServerDelSales.delete(c);
+                    const nCode = Number(c);
+                    if (!Number.isNaN(nCode) && nCode > 0) {
+                      existingServerDelSales.delete(String(nCode));
+                      existingServerDelSales.delete(String(nCode).padStart(2, '0'));
+                    }
                     unblockedAnyDeleted = true;
                   }
 

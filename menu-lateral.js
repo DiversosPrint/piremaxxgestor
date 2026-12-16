@@ -3175,27 +3175,67 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
         let updatedAny = false;
         const toPush = {};
 
-        // 1. Consolida códigos de vendas excluídas entre navegador e servidor (união de conjuntos)
+        // 1. Consolida códigos de vendas excluídas entre navegador e servidor, sem bloquear vendas ativas no servidor ou recém-criadas
         try {
           const localDel = JSON.parse(origGetItem('deletedSaleCodes') || '[]');
           const srvDel1 = JSON.parse(serverDB['deletedSaleCodes'] || '[]');
           const srvDel2 = JSON.parse(serverDB['deletedSalesCodes'] || '[]');
-          const mergedDel = new Set([
-            ...(Array.isArray(localDel) ? localDel : []),
+          const srvDelSet = new Set([
             ...(Array.isArray(srvDel1) ? srvDel1 : []),
             ...(Array.isArray(srvDel2) ? srvDel2 : [])
           ].map(function(x) { return String(x || '').trim(); }).filter(Boolean));
-          if (mergedDel.size > 0) {
-            const mergedStr = JSON.stringify(Array.from(mergedDel));
-            if (origGetItem('deletedSaleCodes') !== mergedStr) {
-              origSetItem('deletedSaleCodes', mergedStr);
-              origSetItem('deletedSalesCodes', mergedStr);
-              updatedAny = true;
+          const mergedDel = new Set([
+            ...(Array.isArray(localDel) ? localDel : []),
+            ...Array.from(srvDelSet)
+          ].map(function(x) { return String(x || '').trim(); }).filter(Boolean));
+
+          // Se o servidor já possui a venda ativa e ela NÃO está em srvDelSet, desbloqueia localmente
+          try {
+            const srvSalesCheck = JSON.parse(serverDB['localSales'] || '[]');
+            if (Array.isArray(srvSalesCheck)) {
+              srvSalesCheck.forEach(function(s) {
+                const c = String((s && s.code) || '').trim();
+                if (c && !srvDelSet.has(c)) mergedDel.delete(c);
+              });
             }
-            if (serverDB['deletedSaleCodes'] !== mergedStr) {
-              toPush['deletedSaleCodes'] = mergedStr;
-              toPush['deletedSalesCodes'] = mergedStr;
+          } catch (e) {}
+
+          // Protege vendas recém-salvas neste navegador (últimos 2 min) contra lista antiga de excluídos
+          try {
+            const locSalesCheck = JSON.parse(origGetItem('localSales') || '[]');
+            const srvHistCheck = JSON.parse(serverDB['piremaxx_vendas_excluidas'] || '[]');
+            const delTsMap = new Map();
+            if (Array.isArray(srvHistCheck)) {
+              srvHistCheck.forEach(function(h) {
+                const c = String((h && h.code) || '').trim();
+                const dt = String((h && h.deletedAt) || '');
+                if (c && dt && (!delTsMap.has(c) || dt > delTsMap.get(c))) delTsMap.set(c, dt);
+              });
             }
+            if (Array.isArray(locSalesCheck)) {
+              const nowMs = Date.now();
+              locSalesCheck.forEach(function(s) {
+                const c = String((s && s.code) || '').trim();
+                if (!c || !mergedDel.has(c)) return;
+                const createdStr = String((s && s.createdAt) || '');
+                const createdMs = Date.parse(createdStr) || 0;
+                const delTs = delTsMap.get(c) || '';
+                if (createdMs && nowMs - createdMs < 120000 && (!delTs || createdStr > delTs)) {
+                  mergedDel.delete(c);
+                }
+              });
+            }
+          } catch (e) {}
+
+          const mergedStr = JSON.stringify(Array.from(mergedDel));
+          if (origGetItem('deletedSaleCodes') !== mergedStr) {
+            origSetItem('deletedSaleCodes', mergedStr);
+            origSetItem('deletedSalesCodes', mergedStr);
+            updatedAny = true;
+          }
+          if (mergedDel.size > 0 && serverDB['deletedSaleCodes'] !== mergedStr) {
+            toPush['deletedSaleCodes'] = mergedStr;
+            toPush['deletedSalesCodes'] = mergedStr;
           }
         } catch (e) {}
 

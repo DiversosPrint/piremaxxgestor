@@ -203,8 +203,68 @@ function triggerInsufficientStockWarning(availStock,forUsedMode){
 const money=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});const total=()=>items.reduce((s,x)=>s+(Number(x.price)||0)*(Number(x.qty)||0),0);
 function generateNextProtocolCode(){
   const saved=JSON.parse(localStorage.getItem('localSales')||'[]');
-  let max=Math.max(0,...sales.map(r=>Number(r[0])||0),...saved.map(s=>Number(s.code)||0));
-  return String(max+1).padStart(2,'0');
+  let hist=[];
+  try{hist=JSON.parse(localStorage.getItem('piremaxx_vendas_excluidas')||'[]')}catch(e){hist=[]}
+  const delSet=new Set([
+    ...JSON.parse(localStorage.getItem('deletedSaleCodes')||'[]'),
+    ...JSON.parse(localStorage.getItem('deletedSalesCodes')||'[]')
+  ].map(x=>String(x||'').trim()).filter(Boolean));
+  let max=Math.max(0,...sales.map(r=>Number(r[0])||0),...saved.map(s=>Number(s.code)||0),...(Array.isArray(hist)?hist.map(h=>Number(h&&h.code)||0):[]));
+  let cand=max+1,guard=0;
+  while(guard<500&&(delSet.has(String(cand).padStart(2,'0'))||delSet.has(String(cand)))){cand++;guard++}
+  return String(cand).padStart(2,'0');
+}
+function persistSaleToServerAtomically(saleObj,wasNew){
+  if(location.protocol==='file:'||!saleObj)return;
+  const origCode=String(saleObj.code||'').trim();
+  fetch('/api/sales/save',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    credentials:'same-origin',
+    body:JSON.stringify({sale:saleObj,isNewRecord:Boolean(wasNew)})
+  })
+    .then(function(r){return r.ok?r.json():null})
+    .then(function(resp){
+      if(!resp||!resp.ok||!resp.sale)return;
+      const srvSale=resp.sale;
+      const newCode=String(srvSale.code||'').trim();
+      const setLocal=typeof window.piremaxxSetLocalStorageOnly==='function'
+        ?window.piremaxxSetLocalStorageOnly
+        :function(k,v){try{localStorage.setItem(k,v)}catch(e){}};
+      if(Array.isArray(resp.deletedSaleCodes)){
+        const delStr=JSON.stringify(resp.deletedSaleCodes);
+        setLocal('deletedSaleCodes',delStr);
+        setLocal('deletedSalesCodes',delStr);
+      }
+      try{
+        const curList=JSON.parse(localStorage.getItem('localSales')||'[]');
+        const nextList=curList.filter(s=>String(s&&s.code||'').trim()!==origCode&&String(s&&s.code||'').trim()!==newCode);
+        nextList.unshift(srvSale);
+        nextList.sort((a,b)=>(Number(b.code)||0)-(Number(a.code)||0));
+        setLocal('localSales',JSON.stringify(nextList));
+      }catch(e){}
+      if(newCode&&newCode!==origCode){
+        // Caso o servidor tenha realocado o número de protocolo por colisão com outro vendedor
+        try{
+          const ledger=JSON.parse(localStorage.getItem('piremaxx_stock_ledger')||'{}');
+          if(ledger[origCode]&&!ledger[newCode]){
+            ledger[newCode]=ledger[origCode];
+            delete ledger[origCode];
+            setLocal('piremaxx_stock_ledger',JSON.stringify(ledger));
+          }
+        }catch(e){}
+        syncReceivablesForSale({code:origCode,type:'Excluído'});
+        syncReceivablesForSale(srvSale);
+        if(String(editingCode||'')===origCode){
+          editingCode=newCode;
+          const protoEl=document.getElementById('saleProtocolInput');
+          if(protoEl)protoEl.value=newCode;
+          if(typeof toggleFinance==='function')toggleFinance(true);
+        }
+        reloadSalesFromStorage();
+      }
+    })
+    .catch(function(){});
 }
 function adjustProductStockSingle(itemCode,itemName,deltaQty,isUsedPool){
   const delta=Number(deltaQty)||0;
@@ -679,13 +739,13 @@ function showSale(forceNew){
     isNewRecord=true;
     editingCode=generateNextProtocolCode();
     if(navigator.onLine && location.protocol!=='file:'){
-      fetch('/api/next-protocol', { cache: 'no-store' })
+      fetch('/api/next-protocol', { cache: 'no-store', credentials: 'same-origin' })
         .then(function(r){ return r.ok ? r.json() : null; })
         .then(function(d){
           if(d && d.nextCode && isNewRecord){
             const srvNum=Number(d.nextCode);
             const curNum=Number(editingCode);
-            if(!isNaN(srvNum) && srvNum > curNum){
+            if(!isNaN(srvNum) && srvNum !== curNum){
               editingCode=String(d.nextCode).padStart(2,'0');
               const inp=document.getElementById('saleProtocolInput');
               if(inp) inp.value=editingCode;
@@ -871,6 +931,7 @@ function saveSale(){
   const oldIndex=saved.findIndex(s=>String(s.code)===String(nextCode));
   if(oldIndex>=0)saved[oldIndex]=sale;else saved.unshift(sale);
   localStorage.setItem('localSales',JSON.stringify(saved));
+  persistSaleToServerAtomically(sale,!wasEditing);
   const formattedRow=[String(sale.code),sale.client,sale.vendor,sale.date.split('-').reverse().join('/'),sale.type,money(sale.total)];
   const rowIndex=sales.findIndex(r=>String(r[0])===String(nextCode));
   if(rowIndex>=0)sales[rowIndex]=formattedRow;else sales.unshift(formattedRow);
@@ -1011,7 +1072,7 @@ function editSelectedSale(){
 }
 document.addEventListener('DOMContentLoaded',function(){const b=document.querySelector('.list-tools button[title="Editar"]');if(b)b.onclick=editSelectedSale});
 function printSalesList(){const checked=[...document.querySelectorAll('.sale-select:checked')].map(c=>c.closest('tr')).filter(Boolean);const visible=[...document.querySelectorAll('#saleRows tr')].filter(r=>r.style.display!=='none'&&!r.hidden&&r.id!=='returnsEmptyRow');const selected=(checked.length?checked:visible).sort((a,b)=>Number(getRowSaleCode(b))-Number(getRowSaleCode(a)));if(!selected.length){appMessage('Nenhum registro encontrado para imprimir.');return}const rows=selected.map(r=>{const totalCell=r.children[7]||r.children[6];return '<tr><td>'+escapeReturnHtml(getRowSaleCode(r))+'</td><td>'+(r.children[2]?.textContent||'')+'</td><td>'+(r.children[3]?.textContent||'')+'</td><td>'+(r.children[4]?.textContent||'')+'</td><td>'+(r.children[5]?.textContent||'').replace('NÃO APROVADO','').trim()+'</td><td>'+(totalCell?.innerHTML||'')+'</td></tr>'}).join('');const w=window.open('','_blank','width=900,height=800');if(!w)return;w.document.write('<!doctype html><html><head><title>Gestão Piremaxx - Listagem</title><style>@page{size:A4;margin:0}body{font:12px Arial;color:#243746}h1{color:#1b2886;border-bottom:2px solid #1b2886;padding-bottom:10px;text-transform:uppercase;font-size:18px}table{width:100%;border-collapse:collapse}th{background:#1b2886;color:white;text-align:left}td,th{padding:8px;border-bottom:1px solid #ddd}.total{text-align:right;margin-top:16px;font-weight:bold;color:#1b2886}</style></head><body><h1>Relatório de Vendas e Orçamentos</h1><table><thead><tr><th>Protocolo</th><th>Cliente</th><th>Vendedor</th><th>Data</th><th>Tipo</th><th>Total / Qtd.</th></tr></thead><tbody>'+rows+'</tbody></table><div class="total">Quantidade de registros: '+selected.length+'</div><script>window.onload=function(){window.print()}<\/script></body></html>');w.document.close()}
-function cloneSelectedSale(){const checked=[...document.querySelectorAll('.sale-select:checked')].map(c=>c.closest('tr')).filter(Boolean);if(checked.length!==1){appMessage('Selecione um único registro para clonar.');return}const row=checked[0],code=getRowSaleCode(row);const saved=JSON.parse(localStorage.getItem('localSales')||'[]');const imported=(window.importedSales||[]).find(s=>String(s.code)===String(code));const base=saved.find(s=>String(s.code)===String(code))||imported;const curSess=getSalesSession();if(base&&!saleBelongsToCurrentUser(base,curSess)){appMessage('Você só pode clonar vendas do seu próprio usuário.');return}const rowTotal=Number(String(row.dataset?.rawMoney||row.children[7]?.textContent||row.children[6]?.textContent||'').replace(/[^0-9,-]/g,'').replace(/\./g,'').replace(',','.'))||0;const nextCode=generateNextProtocolCode();const type=(base?.type||(row.children[5]?.textContent||'').replace('NÃO APROVADO','').trim()||'Venda');const vendorInfo=resolveVendorIdentity(base?.vendor||row.children[3]?.textContent.trim(),base,curSess);const nowIso=new Date().toISOString();const cloned={code:nextCode,voucher:'',client:base?.client||row.children[2]?.textContent.trim()||'',vendor:vendorInfo.vendor,vendorLogin:vendorInfo.vendorLogin,vendorId:vendorInfo.vendorId,date:todayValue(),type,quoteStatus:type==='Orçamento'?'pending':'converted',status:type==='Orçamento'?'pending':'converted',notes:base?.notes||'',keywords:base?.keywords||'',total:Number(base?.total)||rowTotal,items:base?.items?JSON.parse(JSON.stringify(base.items)):[{name:'Item clonado #'+(code||''),type:'Produto',price:rowTotal,qty:1}],parts:base?.parts?JSON.parse(JSON.stringify(base.parts)):[{days:0,value:Number(base?.total)||rowTotal,date:todayValue(),method:'Dinheiro',status:'A receber',edited:true}],financial:base?.financial?JSON.parse(JSON.stringify(base.financial)):[],source:'local',createdAt:nowIso,updatedAt:nowIso};if(cloned.type==='Venda'||cloned.type==='Pneus usados'){syncStockForSale(cloned.code,cloned.items,cloned.type,null);syncReceivablesForSale(cloned)}saved.unshift(cloned);localStorage.setItem('localSales',JSON.stringify(saved));const formatted=[String(cloned.code),cloned.client,cloned.vendor,cloned.date.split('-').reverse().join('/'),cloned.type,money(cloned.total)];sales.unshift(formatted);const targetMode=type==='Orçamento'?'quotes':(type==='Pneus usados'?'used_tires':'sales');if(typeof window.setSalesPaginationMode==='function')window.setSalesPaginationMode(targetMode,true);filterSalesRows(targetMode);appMessage('Registro clonado com sucesso sob o protocolo #'+nextCode+'.')}
+function cloneSelectedSale(){const checked=[...document.querySelectorAll('.sale-select:checked')].map(c=>c.closest('tr')).filter(Boolean);if(checked.length!==1){appMessage('Selecione um único registro para clonar.');return}const row=checked[0],code=getRowSaleCode(row);const saved=JSON.parse(localStorage.getItem('localSales')||'[]');const imported=(window.importedSales||[]).find(s=>String(s.code)===String(code));const base=saved.find(s=>String(s.code)===String(code))||imported;const curSess=getSalesSession();if(base&&!saleBelongsToCurrentUser(base,curSess)){appMessage('Você só pode clonar vendas do seu próprio usuário.');return}const rowTotal=Number(String(row.dataset?.rawMoney||row.children[7]?.textContent||row.children[6]?.textContent||'').replace(/[^0-9,-]/g,'').replace(/\./g,'').replace(',','.'))||0;const nextCode=generateNextProtocolCode();const type=(base?.type||(row.children[5]?.textContent||'').replace('NÃO APROVADO','').trim()||'Venda');const vendorInfo=resolveVendorIdentity(base?.vendor||row.children[3]?.textContent.trim(),base,curSess);const nowIso=new Date().toISOString();const cloned={code:nextCode,voucher:'',client:base?.client||row.children[2]?.textContent.trim()||'',vendor:vendorInfo.vendor,vendorLogin:vendorInfo.vendorLogin,vendorId:vendorInfo.vendorId,date:todayValue(),type,quoteStatus:type==='Orçamento'?'pending':'converted',status:type==='Orçamento'?'pending':'converted',notes:base?.notes||'',keywords:base?.keywords||'',total:Number(base?.total)||rowTotal,items:base?.items?JSON.parse(JSON.stringify(base.items)):[{name:'Item clonado #'+(code||''),type:'Produto',price:rowTotal,qty:1}],parts:base?.parts?JSON.parse(JSON.stringify(base.parts)):[{days:0,value:Number(base?.total)||rowTotal,date:todayValue(),method:'Dinheiro',status:'A receber',edited:true}],financial:base?.financial?JSON.parse(JSON.stringify(base.financial)):[],source:'local',createdAt:nowIso,updatedAt:nowIso};if(cloned.type==='Venda'||cloned.type==='Pneus usados'){syncStockForSale(cloned.code,cloned.items,cloned.type,null);syncReceivablesForSale(cloned)}saved.unshift(cloned);localStorage.setItem('localSales',JSON.stringify(saved));persistSaleToServerAtomically(cloned,true);const formatted=[String(cloned.code),cloned.client,cloned.vendor,cloned.date.split('-').reverse().join('/'),cloned.type,money(cloned.total)];sales.unshift(formatted);const targetMode=type==='Orçamento'?'quotes':(type==='Pneus usados'?'used_tires':'sales');if(typeof window.setSalesPaginationMode==='function')window.setSalesPaginationMode(targetMode,true);filterSalesRows(targetMode);appMessage('Registro clonado com sucesso sob o protocolo #'+nextCode+'.')}
 function deleteSelectedSales(){
   const checked=[...document.querySelectorAll('.sale-select:checked')].map(c=>c.closest('tr')).filter(Boolean);
   if(!checked.length){appMessage('Selecione ao menos um registro para excluir.');return}
