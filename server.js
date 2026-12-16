@@ -3,6 +3,7 @@ const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const stateStore = require('./db');
 
 const root = __dirname;
 const port = Number(process.env.PORT || 3000);
@@ -29,6 +30,7 @@ const types = {
 const BLOCKED_STATIC_NAMES = new Set([
   'database.json',
   'server.js',
+  'db.js',
   'package.json',
   'package-lock.json',
   'pnpm-lock.yaml',
@@ -644,8 +646,130 @@ try {
 } catch (e) {}
 let lastGoodDB = null;
 
+// ---- Persistência no MySQL (quando DATABASE_URL está definida) ----
+// O estado inteiro (mesmo JSON do database.json) vive em memória e é
+// gravado na tabela piremaxx_state a cada escrita, de forma serializada.
+// Sem DATABASE_URL, nada muda: continua o database.json em arquivo.
+let memoryState = null;        // objeto do estado atual (modo MySQL)
+let pendingPersist = null;     // JSON aguardando gravação no MySQL
+let persistInFlight = false;
+let persistChain = Promise.resolve();
+let lastPersistErrorLogAt = 0;
+
+function logPersistError(err) {
+  const now = Date.now();
+  if (now - lastPersistErrorLogAt < 60000) return;
+  lastPersistErrorLogAt = now;
+  // Nunca logar a DATABASE_URL/credenciais, só a mensagem do erro.
+  console.error('Falha ao persistir estado no MySQL:', String((err && err.message) || err));
+}
+
+async function saveStateWithRetry(serialized) {
+  const delays = [0, 500, 1500, 4000];
+  let lastErr = null;
+  for (const delay of delays) {
+    if (delay) await new Promise(r => setTimeout(r, delay));
+    try {
+      await stateStore.saveState(serialized);
+      return true;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  logPersistError(lastErr);
+  // Não perde a escrita: tenta de novo mais tarde com o estado mais recente.
+  const retryTimer = setTimeout(() => {
+    if (memoryState) schedulePersistToMysql(JSON.stringify(memoryState, null, 2));
+  }, 30000);
+  if (retryTimer.unref) retryTimer.unref();
+  return false;
+}
+
+function schedulePersistToMysql(serialized) {
+  pendingPersist = serialized;
+  if (persistInFlight) return;
+  persistInFlight = true;
+  persistChain = persistChain.then(async () => {
+    try {
+      while (pendingPersist) {
+        const current = pendingPersist;
+        pendingPersist = null;
+        await saveStateWithRetry(current);
+      }
+    } finally {
+      persistInFlight = false;
+      if (pendingPersist) schedulePersistToMysql(pendingPersist);
+    }
+  });
+}
+
+// Relê o estado do MySQL antes de atender a API, para outra instância do
+// servidor não trabalhar com cópia velha. Não relê se há escrita nossa
+// ainda não persistida (evita sobrescrever a memória com dado antigo).
+async function refreshStateFromMysql() {
+  if (!stateStore.isEnabled() || pendingPersist || persistInFlight) return;
+  try {
+    const raw = await stateStore.loadState();
+    if (raw == null || raw === '') return;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      memoryState = parsed;
+      lastGoodDB = parsed;
+    }
+  } catch (err) {
+    logPersistError(err);
+  }
+}
+
+function readStateFromFile() {
+  if (!fs.existsSync(dbFile)) return null;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(dbFile, 'utf8') || '{}');
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+  } catch (e) {}
+  return null;
+}
+
+// Carrega o estado inicial antes de aceitar requisições. Se a tabela
+// estiver vazia e houver database.json com dados, importa esse conteúdo
+// (migração). Se o MySQL estiver inacessível, sobe com o arquivo local e
+// as escritas tentam persistir depois — sem derrubar o servidor.
+async function initStateStore() {
+  if (!stateStore.isEnabled()) return;
+  try {
+    const raw = await stateStore.loadState();
+    if (raw != null && raw !== '') {
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('Estado gravado no MySQL em formato inválido');
+      }
+      memoryState = parsed;
+      lastGoodDB = parsed;
+      console.log('Estado carregado do MySQL (piremaxx_state).');
+      return;
+    }
+    const fromFile = readStateFromFile();
+    memoryState = fromFile || {};
+    lastGoodDB = memoryState;
+    await stateStore.saveState(JSON.stringify(memoryState, null, 2));
+    console.log(fromFile
+      ? 'Estado migrado do database.json para o MySQL (piremaxx_state).'
+      : 'Estado inicial criado no MySQL (piremaxx_state).');
+  } catch (err) {
+    logPersistError(err);
+    memoryState = readStateFromFile() || {};
+    lastGoodDB = memoryState;
+    console.error('MySQL inacessível na inicialização; usando estado local temporariamente.');
+    schedulePersistToMysql(JSON.stringify(memoryState, null, 2));
+  }
+}
+
 function readServerDB(options) {
   const strict = Boolean(options && options.strict);
+  if (stateStore.isEnabled() && memoryState) {
+    lastGoodDB = memoryState;
+    return Object.assign({}, memoryState);
+  }
   if (!fs.existsSync(dbFile)) {
     lastGoodDB = {};
     return {};
@@ -670,6 +794,15 @@ function writeServerDB(data) {
     throw new Error('Dados inválidos para persistência no banco.');
   }
   const serialized = JSON.stringify(data, null, 2);
+  if (stateStore.isEnabled()) {
+    memoryState = Object.assign({}, data);
+    lastGoodDB = memoryState;
+    schedulePersistToMysql(serialized);
+    try {
+      fs.writeFileSync(dbFile, serialized, 'utf8');
+    } catch (e) { /* espelho local é opcional no modo MySQL */ }
+    return;
+  }
   const tmpFile = `${dbFile}.tmp.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2, 8)}`;
   try {
     fs.writeFileSync(tmpFile, serialized, 'utf8');
@@ -3054,14 +3187,14 @@ function handleRequest(req, res) {
 const server = http.createServer((req, res) => {
   let pathname = '/';
   try { pathname = decodeURIComponent((req.url || '/').split('?')[0]); } catch (e) {}
-  const isMutatingApi =
-    pathname.startsWith('/api/') &&
-    (req.method !== 'GET' || pathname === '/api/storage' || pathname === '/api/next-protocol');
-  if (!isMutatingApi) {
+  const isApi = pathname.startsWith('/api/');
+  if (!isApi) {
     handleRequest(req, res);
     return;
   }
-  enqueueDbMutation(() => new Promise(resolve => {
+  enqueueDbMutation(async () => {
+    await refreshStateFromMysql();
+    return new Promise(resolve => {
     let done = false;
     const finish = () => { if (!done) { done = true; resolve(); } };
     res.once('finish', finish);
@@ -3075,9 +3208,12 @@ const server = http.createServer((req, res) => {
       } catch (e) {}
       finish();
     }
-  }));
+    });
+  });
 });
 
-server.listen(port, '0.0.0.0', () => {
-  console.log(`Piremaxx Gestor listening on port ${port}`);
+initStateStore().then(() => {
+  server.listen(port, '0.0.0.0', () => {
+    console.log(`Piremaxx Gestor listening on port ${port}`);
+  });
 });
