@@ -3003,11 +3003,37 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
 
   function normalizePiremaxxDeletedSales() {
     try {
+      const origRemoveItem = Storage.prototype.removeItem.bind(localStorage);
+      try { origRemoveItem('deletedSales'); } catch (e) {}
+
+      // Migração única antifraude-v67: remove os 3.477 códigos legados de planilhas (1..3477) que não possuem
+      // registro real em piremaxx_vendas_excluidas, evitando que um dispositivo oculte vendas criadas em outro.
+      const DEL_EPOCH = 'antifraude-v67';
+      if (origGetItem('piremaxx_deleted_sales_epoch') !== DEL_EPOCH) {
+        try {
+          const localHist = JSON.parse(origGetItem('piremaxx_vendas_excluidas') || '[]');
+          const activeLoc = JSON.parse(origGetItem('localSales') || '[]');
+          const activeSet = new Set(
+            (Array.isArray(activeLoc) ? activeLoc : [])
+              .map(function(s) { return String((s && s.code) || '').trim(); })
+              .filter(Boolean)
+          );
+          const validDel = new Set();
+          (Array.isArray(localHist) ? localHist : []).forEach(function(h) {
+            const c = String((h && h.code) || '').trim();
+            if (c && !activeSet.has(c)) validDel.add(c);
+          });
+          const cleanJson = JSON.stringify(Array.from(validDel));
+          origSetItem('deletedSaleCodes', cleanJson);
+          origSetItem('deletedSalesCodes', cleanJson);
+          origSetItem('piremaxx_deleted_sales_epoch', DEL_EPOCH);
+        } catch (e) {}
+      }
+
       const d1 = JSON.parse(origGetItem('deletedSaleCodes') || '[]');
       const d2 = JSON.parse(origGetItem('deletedSalesCodes') || '[]');
-      const d3 = JSON.parse(origGetItem('deletedSales') || '[]');
       const delSet = new Set(
-        [...(Array.isArray(d1) ? d1 : []), ...(Array.isArray(d2) ? d2 : []), ...(Array.isArray(d3) ? d3 : [])]
+        [...(Array.isArray(d1) ? d1 : []), ...(Array.isArray(d2) ? d2 : [])]
           .map(function(c) { return String(c || '').trim(); })
           .filter(Boolean)
       );
@@ -3018,7 +3044,11 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
         try {
           const localSales = JSON.parse(origGetItem('localSales') || '[]');
           if (Array.isArray(localSales)) {
-            const filteredLocal = localSales.filter(function(s) { return !delSet.has(String(s.code || '').trim()); });
+            const filteredLocal = localSales.filter(function(s) {
+              if (!s || typeof s !== 'object') return false;
+              if (s.isPendingSync === true) return true;
+              return !delSet.has(String(s.code || '').trim());
+            });
             if (filteredLocal.length !== localSales.length) {
               origSetItem('localSales', JSON.stringify(filteredLocal));
               changed = true;
@@ -3159,6 +3189,18 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
   normalizePiremaxxDeletedSales();
   syncSupplierMirror();
 
+  let redirectingOnExpiredSession = false;
+  function handleExpiredServerSession() {
+    if (redirectingOnExpiredSession) return;
+    const pageNow = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
+    if (['login.html', 'venda-pdf.html', 'offline.html'].includes(pageNow)) return;
+    if (!origGetItem('piremaxx_sessao')) return;
+    redirectingOnExpiredSession = true;
+    try { sessionStorage.removeItem('piremaxx_tab_auth'); } catch (e) {}
+    try { Storage.prototype.removeItem.call(localStorage, 'piremaxx_sessao'); } catch (e) {}
+    location.replace('login.html?motivo=sessao');
+  }
+
   function runTwoWaySync() {
     if (location.protocol === 'file:' || /financeiro(?:-pagamentos)?\.html$/i.test(location.pathname)) return;
     const isSalesPage = /vendas\.html$/i.test(location.pathname);
@@ -3169,38 +3211,55 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
       ? ('/api/storage?exclude=' + encodeURIComponent(Array.from(excludedSyncKeys).join(',')))
       : '/api/storage';
     fetch(storageUrl, { cache: 'no-store', credentials: 'same-origin' })
-      .then(function(r) { return r.ok ? r.json() : null; })
+      .then(function(r) {
+        if (r.status === 401) {
+          handleExpiredServerSession();
+          return null;
+        }
+        return r.ok ? r.json() : null;
+      })
       .then(function(serverDB) {
         if (!serverDB || typeof serverDB !== 'object') return;
         let updatedAny = false;
         const toPush = {};
 
-        // 1. Consolida códigos de vendas excluídas entre navegador e servidor, sem bloquear vendas ativas no servidor ou recém-criadas
+        // 1. O servidor é a fonte de verdade para deletedSaleCodes (apenas exclusões reais com histórico).
+        // Mantém localmente apenas srvDelSet + exclusões locais presentes em piremaxx_vendas_excluidas ainda não sincronizadas,
+        // sem jamais re-enviar códigos órfãos antigos (1..3477) de volta ao servidor.
         try {
-          const localDel = JSON.parse(origGetItem('deletedSaleCodes') || '[]');
           const srvDel1 = JSON.parse(serverDB['deletedSaleCodes'] || '[]');
           const srvDel2 = JSON.parse(serverDB['deletedSalesCodes'] || '[]');
-          const srvDelSet = new Set([
+          const mergedDel = new Set([
             ...(Array.isArray(srvDel1) ? srvDel1 : []),
             ...(Array.isArray(srvDel2) ? srvDel2 : [])
           ].map(function(x) { return String(x || '').trim(); }).filter(Boolean));
-          const mergedDel = new Set([
-            ...(Array.isArray(localDel) ? localDel : []),
-            ...Array.from(srvDelSet)
-          ].map(function(x) { return String(x || '').trim(); }).filter(Boolean));
 
-          // Se o servidor já possui a venda ativa e ela NÃO está em srvDelSet, desbloqueia localmente
+          // Preserva exclusões feitas offline neste aparelho que já possuem snapshot em piremaxx_vendas_excluidas
+          try {
+            const locHistOnly = JSON.parse(origGetItem('piremaxx_vendas_excluidas') || '[]');
+            const purgedSrv = new Set((JSON.parse(serverDB['purgedDeletedSaleHistoryIds'] || '[]') || []).map(function(x) { return String(x || '').trim(); }).filter(Boolean));
+            if (Array.isArray(locHistOnly)) {
+              locHistOnly.forEach(function(h) {
+                if (!h || !h.deletedAt) return;
+                const c = String(h.code || '').trim();
+                const hid = String(h.historyId || (h.createdAt ? (c + '::' + h.createdAt) : c)).trim();
+                if (c && !purgedSrv.has(hid)) mergedDel.add(c);
+              });
+            }
+          } catch (e) {}
+
+          // Qualquer venda ativa no servidor nunca fica bloqueada localmente
           try {
             const srvSalesCheck = JSON.parse(serverDB['localSales'] || '[]');
             if (Array.isArray(srvSalesCheck)) {
               srvSalesCheck.forEach(function(s) {
                 const c = String((s && s.code) || '').trim();
-                if (c && !srvDelSet.has(c)) mergedDel.delete(c);
+                if (c) mergedDel.delete(c);
               });
             }
           } catch (e) {}
 
-          // Protege vendas recém-salvas neste navegador (últimos 2 min) contra lista antiga de excluídos
+          // Protege vendas pendentes de sync ou recém-salvas neste navegador contra lista antiga de excluídos
           try {
             const locSalesCheck = JSON.parse(origGetItem('localSales') || '[]');
             const srvHistCheck = JSON.parse(serverDB['piremaxx_vendas_excluidas'] || '[]');
@@ -3220,7 +3279,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
                 const createdStr = String((s && s.createdAt) || '');
                 const createdMs = Date.parse(createdStr) || 0;
                 const delTs = delTsMap.get(c) || '';
-                if (createdMs && nowMs - createdMs < 120000 && (!delTs || createdStr > delTs)) {
+                if (s.isPendingSync === true || (createdMs && nowMs - createdMs < 120000 && (!delTs || createdStr > delTs))) {
                   mergedDel.delete(c);
                 }
               });
@@ -3228,25 +3287,14 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
           } catch (e) {}
 
           const mergedStr = JSON.stringify(Array.from(mergedDel));
-          if (origGetItem('deletedSaleCodes') !== mergedStr) {
+          if (origGetItem('deletedSaleCodes') !== mergedStr || origGetItem('deletedSalesCodes') !== mergedStr) {
             origSetItem('deletedSaleCodes', mergedStr);
             origSetItem('deletedSalesCodes', mergedStr);
             updatedAny = true;
           }
-          if (mergedDel.size > 0 && serverDB['deletedSaleCodes'] !== mergedStr) {
-            toPush['deletedSaleCodes'] = mergedStr;
-            toPush['deletedSalesCodes'] = mergedStr;
-          }
         } catch (e) {}
 
         const activeDeletedSales = normalizePiremaxxDeletedSales();
-        if (activeDeletedSales.size > 0) {
-          const fullDelStr = JSON.stringify(Array.from(activeDeletedSales));
-          if (serverDB['deletedSaleCodes'] !== fullDelStr) {
-            toPush['deletedSaleCodes'] = fullDelStr;
-            toPush['deletedSalesCodes'] = fullDelStr;
-          }
-        }
 
         // Consolida códigos de lançamentos financeiros excluídos entre navegador e servidor
         [
@@ -3703,19 +3751,32 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
       .catch(function(){});
   }
   let lastAutoSyncTime = Date.now();
-  function runThrottledSync() {
+  function runThrottledSync(minGapMs) {
+    const gap = typeof minGapMs === 'number' ? minGapMs : 4000;
     const now = Date.now();
-    if (now - lastAutoSyncTime < 15000) return;
+    if (now - lastAutoSyncTime < gap) return;
     lastAutoSyncTime = now;
     runTwoWaySync();
   }
   runTwoWaySync();
-  window.piremaxxRunSyncNow = runTwoWaySync;
+  window.piremaxxRunSyncNow = function() {
+    lastAutoSyncTime = Date.now();
+    runTwoWaySync();
+  };
+  window.piremaxxRunThrottledSync = runThrottledSync;
   window.addEventListener('online', function() { lastAutoSyncTime = Date.now(); runTwoWaySync(); });
-  window.addEventListener('focus', runThrottledSync);
+  window.addEventListener('focus', function() { runThrottledSync(3000); });
   document.addEventListener('visibilitychange', function() {
-    if (!document.hidden) runThrottledSync();
+    if (!document.hidden) runThrottledSync(3000);
   });
+  setInterval(function() {
+    if (!document.hidden && navigator.onLine !== false) {
+      // Evita interromper digitação ativa no formulário de Nova Venda aberto
+      const newSaleForm = document.getElementById('newSale');
+      if (newSaleForm && !newSaleForm.classList.contains('hidden')) return;
+      runThrottledSync(10000);
+    }
+  }, 12000);
 })();
 
 // =========================================================================

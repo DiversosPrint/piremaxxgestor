@@ -205,11 +205,17 @@
   if (!('serviceWorker' in navigator)) return;
 
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('/sw.js?v=66', { scope: '/' }).then(function (registration) {
+    navigator.serviceWorker.register('/sw.js?v=67', { scope: '/' }).then(function (registration) {
       registration.update();
     }).catch(function (error) {
       console.warn('PWA indisponível:', error);
     });
+  });
+
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (typeof window.piremaxxRunSyncNow === 'function') {
+      window.piremaxxRunSyncNow();
+    }
   });
 
   // PWA Install Prompt Banner

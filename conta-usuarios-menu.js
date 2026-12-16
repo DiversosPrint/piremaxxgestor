@@ -2556,11 +2556,35 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
 
   function normalizePiremaxxDeletedSales() {
     try {
+      const origRemoveItem = Storage.prototype.removeItem.bind(localStorage);
+      try { origRemoveItem('deletedSales'); } catch (e) {}
+
+      const DEL_EPOCH = 'antifraude-v67';
+      if (origGetItem('piremaxx_deleted_sales_epoch') !== DEL_EPOCH) {
+        try {
+          const localHist = JSON.parse(origGetItem('piremaxx_vendas_excluidas') || '[]');
+          const activeLoc = JSON.parse(origGetItem('localSales') || '[]');
+          const activeSet = new Set(
+            (Array.isArray(activeLoc) ? activeLoc : [])
+              .map(function(s) { return String((s && s.code) || '').trim(); })
+              .filter(Boolean)
+          );
+          const validDel = new Set();
+          (Array.isArray(localHist) ? localHist : []).forEach(function(h) {
+            const c = String((h && h.code) || '').trim();
+            if (c && !activeSet.has(c)) validDel.add(c);
+          });
+          const cleanJson = JSON.stringify(Array.from(validDel));
+          origSetItem('deletedSaleCodes', cleanJson);
+          origSetItem('deletedSalesCodes', cleanJson);
+          origSetItem('piremaxx_deleted_sales_epoch', DEL_EPOCH);
+        } catch (e) {}
+      }
+
       const d1 = JSON.parse(origGetItem('deletedSaleCodes') || '[]');
       const d2 = JSON.parse(origGetItem('deletedSalesCodes') || '[]');
-      const d3 = JSON.parse(origGetItem('deletedSales') || '[]');
       const delSet = new Set(
-        [...(Array.isArray(d1) ? d1 : []), ...(Array.isArray(d2) ? d2 : []), ...(Array.isArray(d3) ? d3 : [])]
+        [...(Array.isArray(d1) ? d1 : []), ...(Array.isArray(d2) ? d2 : [])]
           .map(function(c) { return String(c || '').trim(); })
           .filter(Boolean)
       );
@@ -2571,7 +2595,11 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
         try {
           const localSales = JSON.parse(origGetItem('localSales') || '[]');
           if (Array.isArray(localSales)) {
-            const filteredLocal = localSales.filter(function(s) { return !delSet.has(String(s.code || '').trim()); });
+            const filteredLocal = localSales.filter(function(s) {
+              if (!s || typeof s !== 'object') return false;
+              if (s.isPendingSync === true) return true;
+              return !delSet.has(String(s.code || '').trim());
+            });
             if (filteredLocal.length !== localSales.length) {
               origSetItem('localSales', JSON.stringify(filteredLocal));
               changed = true;
@@ -2701,45 +2729,50 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
   syncSupplierMirror();
 
   if (location.protocol !== 'file:') {
-    fetch('/api/storage', { cache: 'no-store' })
-      .then(function(r) { return r.ok ? r.json() : null; })
+    fetch('/api/storage', { cache: 'no-store', credentials: 'same-origin' })
+      .then(function(r) {
+        if (r.status === 401) {
+          const pageNow = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
+          if (!['login.html', 'venda-pdf.html', 'offline.html'].includes(pageNow) && origGetItem('piremaxx_sessao')) {
+            try { sessionStorage.removeItem('piremaxx_tab_auth'); } catch (e) {}
+            try { Storage.prototype.removeItem.call(localStorage, 'piremaxx_sessao'); } catch (e) {}
+            location.replace('login.html?motivo=sessao');
+          }
+          return null;
+        }
+        return r.ok ? r.json() : null;
+      })
       .then(function(serverDB) {
         if (!serverDB || typeof serverDB !== 'object') return;
         let updatedAny = false;
         const toPush = {};
 
-        // 1. Consolida códigos de vendas excluídas entre navegador e servidor (união de conjuntos)
+        // 1. O servidor é a fonte de verdade para deletedSaleCodes (sem re-enviar códigos órfãos 1..3477)
         try {
-          const localDel = JSON.parse(origGetItem('deletedSaleCodes') || '[]');
           const srvDel1 = JSON.parse(serverDB['deletedSaleCodes'] || '[]');
           const srvDel2 = JSON.parse(serverDB['deletedSalesCodes'] || '[]');
           const mergedDel = new Set([
-            ...(Array.isArray(localDel) ? localDel : []),
             ...(Array.isArray(srvDel1) ? srvDel1 : []),
             ...(Array.isArray(srvDel2) ? srvDel2 : [])
           ].map(function(x) { return String(x || '').trim(); }).filter(Boolean));
-          if (mergedDel.size > 0) {
-            const mergedStr = JSON.stringify(Array.from(mergedDel));
-            if (origGetItem('deletedSaleCodes') !== mergedStr) {
-              origSetItem('deletedSaleCodes', mergedStr);
-              origSetItem('deletedSalesCodes', mergedStr);
-              updatedAny = true;
+          try {
+            const srvSalesCheck = JSON.parse(serverDB['localSales'] || '[]');
+            if (Array.isArray(srvSalesCheck)) {
+              srvSalesCheck.forEach(function(s) {
+                const c = String((s && s.code) || '').trim();
+                if (c) mergedDel.delete(c);
+              });
             }
-            if (serverDB['deletedSaleCodes'] !== mergedStr) {
-              toPush['deletedSaleCodes'] = mergedStr;
-              toPush['deletedSalesCodes'] = mergedStr;
-            }
+          } catch (e) {}
+          const mergedStr = JSON.stringify(Array.from(mergedDel));
+          if (origGetItem('deletedSaleCodes') !== mergedStr || origGetItem('deletedSalesCodes') !== mergedStr) {
+            origSetItem('deletedSaleCodes', mergedStr);
+            origSetItem('deletedSalesCodes', mergedStr);
+            updatedAny = true;
           }
         } catch (e) {}
 
         const activeDeletedSales = normalizePiremaxxDeletedSales();
-        if (activeDeletedSales.size > 0) {
-          const fullDelStr = JSON.stringify(Array.from(activeDeletedSales));
-          if (serverDB['deletedSaleCodes'] !== fullDelStr) {
-            toPush['deletedSaleCodes'] = fullDelStr;
-            toPush['deletedSalesCodes'] = fullDelStr;
-          }
-        }
 
         SYNC_KEYS.forEach(function(k) {
           if (k === 'deletedSaleCodes' || k === 'deletedSalesCodes') return;

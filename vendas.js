@@ -209,24 +209,55 @@ function generateNextProtocolCode(){
     ...JSON.parse(localStorage.getItem('deletedSaleCodes')||'[]'),
     ...JSON.parse(localStorage.getItem('deletedSalesCodes')||'[]')
   ].map(x=>String(x||'').trim()).filter(Boolean));
-  let max=Math.max(0,...sales.map(r=>Number(r[0])||0),...saved.map(s=>Number(s.code)||0),...(Array.isArray(hist)?hist.map(h=>Number(h&&h.code)||0):[]));
+  const totalReal=saved.length+(Array.isArray(hist)?hist.length:0);
+  const validNums=[
+    ...sales.map(r=>Number(r[0])||0),
+    ...saved.map(s=>Number(s.code)||0),
+    ...(Array.isArray(hist)?hist.map(h=>Number(h&&h.code)||0):[])
+  ].filter(n=>n>0&&(n<500||totalReal>=40));
+  let max=Math.max(0,...validNums);
   let cand=max+1,guard=0;
-  while(guard<500&&(delSet.has(String(cand).padStart(2,'0'))||delSet.has(String(cand)))){cand++;guard++}
+  while(guard<10000&&(delSet.has(String(cand).padStart(2,'0'))||delSet.has(String(cand)))){cand++;guard++}
   return String(cand).padStart(2,'0');
 }
 function persistSaleToServerAtomically(saleObj,wasNew){
   if(location.protocol==='file:'||!saleObj)return;
   const origCode=String(saleObj.code||'').trim();
-  fetch('/api/sales/save',{
+  const bodyStr=JSON.stringify({sale:saleObj,isNewRecord:Boolean(wasNew)});
+  const fetchOpts={
     method:'POST',
     headers:{'Content-Type':'application/json'},
     credentials:'same-origin',
-    body:JSON.stringify({sale:saleObj,isNewRecord:Boolean(wasNew)})
-  })
-    .then(function(r){return r.ok?r.json():null})
+    body:bodyStr
+  };
+  if(bodyStr.length<60000)fetchOpts.keepalive=true;
+  fetch('/api/sales/save',fetchOpts)
+    .then(function(r){
+      if(r.status===401){
+        appMessage('Sua sessão expirou no servidor. Faça login novamente para sincronizar esta venda com os outros dispositivos.');
+        setTimeout(function(){
+          try{sessionStorage.removeItem('piremaxx_tab_auth')}catch(e){}
+          try{localStorage.removeItem('piremaxx_sessao')}catch(e){}
+          location.replace('login.html?motivo=sessao');
+        },1400);
+        return null;
+      }
+      if(r.status===404&&typeof window.piremaxxSyncOnline==='function'){
+        window.piremaxxSyncOnline('localSales',localStorage.getItem('localSales')||'[]');
+        return null;
+      }
+      if(!r.ok){
+        return r.json().catch(function(){return null}).then(function(errObj){
+          console.warn('[Vendas] Falha ao salvar no servidor:',r.status,errObj);
+          appMessage((errObj&&errObj.error)||('Venda salva neste aparelho, mas o servidor retornou erro ('+r.status+'). Ela será sincronizada automaticamente.'));
+          return null;
+        });
+      }
+      return r.json();
+    })
     .then(function(resp){
       if(!resp||!resp.ok||!resp.sale)return;
-      const srvSale=resp.sale;
+      const srvSale=Object.assign({},resp.sale,{isPendingSync:false,source:'userOverride'});
       const newCode=String(srvSale.code||'').trim();
       const setLocal=typeof window.piremaxxSetLocalStorageOnly==='function'
         ?window.piremaxxSetLocalStorageOnly
@@ -264,7 +295,11 @@ function persistSaleToServerAtomically(saleObj,wasNew){
         reloadSalesFromStorage();
       }
     })
-    .catch(function(){});
+    .catch(function(){
+      if(navigator.onLine!==false){
+        console.warn('[Vendas] Sem resposta imediata do servidor; registro marcado como pendente de sincronização.');
+      }
+    });
 }
 function adjustProductStockSingle(itemCode,itemName,deltaQty,isUsedPool){
   const delta=Number(deltaQty)||0;
@@ -457,15 +492,38 @@ function syncReceivablesForSale(sale){
 }
 function ensureDeletedSalesNormalized(){
   try{
+    try{localStorage.removeItem('deletedSales')}catch(e){}
+    const DEL_EPOCH='antifraude-v67';
+    if(localStorage.getItem('piremaxx_deleted_sales_epoch')!==DEL_EPOCH){
+      try{
+        const setLoc=typeof window.piremaxxSetLocalStorageOnly==='function'
+          ?window.piremaxxSetLocalStorageOnly
+          :function(k,v){localStorage.setItem(k,v)};
+        const localHist=JSON.parse(localStorage.getItem('piremaxx_vendas_excluidas')||'[]');
+        const activeLoc=JSON.parse(localStorage.getItem('localSales')||'[]');
+        const activeSet=new Set((Array.isArray(activeLoc)?activeLoc:[]).map(s=>String((s&&s.code)||'').trim()).filter(Boolean));
+        const validDel=new Set();
+        (Array.isArray(localHist)?localHist:[]).forEach(h=>{
+          const c=String((h&&h.code)||'').trim();
+          if(c&&!activeSet.has(c))validDel.add(c);
+        });
+        const cleanJson=JSON.stringify([...validDel]);
+        setLoc('deletedSaleCodes',cleanJson);
+        setLoc('deletedSalesCodes',cleanJson);
+        setLoc('piremaxx_deleted_sales_epoch',DEL_EPOCH);
+      }catch(e){}
+    }
     const d1=JSON.parse(localStorage.getItem('deletedSaleCodes')||'[]');
     const d2=JSON.parse(localStorage.getItem('deletedSalesCodes')||'[]');
-    const d3=JSON.parse(localStorage.getItem('deletedSales')||'[]');
-    const delSet=new Set([...(Array.isArray(d1)?d1:[]),...(Array.isArray(d2)?d2:[]),...(Array.isArray(d3)?d3:[])].map(c=>String(c||'').trim()).filter(Boolean));
+    const delSet=new Set([...(Array.isArray(d1)?d1:[]),...(Array.isArray(d2)?d2:[])].map(c=>String(c||'').trim()).filter(Boolean));
     const changed=(Array.isArray(d1)?d1.length:0)!==delSet.size||(Array.isArray(d2)?d2.length:0)!==delSet.size;
     if(changed){
       const arr=JSON.stringify([...delSet]);
-      localStorage.setItem('deletedSaleCodes',arr);
-      localStorage.setItem('deletedSalesCodes',arr);
+      const setLoc=typeof window.piremaxxSetLocalStorageOnly==='function'
+        ?window.piremaxxSetLocalStorageOnly
+        :function(k,v){localStorage.setItem(k,v)};
+      setLoc('deletedSaleCodes',arr);
+      setLoc('deletedSalesCodes',arr);
     }
     return delSet;
   }catch(e){return new Set()}
@@ -482,10 +540,9 @@ function reloadSalesFromStorage(){
       }
     });
   }
-  const importedCodes=new Set((window.importedSales||[]).map(s=>String(s.code)));
   let storedSales=[];
   try{storedSales=JSON.parse(localStorage.getItem('localSales')||'[]')}catch(e){storedSales=[]}
-  const localSavedSales=storedSales.filter(s=>(!importedCodes.has(String(s.code))||s.source==='userOverride')&&!deletedSaleSet.has(String(s.code))&&saleBelongsToCurrentUser(s,curSess));
+  const localSavedSales=storedSales.filter(s=>s&&(!deletedSaleSet.has(String(s.code))||s.isPendingSync===true)&&saleBelongsToCurrentUser(s,curSess));
   localSavedSales.slice().reverse().forEach(s=>{
     if(s.vendor==='Sim'||!s.vendor){s.vendor=(curSess&&curSess.nome)||'Diego Miranda';}
     const formatted=[String(s.code),s.client,s.vendor,(s.date||'').split('-').reverse().join('/'),s.type||'Venda',money(s.total)];
@@ -907,19 +964,22 @@ function saveSale(){
     items:JSON.parse(JSON.stringify(items)),
     parts:partsData,
     financial:financialData,
-    source:(window.importedSales||[]).some(s=>String(s.code)===String(nextCode))?'userOverride':'local',
+    source:'userOverride',
     createdAt:previousSale?.createdAt||new Date().toISOString(),
     updatedAt:new Date().toISOString(),
-    isPendingSync:!navigator.onLine
+    isPendingSync:true
   };
 
   // Se este código estava na lista de excluídos de um teste anterior, remove para não ocultar a nova venda
   try{
     const sc=String(sale.code||'').trim();
-    ['deletedSaleCodes','deletedSalesCodes','deletedSales'].forEach(function(dk){
+    try{localStorage.removeItem('deletedSales')}catch(e){}
+    ['deletedSaleCodes','deletedSalesCodes'].forEach(function(dk){
       const arr=JSON.parse(localStorage.getItem(dk)||'[]');
       if(Array.isArray(arr)&&arr.some(x=>String(x||'').trim()===sc)){
-        localStorage.setItem(dk,JSON.stringify(arr.filter(x=>String(x||'').trim()!==sc)));
+        const nextDel=JSON.stringify(arr.filter(x=>String(x||'').trim()!==sc));
+        if(typeof window.piremaxxSetLocalStorageOnly==='function')window.piremaxxSetLocalStorageOnly(dk,nextDel);
+        else localStorage.setItem(dk,nextDel);
       }
     });
   }catch(e){}
@@ -930,7 +990,11 @@ function saveSale(){
 
   const oldIndex=saved.findIndex(s=>String(s.code)===String(nextCode));
   if(oldIndex>=0)saved[oldIndex]=sale;else saved.unshift(sale);
-  localStorage.setItem('localSales',JSON.stringify(saved));
+  if(typeof window.piremaxxSetLocalStorageOnly==='function'){
+    window.piremaxxSetLocalStorageOnly('localSales',JSON.stringify(saved));
+  }else{
+    localStorage.setItem('localSales',JSON.stringify(saved));
+  }
   persistSaleToServerAtomically(sale,!wasEditing);
   const formattedRow=[String(sale.code),sale.client,sale.vendor,sale.date.split('-').reverse().join('/'),sale.type,money(sale.total)];
   const rowIndex=sales.findIndex(r=>String(r[0])===String(nextCode));
@@ -1338,7 +1402,7 @@ function showOnlySales(){filterSalesRows('sales')}
 function showOnlyUsedTires(){filterSalesRows('used_tires')}
 document.addEventListener('DOMContentLoaded',function(){const v=document.querySelector('.tabs .tab');if(v)v.onclick=showOnlySales;const u=document.getElementById('usedTiresTab');if(u)u.onclick=showOnlyUsedTires;const initTab=localStorage.getItem('activeSalesTab');if(location.hash==='#orcamentos'||initTab==='quotes')showOnlyQuotes();else if(initTab==='used_tires')showOnlyUsedTires();else showOnlySales()});
 function showOnlyQuotes(){filterSalesRows('quotes')}
-document.addEventListener('DOMContentLoaded',function(){const q=document.getElementById('quotesTab');if(q)q.onclick=showOnlyQuotes});
+document.addEventListener('DOMContentLoaded',function(){const q=document.getElementById('quotesTab');if(q)q.onclick=showOnlyQuotes;document.querySelector('.sales-content>.tabs')?.addEventListener('click',function(ev){if(ev.target.closest('.tab')&&typeof window.piremaxxRunThrottledSync==='function')window.piremaxxRunThrottledSync(3000)})});
 function setupQuoteControls(){
   const grid=document.querySelector('.form-grid'),actions=document.querySelector('.actions'),typeSelect=grid?.querySelector('select');
   if(!grid||!actions||!typeSelect)return;
