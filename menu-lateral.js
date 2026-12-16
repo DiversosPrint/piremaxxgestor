@@ -3869,8 +3869,15 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
           try { if (new Blob([pushBody]).size < 60000) pushOpts.keepalive = true; } catch (e) {}
           fetch('/api/storage', pushOpts).then(function(r) {
             if (r && r.status === 401) handleExpiredServerSession();
-            else if (r && !r.ok) console.warn('[Sync] Servidor retornou erro ao sincronizar:', r.status);
-          }).catch(function(){});
+            else if (r && !r.ok) {
+              console.warn('[Sync] Servidor retornou erro ao sincronizar:', r.status);
+              setTimeout(function() { runTwoWaySync(); }, 15000);
+            }
+          }).catch(function(){
+            // Push falhou (rede/deploy): nao perder a venda pendente em
+            // silencio, tenta o sync completo de novo em seguida.
+            setTimeout(function() { runTwoWaySync(); }, 15000);
+          });
         }
         if (updatedAny) {
           if (typeof window.renderContactsTable === 'function') {
@@ -3927,7 +3934,16 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
     if (!document.hidden && navigator.onLine !== false) {
       // Evita interromper digitação ativa no formulário de Nova Venda aberto
       const newSaleForm = document.getElementById('newSale');
-      if (newSaleForm && !newSaleForm.classList.contains('hidden')) return;
+      if (newSaleForm && !newSaleForm.classList.contains('hidden')) {
+        // Formulario aberto nao pode segurar venda pendente neste
+        // aparelho: se ha pendente, sincroniza mesmo assim.
+        let hasPending = false;
+        try {
+          const loc = JSON.parse(origGetItem('localSales') || '[]');
+          hasPending = Array.isArray(loc) && loc.some(function(s) { return s && s.isPendingSync === true; });
+        } catch (e) {}
+        if (!hasPending) return;
+      }
       runThrottledSync(10000);
     }
   }, 12000);

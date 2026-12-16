@@ -1,5 +1,5 @@
 (function () {
-  var PIREMAXX_ASSET_VERSION = (function(){ try { var m = String((document.currentScript && document.currentScript.src) || '').match(/[?&]v=([^&]+)/); return m ? m[1] : '74'; } catch(e) { return '74'; } })();
+  var PIREMAXX_ASSET_VERSION = (function(){ try { var m = String((document.currentScript && document.currentScript.src) || '').match(/[?&]v=([^&]+)/); return m ? m[1] : '75'; } catch(e) { return '75'; } })();
   function applyPiremaxxTheme() {
     if (document.querySelector('.login-shell')) return;
     var groups = {

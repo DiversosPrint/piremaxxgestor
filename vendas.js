@@ -304,8 +304,9 @@ function generateNextProtocolCode(){
   while(guard<10000&&(delSet.has(String(cand).padStart(2,'0'))||delSet.has(String(cand)))){cand++;guard++}
   return String(cand).padStart(2,'0');
 }
-function persistSaleToServerAtomically(saleObj,wasNew){
+function persistSaleToServerAtomically(saleObj,wasNew,attempt){
   if(location.protocol==='file:'||!saleObj)return;
+  attempt=attempt||0;
   const origCode=String(saleObj.code||'').trim();
   const bodyStr=JSON.stringify({sale:saleObj,isNewRecord:Boolean(wasNew)});
   const fetchOpts={
@@ -341,6 +342,13 @@ function persistSaleToServerAtomically(saleObj,wasNew){
     })
     .then(function(resp){
       if(!resp||!resp.ok||!resp.sale)return;
+      if(resp.cancelled){
+        // Servidor reconheceu como a propria venda cancelada: nao fingir
+        // venda ativa local (ela nunca apareceria nos outros aparelhos).
+        console.warn('[Vendas] Servidor tratou o registro como venda cancelada:',resp.sale.code);
+        appMessage('Esta venda foi reconhecida pelo servidor como uma venda cancelada e nao foi sincronizada como ativa. Verifique o historico de excluidos.');
+        return;
+      }
       const srvSale=Object.assign({},resp.sale,{isPendingSync:false,source:'userOverride'});
       const newCode=String(srvSale.code||'').trim();
       const setLocal=typeof window.piremaxxSetLocalStorageOnly==='function'
@@ -382,6 +390,13 @@ function persistSaleToServerAtomically(saleObj,wasNew){
     .catch(function(){
       if(navigator.onLine!==false){
         console.warn('[Vendas] Sem resposta imediata do servidor; registro marcado como pendente de sincronização.');
+      }
+      // Nao deixar a venda presa neste aparelho em silencio: tenta de
+      // novo algumas vezes e, persistindo, forca o sync completo.
+      if(attempt<4){
+        setTimeout(function(){persistSaleToServerAtomically(saleObj,wasNew,attempt+1)},3000*(attempt+1));
+      }else if(typeof window.piremaxxRunSyncNow==='function'){
+        window.piremaxxRunSyncNow();
       }
     });
 }

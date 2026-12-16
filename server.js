@@ -6,7 +6,7 @@ const crypto = require('crypto');
 
 const root = __dirname;
 const port = Number(process.env.PORT || 3000);
-const ASSET_VERSION = '74';
+const ASSET_VERSION = '75';
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -1559,7 +1559,7 @@ function handleRequest(req, res) {
             sendJson(res, 200, { ok: true, sale: Object.assign({}, sale, { code, isPendingSync: false }), deletedSaleCodes: Array.from(delSet), cancelled: true });
             return;
           }
-          if (!existing && isNew && (cancelledCodes.has(code) || delSet.has(code))) {
+          if (!existing && (cancelledCodes.has(code) || delSet.has(code))) {
             let candidate = maxNum + 1;
             let guard = 0;
             while (
@@ -2594,7 +2594,11 @@ function handleRequest(req, res) {
                 const map = new Map();
                 existingSales.forEach(s => {
                   const c = String(s && s.code || '').trim();
-                  if (c && !existingServerDelSales.has(c)) map.set(normSaleCodeKey(c), s);
+                  // Ativa ja existente no servidor nao some so porque o
+                  // codigo consta em deletedSaleCodes (purge/reuso legado):
+                  // sync de aparelho desatualizado apagava a venda nova.
+                  // So sai se for a MESMA venda do historico de excluidos.
+                  if (c && !saleMatchesDeletedHistory(s, deletedHistList)) map.set(normSaleCodeKey(c), s);
                 });
                 let unblockedAnyDeleted = false;
                 incomingSales.forEach(rawSale => {
