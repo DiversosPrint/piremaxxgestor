@@ -2,14 +2,6 @@
   "name": "piremaxxgestor",
   "version": "1.0.0",
   "private": true,
-  "description": "Clone local do Piremaxx Gestor",
-  "scripts": {
-    "start": "node server.js"
-  },
-  "engines": {
-    "node": ">=18"
-  },
-  "dependencies": {
-    "mysql2": "^3.11.0"
-  }
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "mysql2": "^3.11.5" }
 }
