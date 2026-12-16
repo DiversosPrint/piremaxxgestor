@@ -6,7 +6,7 @@ const crypto = require('crypto');
 
 const root = __dirname;
 const port = Number(process.env.PORT || 3000);
-const ASSET_VERSION = '73';
+const ASSET_VERSION = '74';
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -315,14 +315,28 @@ function applyVendorIdentityFromUsers(users, sale) {
   let changed = false;
   const hasLogin = Boolean(normRoleText(sale.vendorLogin));
   const hasId = sale.vendorId != null && String(sale.vendorId).trim() !== '';
-  if (owner.login && (!hasLogin || match.via === 'id') &&
+  // Login/id gravados que não correspondem a NENHUM cadastro atual são
+  // órfãos (usuário recriado/renomeado): se o dono foi identificado pelo
+  // nome, realinha para o cadastro atual, senão a venda some para o
+  // próprio vendedor em outro aparelho (filtro por login/id). Login/id
+  // de OUTRO usuário existente nunca é roubado.
+  const loginOrphan = hasLogin && !users.some(u => u &&
+    normRoleText(u.login).replace(/\s+/g, '') === normRoleText(sale.vendorLogin).replace(/\s+/g, ''));
+  const idOrphan = hasId && !users.some(u => u && u.id != null &&
+    Number(u.id) === Number(sale.vendorId));
+  if (owner.login && (!hasLogin || match.via === 'id' || (match.via === 'nome' && loginOrphan)) &&
       normRoleText(sale.vendorLogin) !== normRoleText(owner.login)) {
     sale.vendorLogin = String(owner.login).toLowerCase();
     changed = true;
   }
-  if (owner.id != null && (!hasId || match.via === 'login') &&
+  if (owner.id != null && (!hasId || match.via === 'login' || (match.via === 'nome' && idOrphan)) &&
       Number(sale.vendorId) !== Number(owner.id)) {
     sale.vendorId = owner.id;
+    changed = true;
+  }
+  if (match.via === 'nome' && owner.nome &&
+      normRoleText(sale.vendor) !== normRoleText(owner.nome)) {
+    sale.vendor = owner.nome;
     changed = true;
   }
   return changed;
@@ -789,6 +803,28 @@ function isSameSaleAsDeletedHistory(sale, histEntry) {
   if (saleClient && histClient && saleClient !== histClient) return false;
   const deletedAt = String(histEntry.deletedAt || '').trim();
   if (saleCreated && deletedAt && saleCreated > deletedAt) return false;
+  // Registro legado sem createdAt/cliente (ou ativa sem createdAt) caía no
+  // caso ambíguo e bloqueava/apagava a ativa distinta que reutilizou o
+  // protocolo. Sinais independentes de outra venda: atividade após a
+  // exclusão, ou pelo menos dois campos divergentes (data, total, tipo,
+  // nº de itens). Um campo só pode ser edição da mesma venda antes de
+  // excluir, então um sinal isolado não basta para ressuscitar.
+  const saleUpdated = String(sale.updatedAt || '').trim();
+  if (saleUpdated && deletedAt && saleUpdated > deletedAt) return false;
+  const saleDate = String(sale.date || '').trim().slice(0, 10);
+  const histDate = String(histEntry.date || '').trim().slice(0, 10);
+  if (saleDate && deletedAt && saleDate > deletedAt.slice(0, 10)) return false;
+  let diffSignals = 0;
+  if (saleDate && histDate && saleDate !== histDate) diffSignals++;
+  const saleTotal = Number(sale.total), histTotal = Number(histEntry.total);
+  if (Number.isFinite(saleTotal) && Number.isFinite(histTotal) && saleTotal > 0 && histTotal > 0 &&
+      Math.abs(saleTotal - histTotal) > 0.005) diffSignals++;
+  const saleType = normSaleIdentityText(sale.type), histType = normSaleIdentityText(histEntry.type);
+  if (saleType && histType && saleType !== histType) diffSignals++;
+  if (Array.isArray(sale.items) && Array.isArray(histEntry.items) &&
+      sale.items.length && histEntry.items.length &&
+      sale.items.length !== histEntry.items.length) diffSignals++;
+  if (diffSignals >= 2) return false;
   return true;
 }
 function saleMatchesDeletedHistory(sale, historyList) {
@@ -2371,8 +2407,8 @@ function handleRequest(req, res) {
       if (req.method === 'GET') {
         try {
           const db = readServerDB();
-          const cleaned = sanitizeServerDeletedSales(db);
           const identitiesFixed = backfillSaleVendorIdentities(db);
+          const cleaned = sanitizeServerDeletedSales(db);
           if (cleaned.changed || identitiesFixed) {
             try { writeServerDB(db); } catch (e) {}
           }
@@ -2449,6 +2485,7 @@ function handleRequest(req, res) {
             // 1) Sanitiza códigos excluídos legados (1..3477 sem histórico).
             // Exclusões reais de vendas ocorrem via /api/sales/delete ou snapshots autenticados em piremaxx_vendas_excluidas
             // (nunca por lista bruta deletedSaleCodes de outro navegador desatualizado).
+            backfillSaleVendorIdentities(db);
             const { set: existingServerDelSales } = sanitizeServerDeletedSales(db);
 
             if (Object.prototype.hasOwnProperty.call(payload, 'piremaxx_vendas_excluidas') && canDelete) {

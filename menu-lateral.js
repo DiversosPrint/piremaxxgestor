@@ -3029,6 +3029,25 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
     if (saleClient && histClient && saleClient !== histClient) return false;
     const deletedAt = String(histEntry.deletedAt || '').trim();
     if (saleCreated && deletedAt && saleCreated > deletedAt) return false;
+    // Legado sem createdAt/cliente: atividade após a exclusão ou >=2
+    // campos divergentes (data/total/tipo/itens) provam outra venda;
+    // um sinal só pode ser edição da mesma venda (não ressuscita).
+    const saleUpdated = String(sale.updatedAt || '').trim();
+    if (saleUpdated && deletedAt && saleUpdated > deletedAt) return false;
+    const saleDate = String(sale.date || '').trim().slice(0, 10);
+    const histDate = String(histEntry.date || '').trim().slice(0, 10);
+    if (saleDate && deletedAt && saleDate > deletedAt.slice(0, 10)) return false;
+    let diffSignals = 0;
+    if (saleDate && histDate && saleDate !== histDate) diffSignals++;
+    const saleTotal = Number(sale.total), histTotal = Number(histEntry.total);
+    if (Number.isFinite(saleTotal) && Number.isFinite(histTotal) && saleTotal > 0 && histTotal > 0 &&
+        Math.abs(saleTotal - histTotal) > 0.005) diffSignals++;
+    const saleType = normSaleIdentityText(sale.type), histType = normSaleIdentityText(histEntry.type);
+    if (saleType && histType && saleType !== histType) diffSignals++;
+    if (Array.isArray(sale.items) && Array.isArray(histEntry.items) &&
+        sale.items.length && histEntry.items.length &&
+        sale.items.length !== histEntry.items.length) diffSignals++;
+    if (diffSignals >= 2) return false;
     return true;
   }
   // Venda está bloqueada pela exclusão? Só se for a MESMA do histórico,

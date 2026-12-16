@@ -1,4 +1,5 @@
 (function () {
+  var PIREMAXX_ASSET_VERSION = (function(){ try { var m = String((document.currentScript && document.currentScript.src) || '').match(/[?&]v=([^&]+)/); return m ? m[1] : '74'; } catch(e) { return '74'; } })();
   function applyPiremaxxTheme() {
     if (document.querySelector('.login-shell')) return;
     var groups = {
@@ -205,7 +206,7 @@
   if (!('serviceWorker' in navigator)) return;
 
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('/sw.js?v=67', { scope: '/' }).then(function (registration) {
+    navigator.serviceWorker.register('/sw.js?v=' + PIREMAXX_ASSET_VERSION, { scope: '/' }).then(function (registration) {
       registration.update();
     }).catch(function (error) {
       console.warn('PWA indisponível:', error);
