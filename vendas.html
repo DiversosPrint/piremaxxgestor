@@ -52,10 +52,16 @@
   function installSalesCheckboxes(){
     var table=document.querySelector('.sales-table'),head=table&&table.querySelector('thead tr'),body=document.getElementById('saleRows');
     if(!table||!head||!body)return;
+    // Aba EXCLUÍDOS tem checkboxes próprios (.deleted-sale-select com
+    // data-history-id). Não substituir pelos genéricos .sale-select:
+    // era isso que fazia o botão "Excluir do histórico" não enxergar
+    // nenhum registro selecionado mesmo com o checkbox marcado.
+    if(table.dataset.deletedView==='1')return;
     var cell=head.cells[0];
     if(cell){
       var master=cell.querySelector('.sales-select-all');
-      if(!master){
+      if(!master&&cell.querySelector('.deleted-select-all'))master=cell.querySelector('.deleted-select-all');
+      else if(!master){
         cell.textContent='';
         master=document.createElement('input');
         master.type='checkbox';master.className='sales-select-all';master.id='salesSelectAll';
@@ -70,6 +76,7 @@
     body.querySelectorAll('tr').forEach(function(row){
       var first=row.cells[0];
       if(!first||row.id==='returnsEmptyRow'||row.cells.length<7)return;
+      if(first.querySelector('.deleted-sale-select'))return;
       var box=first.querySelector('.sale-select');
       if(!box){
         first.textContent='';box=document.createElement('input');box.type='checkbox';box.className='sale-select';

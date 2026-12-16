@@ -6,7 +6,7 @@ const crypto = require('crypto');
 
 const root = __dirname;
 const port = Number(process.env.PORT || 3000);
-const ASSET_VERSION = '70';
+const ASSET_VERSION = '71';
 
 const types = {
   '.html': 'text/html; charset=utf-8',

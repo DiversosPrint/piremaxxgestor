@@ -2546,6 +2546,17 @@ document.addEventListener('DOMContentLoaded',function(){const input=document.get
     return created?(code+'::'+created):code;
   }
 
+  // Seleção do histórico: lê os checkboxes marcados das linhas de
+  // excluídos e resolve o id pelo checkbox ou pela linha. (Antes lia só
+  // '.deleted-sale-select:checked' + dataset do checkbox; se algum script
+  // trocasse o checkbox pelo genérico, a seleção sumia para o botão.)
+  function getCheckedDeletedHistoryIds(bodyEl){
+    if(!bodyEl)return [];
+    return [...bodyEl.querySelectorAll('tr[data-deleted-sale-row] input[type="checkbox"]:checked')]
+      .map(function(cb){return String(cb.dataset.historyId||(cb.closest('tr')&&cb.closest('tr').dataset.historyId)||'').trim()})
+      .filter(Boolean);
+  }
+
   function loadVisibleDeletedHistory(){
     const sess=getSalesSession();
     const isMaster=isSalesMasterUser(sess);
@@ -2661,7 +2672,8 @@ document.addEventListener('DOMContentLoaded',function(){const input=document.get
         +'<th>Protocolo</th><th>Cliente</th><th>Vendedor</th><th>Tipo</th><th>Data Venda</th><th>Valor Total</th><th>Excluído por / Data-Hora</th>';
     }
 
-    function renderTableRows(){
+    function renderTableRows(keepSelection){
+      const prevChecked=keepSelection===false?new Set():new Set(getCheckedDeletedHistoryIds(body));
       const all=loadVisibleDeletedHistory();
       const q=normSalesRoleStr(delHistSearch);
       const filtered=all.filter(function(item){
@@ -2709,10 +2721,33 @@ document.addEventListener('DOMContentLoaded',function(){const input=document.get
       }
 
       const selAll=head?.querySelector('.deleted-select-all');
+      const rowBoxes=[...body.querySelectorAll('.deleted-sale-select')];
+      rowBoxes.forEach(function(cb){
+        if(prevChecked.has(String(cb.dataset.historyId||'').trim())){
+          cb.checked=true;
+          cb.closest('tr')?.classList.add('sales-row-selected');
+        }
+      });
+      const syncSelAll=function(){
+        if(!selAll)return;
+        const marked=rowBoxes.filter(function(cb){return cb.checked}).length;
+        selAll.checked=rowBoxes.length>0&&marked===rowBoxes.length;
+        selAll.indeterminate=marked>0&&marked<rowBoxes.length;
+      };
+      rowBoxes.forEach(function(cb){
+        cb.onchange=function(){
+          cb.closest('tr')?.classList.toggle('sales-row-selected',cb.checked);
+          syncSelAll();
+        };
+      });
       if(selAll){
-        selAll.checked=false;
+        syncSelAll();
         selAll.onchange=function(){
-          body.querySelectorAll('.deleted-sale-select').forEach(function(cb){cb.checked=selAll.checked});
+          rowBoxes.forEach(function(cb){
+            cb.checked=selAll.checked;
+            cb.closest('tr')?.classList.toggle('sales-row-selected',cb.checked);
+          });
+          selAll.indeterminate=false;
         };
       }
     }
@@ -2751,7 +2786,7 @@ document.addEventListener('DOMContentLoaded',function(){const input=document.get
             appMessage('Apenas usuários com controle total (Master) podem excluir registros do histórico.');
             return;
           }
-          const checked=[...body.querySelectorAll('.deleted-sale-select:checked')].map(cb=>String(cb.dataset.historyId||'').trim()).filter(Boolean);
+          const checked=getCheckedDeletedHistoryIds(body);
           if(!checked.length){appMessage('Selecione ao menos um registro para excluir definitivamente do histórico.');return}
           const confirmFn=typeof window.piremaxxConfirm==='function'?window.piremaxxConfirm:function(m){return Promise.resolve(window.confirm(m))};
           confirmFn('Deseja excluir permanentemente '+checked.length+' registro(s) do Histórico de Excluídos?',{
@@ -2781,7 +2816,7 @@ document.addEventListener('DOMContentLoaded',function(){const input=document.get
                 setLocal('deletedSaleCodes',delStr);
                 setLocal('deletedSalesCodes',delStr);
               }
-              renderTableRows();
+              renderTableRows(false);
               const removed=resp&&typeof resp.purgedCount==='number'?resp.purgedCount:checked.length;
               appMessage(removed+' registro(s) removido(s) definitivamente do histórico.');
             };
@@ -2822,7 +2857,7 @@ document.addEventListener('DOMContentLoaded',function(){const input=document.get
             appMessage('Apenas usuários com controle total (Master) podem restaurar vendas excluídas.');
             return;
           }
-          const checked=[...body.querySelectorAll('.deleted-sale-select:checked')].map(cb=>String(cb.dataset.historyId||'').trim()).filter(Boolean);
+          const checked=getCheckedDeletedHistoryIds(body);
           if(!checked.length){appMessage('Selecione ao menos uma venda excluída para restaurar.');return}
           const confirmFn=typeof window.piremaxxConfirm==='function'?window.piremaxxConfirm:function(m){return Promise.resolve(window.confirm(m))};
           confirmFn('Deseja restaurar '+checked.length+' venda(s) de volta para a lista ativa?',{
