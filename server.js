@@ -591,11 +591,40 @@ function buildCanonicalSidebar(pageName) {
 
 const criticalFirstPaintCSS = `<style id="standard-layout-first-paint">.hidden{display:none!important}@media screen and (min-width: 769px){body .sidebar.shared-sidebar,body .sidebar{position:fixed!important;top:0!important;left:0!important;width:143px!important;min-width:143px!important;height:100vh!important;min-height:100vh!important;z-index:90!important;background:#344952!important}body .sidebar.shared-sidebar .brand,body .sidebar .brand{display:block!important;visibility:visible!important;width:143px!important;height:49px!important;min-height:49px!important;background-color:#eee!important;background-image:url("public/logo.webp")!important;background-position:center center!important;background-repeat:no-repeat!important;background-size:auto 26px!important;font-size:0!important;color:transparent!important;padding:0!important;margin:0!important}body .topbar .brand-mini,body .products-topbar .brand-mini{display:block!important;width:133px!important;min-width:133px!important;height:49px!important;min-height:49px!important;background-image:url("public/logo.png")!important;background-position:center center!important;background-repeat:no-repeat!important;background-size:auto 26px!important;font-size:0!important;color:transparent!important}body .sidebar.shared-sidebar nav a,body .sidebar nav a{height:31px!important;min-height:31px!important;display:flex!important;align-items:center!important;padding:9px 13px!important;color:#fff!important;text-decoration:none!important;font-size:12px!important;line-height:13px!important}body .sidebar.shared-sidebar nav a>img,body .sidebar nav a>img{width:16px!important;height:16px!important;max-width:16px!important;max-height:16px!important;object-fit:contain!important;margin-right:8px!important}body .sidebar.shared-sidebar nav a>span,body .sidebar nav a>span{width:16px!important;margin-right:8px!important;text-align:center!important}body .sidebar.shared-sidebar nav a b,body .sidebar nav a b{margin-left:0!important}body .sidebar.shared-sidebar nav a.active,body .sidebar.shared-sidebar nav a:hover,body .sidebar nav a.active,body .sidebar nav a:hover{background:#263840!important}body main{margin-left:143px!important;width:calc(100% - 143px)!important;padding:0!important;padding-top:98px!important}body main>.topbar,body main>.products-topbar{position:fixed!important;left:143px!important;top:0!important;width:calc(100% - 143px)!important;height:49px!important;min-height:49px!important;padding:0 10px!important;z-index:85!important;background:#eee!important;display:flex!important;align-items:center!important}body main>.titlebar,body main>.clients-title,body main>.purchase-header,body main>.dashboard-title,body main>.finance-title,body main>.fleet-title,body main>.products-title,body main>.reports-title,body main>.config-title{position:fixed!important;left:143px!important;top:49px!important;width:calc(100% - 143px)!important;height:49px!important;min-height:49px!important;z-index:80!important;background-color:#5e7d89!important;background-image:none!important;opacity:1!important}body .finance-form-overlay,body .transfer-form-overlay,body .recurrence-form-overlay,body .receipt-form-overlay,body .receipt-history-overlay,body .conciliation-upload-overlay,body .stock-adjust-modal,body .account-modal{left:143px!important;top:49px!important;right:0!important;bottom:0!important;width:calc(100% - 143px)!important;height:calc(100vh - 49px)!important;z-index:82!important}body .client-tabs{display:flex!important;align-items:flex-start!important;height:38px!important;min-height:38px!important;border-bottom:1px solid #20a9a8!important;margin:0!important}body .client-tabs button{height:38px!important;min-height:38px!important;box-sizing:border-box!important;padding:10px 16px!important;margin:0 4px 0 0!important;font-size:12px!important;line-height:18px!important;border-radius:4px 4px 0 0!important}}body .sales-tab-icon,body .finance-tab-icon,body .purchase-tab-icon,body .client-tabs button img,body .product-tabs button img{width:15px!important;height:15px!important;max-width:15px!important;max-height:15px!important;object-fit:contain!important;flex:0 0 15px!important}body .local-action-icon,body .finance-action-icon,body .purchase-action-icon,body .toolbar-icon{width:18px!important;height:18px!important;max-width:18px!important;max-height:18px!important;object-fit:contain!important}</style>`;
 
-const dbFile = process.env.DB_FILE
-  ? path.resolve(process.env.DB_FILE)
-  : (process.env.DATA_DIR
-      ? path.join(path.resolve(process.env.DATA_DIR), 'database.json')
-      : path.join(root, 'database.json'));
+// Banco de dados FORA da pasta do sistema por padrão: no deploy automático
+// pelo Git (Hostinger) a pasta do sistema pode ser limpa e rebaixada, e um
+// database.json dentro dela sumiria junto (usuários/senhas voltariam ao
+// padrão de fábrica). DB_FILE/DATA_DIR, se definidos, têm prioridade.
+function resolveDbFile() {
+  if (process.env.DB_FILE) return path.resolve(process.env.DB_FILE);
+  if (process.env.DATA_DIR) {
+    return path.join(path.resolve(process.env.DATA_DIR), 'database.json');
+  }
+  const legacyDbFile = path.join(root, 'database.json');
+  const parentDir = path.dirname(root);
+  if (!parentDir || parentDir === root) return legacyDbFile;
+  const externalDbFile = path.join(parentDir, '.piremaxx-data', 'database.json');
+  try {
+    fs.mkdirSync(path.dirname(externalDbFile), { recursive: true });
+    // Confirma que a pasta irmã é gravável de verdade (sonda de escrita).
+    const probeFile = path.join(
+      path.dirname(externalDbFile),
+      `.write-test-${process.pid}-${Date.now()}`
+    );
+    fs.writeFileSync(probeFile, 'ok');
+    fs.unlinkSync(probeFile);
+    // Migração segura: copia (nunca move/apaga) o banco antigo da raiz para
+    // fora, só se o novo ainda não existir. Se o novo já existe, ele manda.
+    if (!fs.existsSync(externalDbFile) && fs.existsSync(legacyDbFile)) {
+      fs.copyFileSync(legacyDbFile, externalDbFile, fs.constants.COPYFILE_EXCL);
+    }
+    return externalDbFile;
+  } catch (e) {
+    // Pasta irmã sem permissão etc.: volta ao comportamento antigo.
+    return legacyDbFile;
+  }
+}
+const dbFile = resolveDbFile();
 try {
   fs.mkdirSync(path.dirname(dbFile), { recursive: true });
 } catch (e) {}
