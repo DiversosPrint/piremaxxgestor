@@ -2638,7 +2638,8 @@ function handleRequest(req, res) {
             }
             responseObj[k] = v;
           });
-          console.log(`[Storage] GET user=${String(authSess.user.login || authSess.user.id || 'unknown')} master=${master} totalSales=${parseArr(db.localSales).length} returnedSales=${responseObj.localSales ? parseArr(responseObj.localSales).length : 0}`);
+          const returnedSales = responseObj.localSales ? parseArr(responseObj.localSales) : [];
+          console.log(`[Storage] GET user=${String(authSess.user.login || authSess.user.id || 'unknown')} master=${master} totalSales=${parseArr(db.localSales).length} returnedSales=${returnedSales.length} codes=${returnedSales.map(s => String(s && s.code || '') + ':' + String(s && s.type || '')).join(',')}`);
           sendJson(res, 200, responseObj);
         } catch (err) {
           console.error('[Storage] GET failed:', String(err && err.message || err));
