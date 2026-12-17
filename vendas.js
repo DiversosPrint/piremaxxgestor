@@ -21,6 +21,9 @@ function canSalesGeneralDelete(sess){
   return !(s.permissoes&&s.permissoes.excluir===false);
 }
 function saleBelongsToCurrentUser(sale,sess){
+  // The API already applied the permission scope. A record marked by the
+  // sync layer as server-active must not be hidden by a stale local session.
+  if(sale&&sale.__serverActive===true)return true;
   const s=sess===undefined?getSalesSession():sess;
   if(isSalesMasterUser(s))return true;
   if(!sale||typeof sale!=='object'||!s||typeof s!=='object')return false;

@@ -7,7 +7,7 @@ const stateStore = require('./db');
 
 const root = __dirname;
 const port = Number(process.env.PORT || 3000);
-const ASSET_VERSION = '81';
+const ASSET_VERSION = '82';
 
 const types = {
   '.html': 'text/html; charset=utf-8',
