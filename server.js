@@ -1862,8 +1862,10 @@ function handleRequest(req, res) {
             db.lastProtocolCode = String(maxNum).padStart(2, '0');
           }
           writeServerDB(db);
+          console.log(`[Sales] save ok user=${String(authSess.user.login || authSess.user.id || 'unknown')} code=${code} totalSales=${mergedSales.length}`);
           sendJson(res, 200, { ok: true, sale, deletedSaleCodes: Array.from(delSet) });
         } catch (err) {
+          console.error('[Sales] save failed:', String(err && err.message || err));
           sendJson(res, 500, { ok: false, error: String(err.message || err) });
         }
       });
@@ -2632,8 +2634,10 @@ function handleRequest(req, res) {
             }
             responseObj[k] = v;
           });
+          console.log(`[Storage] GET user=${String(authSess.user.login || authSess.user.id || 'unknown')} master=${master} totalSales=${parseArr(db.localSales).length} returnedSales=${responseObj.localSales ? parseArr(responseObj.localSales).length : 0}`);
           sendJson(res, 200, responseObj);
         } catch (err) {
+          console.error('[Storage] GET failed:', String(err && err.message || err));
           sendJson(res, 500, { ok: false, error: 'Erro ao ler banco de dados: ' + String(err.message || err) });
         }
         return;
@@ -3084,8 +3088,10 @@ function handleRequest(req, res) {
             });
 
             writeServerDB(db);
+            console.log(`[Storage] POST ok user=${String(authSess.user.login || authSess.user.id || 'unknown')} incomingSales=${Object.prototype.hasOwnProperty.call(payload, 'localSales') ? parseArr(payload.localSales).length : 0} totalSales=${parseArr(db.localSales).length}`);
             sendJson(res, 200, { ok: true });
           } catch (err) {
+            console.error('[Storage] POST failed:', String(err && err.message || err));
             sendJson(res, 500, { ok: false, error: String(err.message || err) });
           }
         });
