@@ -3626,6 +3626,15 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
                   }
                   return;
                 }
+                // Do not resurrect legacy/imported records that exist only
+                // in this browser. New offline sales are explicitly marked
+                // pending and remain eligible for upload; an old non-pending
+                // record absent from the server is discarded during the
+                // authoritative merge.
+                if (serverVal !== undefined && !s.isPendingSync &&
+                    !c.startsWith('OFF-') && !c.startsWith('TMP-')) {
+                  return;
+                }
                 if (s.isPendingSync || c.startsWith('OFF-') || c.startsWith('TMP-')) {
                   if (c.startsWith('OFF-') || c.startsWith('TMP-')) {
                     maxCodeNum++;
