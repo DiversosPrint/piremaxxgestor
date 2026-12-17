@@ -49,8 +49,14 @@ function getPool() {
     // require preguiçoso: sem DATABASE_URL o mysql2 nem é carregado,
     // então o modo arquivo funciona mesmo sem a dependência instalada.
     const mysql = require('mysql2/promise');
+    const parsed = new URL(DATABASE_URL);
+    const database = decodeURIComponent(String(parsed.pathname || '').replace(/^\/+/, ''));
     pool = mysql.createPool({
-      uri: DATABASE_URL,
+      host: parsed.hostname,
+      port: Number(parsed.port || 3306),
+      user: decodeURIComponent(parsed.username || ''),
+      password: decodeURIComponent(parsed.password || ''),
+      database,
       connectionLimit: 5,
       waitForConnections: true,
       enableKeepAlive: true,
