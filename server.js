@@ -7,7 +7,7 @@ const stateStore = require('./db');
 
 const root = __dirname;
 const port = Number(process.env.PORT || 3000);
-const ASSET_VERSION = '83';
+const ASSET_VERSION = '84';
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -2662,6 +2662,7 @@ function handleRequest(req, res) {
               'deletedServiceCodes',
               'deletedContactCodes',
               'deletedCollectionCodes',
+              'deletedPurchaseCodes',
               'deletedReturnCodes'
             ]);
 
@@ -2968,8 +2969,12 @@ function handleRequest(req, res) {
                 return;
               }
               if (k === 'piremaxx_compras') {
-                const existingPurchases = parseArr(db.piremaxx_compras);
-                const incomingPurchases = parseArr(v);
+                const deletedPurchaseSet = mergeDeletedSet('deletedPurchaseCodes', payload.deletedPurchaseCodes);
+                const normPurchaseCode = (x) => { const t = String(x || '').trim(); return /^\d+$/.test(t) ? String(Number.parseInt(t, 10)) : t; };
+                const isDeletedPurchase = (code) => deletedPurchaseSet.has(String(code || '').trim()) || deletedPurchaseSet.has(normPurchaseCode(code));
+                db.deletedPurchaseCodes = JSON.stringify(Array.from(deletedPurchaseSet));
+                const existingPurchases = parseArr(db.piremaxx_compras).filter(p => !isDeletedPurchase(p && p.code));
+                const incomingPurchases = parseArr(v).filter(p => !isDeletedPurchase(p && p.code));
                 let maxP = 0;
                 [...existingPurchases, ...incomingPurchases].forEach(p => {
                   const raw = String(p && p.code || '').trim();

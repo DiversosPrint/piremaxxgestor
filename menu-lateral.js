@@ -2962,6 +2962,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
     'localServices',
     'deletedServiceCodes',
     'piremaxx_compras',
+    'deletedPurchaseCodes',
     'piremaxx_coletas',
     'deletedCollectionCodes',
     'piremaxx_contas_receber',
@@ -3878,14 +3879,15 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
               const serverArr = JSON.parse(serverVal);
               const delKeyMap = {
                 localProducts: 'deletedProductCodes',
-                localServices: 'deletedServiceCodes'
+                localServices: 'deletedServiceCodes',
+                piremaxx_compras: 'deletedPurchaseCodes'
               };
               const delKey = delKeyMap[k];
               const deletedSet = delKey
                 ? new Set([
                     ...(JSON.parse(origGetItem(delKey) || '[]') || []),
                     ...(JSON.parse(serverDB[delKey] || '[]') || [])
-                  ].map(function(x) { return String(x || '').trim(); }).filter(Boolean))
+                  ].flatMap(function(x) { const t = String(x || '').trim(); return /^\d+$/.test(t) ? [t, String(Number.parseInt(t, 10)), String(Number.parseInt(t, 10)).padStart(2, '0')] : [t]; }).filter(Boolean))
                 : new Set();
               if (Array.isArray(localArr) && Array.isArray(serverArr)) {
                 const map = new Map();
@@ -4450,6 +4452,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
     'localServices',
     'deletedServiceCodes',
     'piremaxx_compras',
+    'deletedPurchaseCodes',
     'piremaxx_coletas',
     'deletedCollectionCodes',
     'piremaxx_contas_receber',
@@ -4482,7 +4485,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
 
   const BACKUP_MODULE_KEYS = {
     vendas: ['localSales', 'piremaxx_vendas_excluidas', 'localReturns', 'deletedSaleCodes', 'deletedSalesCodes'],
-    compras: ['piremaxx_compras', 'piremaxx_fornecedores', 'piremaxx_clientes_compras', 'piremaxx_compradores', 'piremaxx_medidas_compras', 'piremaxx_coletas', 'deletedCollectionCodes'],
+    compras: ['piremaxx_compras', 'deletedPurchaseCodes', 'piremaxx_fornecedores', 'piremaxx_clientes_compras', 'piremaxx_compradores', 'piremaxx_medidas_compras', 'piremaxx_coletas', 'deletedCollectionCodes'],
     financeiro: ['piremaxx_contas_receber', 'deletedReceivableCodes', 'piremaxx_contas_pagar', 'deletedPayableCodes', 'piremaxx_transferencias', 'deletedTransferCodes', 'piremaxx_recorrencias', 'deletedRecurrenceCodes', 'piremaxx_recibos', 'deletedReceiptCodes', 'piremaxx_conciliacoes', 'deletedConciliationCodes', 'localCashBalance', 'localCashTransactions', 'returnReceivableAdjustments'],
     clientes: ['piremaxx_contatos', 'piremaxx_clientes_compras'],
     produtos: ['localProducts', 'deletedProductCodes', 'localServices', 'deletedServiceCodes', 'piremaxx_stock_ledger'],
