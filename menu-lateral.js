@@ -3342,13 +3342,15 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
         // The local session can be stale on a PWA installed before the last
         // permission change. Refresh it from the authenticated server
         // identity before Vendas applies its master/vendor filter.
+        let sessionRefreshed = false;
         if (serverDB.__sessionUser && typeof serverDB.__sessionUser === 'object') {
           try {
             const localSession = JSON.parse(origGetItem('piremaxx_sessao') || '{}');
             origSetItem('piremaxx_sessao', JSON.stringify(Object.assign({}, localSession, serverDB.__sessionUser)));
+            sessionRefreshed = true;
           } catch (e) {}
         }
-        let updatedAny = false;
+        let updatedAny = sessionRefreshed;
         const toPush = {};
 
         // 1. O servidor é a fonte de verdade para deletedSaleCodes (apenas exclusões reais com histórico).
