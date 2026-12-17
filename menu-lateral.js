@@ -3065,6 +3065,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
   // Venda está bloqueada pela exclusão? Só se for a MESMA do histórico,
   // ou se o código está excluído sem histórico para comparar (purge).
   function saleBlockedByDeletedHistory(sale, historyList, delSet) {
+    if (sale && sale.__serverActive === true) return false;
     if (!sale || sale.isPendingSync === true) return false;
     const code = String(sale.code || '').trim();
     if (!code) return false;
@@ -3587,9 +3588,10 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
               } catch (e) {}
               const map = new Map();
               srvSales.forEach(function(s) {
-                const c = String(s.code || '').trim();
-                if (c && !saleBlockedByDeletedHistory(s, mergeHist, activeDeletedSales)) {
-                  map.set(normSaleCodeKey(c), s);
+                const activeServerSale = Object.assign({}, s, { __serverActive: true });
+                const c = String(activeServerSale.code || '').trim();
+                if (c && !saleBlockedByDeletedHistory(activeServerSale, mergeHist, activeDeletedSales)) {
+                  map.set(normSaleCodeKey(c), activeServerSale);
                 }
               });
 

@@ -261,6 +261,7 @@ function isSameSaleAsDeletedHistoryV(sale,histEntry){
   return true;
 }
 function saleBlockedByDeletedHistoryV(sale,historyList,delSet){
+  if(sale&&sale.__serverActive===true)return false;
   if(!sale||sale.isPendingSync===true)return false;
   const code=String(sale.code||'').trim();
   if(!code)return false;

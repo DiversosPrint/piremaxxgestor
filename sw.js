@@ -1,4 +1,4 @@
-const CACHE_NAME = 'piremaxx-gestor-v80';
+const CACHE_NAME = 'piremaxx-gestor-v81';
 const APP_SHELL = [
   '/',
   '/index.html',
