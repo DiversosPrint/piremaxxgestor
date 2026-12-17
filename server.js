@@ -7,7 +7,7 @@ const stateStore = require('./db');
 
 const root = __dirname;
 const port = Number(process.env.PORT || 3000);
-const ASSET_VERSION = '77';
+const ASSET_VERSION = '78';
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -2610,6 +2610,10 @@ function handleRequest(req, res) {
             : null;
 
           const responseObj = {};
+          // Send only the sanitized authenticated identity so the frontend
+          // can refresh a stale local session before applying visibility
+          // filters. The server remains the authority for the data scope.
+          responseObj.__sessionUser = sanitizeUser(authSess.user);
           Object.entries(db).forEach(([k, v]) => {
             if (k === '__authSecret' || excludeSet.has(k)) return;
             if (k === 'piremaxx_usuarios') {
