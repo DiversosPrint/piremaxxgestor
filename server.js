@@ -7,7 +7,7 @@ const stateStore = require('./db');
 
 const root = __dirname;
 const port = Number(process.env.PORT || 3000);
-const ASSET_VERSION = '85';
+const ASSET_VERSION = '86';
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -1676,7 +1676,22 @@ function handleRequest(req, res) {
         // lastProtocolCode é piso permanente, mesmo sem vendas/histórico
         // no servidor (ex.: tudo purgado): ignorá-lo quando sales estava
         // vazio fazia o próximo protocolo voltar para 01.
-        const lastSaved = Number.parseInt(String(db.lastProtocolCode || '0'), 10) || 0;
+        // lastProtocolCode é o último protocolo EFETIVAMENTE salvo, nunca
+        // uma reserva: consultar o próximo número (abrir Nova Venda) não
+        // pode consumir número. Antes, esta rota gravava o candidato como
+        // piso a cada abertura do formulário, então abrir e voltar sem
+        // salvar queimava o número (01 -> 02 -> 03...).
+        let lastSaved = Number.parseInt(String(db.lastProtocolCode || '0'), 10) || 0;
+        // Recuperação única (v86): números queimados pela reserva antiga
+        // sem nenhuma venda salva correspondente voltam a ficar livres.
+        // Venda salva/excluída/purgada continua aposentada via max/used.
+        if (!db.protocolBurnedRollbackV86) {
+          db.protocolBurnedRollbackV86 = '1';
+          if (lastSaved > max) {
+            db.lastProtocolCode = max > 0 ? String(max).padStart(2, '0') : '00';
+            lastSaved = max;
+          }
+        }
         if (lastSaved > max && lastSaved <= max + 10) {
           max = lastSaved;
         } else if (lastSaved > max && max === 0 && lastSaved < 500) {
@@ -1689,8 +1704,8 @@ function handleRequest(req, res) {
           guard++;
         }
         const nextCode = String(candidate).padStart(2, '0');
-        // Nunca rebaixar o piso gravado.
-        if (candidate > lastSaved) db.lastProtocolCode = nextCode;
+        // Consulta apenas: NÃO grava o candidato. O piso só avança quando
+        // a venda é salva (/api/sales/save e merge de sync).
         writeServerDB(db);
         sendJson(res, 200, { ok: true, nextCode, maxCode: candidate - 1 });
       } catch (err) {
