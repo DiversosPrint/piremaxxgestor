@@ -401,6 +401,10 @@ function persistSaleToServerAtomically(saleObj,wasNew,attempt){
         }
         reloadSalesFromStorage();
       }
+      // The atomic endpoint already persisted the sale. Run the regular
+      // two-way merge immediately as well so a second device does not have
+      // to wait for the next interval/focus event to receive it.
+      if(typeof window.piremaxxRunSyncNow==='function')window.piremaxxRunSyncNow();
     })
     .catch(function(){
       if(navigator.onLine!==false){

@@ -10,7 +10,32 @@
 // usando o database.json (desenvolvimento local/testes).
 // Nenhuma credencial fica no código: tudo vem de process.env.DATABASE_URL.
 
-const DATABASE_URL = process.env.DATABASE_URL || '';
+// Hostinger exposes MySQL credentials with different names depending on the
+// application/runtime setup. Normalize the common variants here so the app
+// does not silently fall back to a per-process JSON file (which makes each
+// device see a different set of sales when the deploy has more than one
+// instance).
+function resolveDatabaseUrl() {
+  const direct = [
+    process.env.DATABASE_URL,
+    process.env.MYSQL_URL,
+    process.env.MYSQL_URI,
+    process.env.MYSQL_CONNECTION_STRING
+  ].find(value => String(value || '').trim());
+  if (direct) return String(direct).trim();
+
+  const host = String(process.env.MYSQL_HOST || '').trim();
+  const user = String(process.env.MYSQL_USER || '').trim();
+  const password = String(process.env.MYSQL_PASSWORD || '').trim();
+  const database = String(process.env.MYSQL_DATABASE || '').trim();
+  if (!host || !user || !database) return '';
+
+  const port = String(process.env.MYSQL_PORT || '3306').trim();
+  const auth = `${encodeURIComponent(user)}:${encodeURIComponent(password)}@`;
+  return `mysql://${auth}${host}:${port}/${encodeURIComponent(database)}`;
+}
+
+const DATABASE_URL = resolveDatabaseUrl();
 
 let pool = null;
 
