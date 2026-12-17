@@ -3257,6 +3257,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
     if (location.protocol === 'file:') return Promise.resolve();
     const payload = {};
     payload[key] = value;
+    payload['piremaxx_protocol_epoch'] = origGetItem('piremaxx_protocol_epoch') || '0';
     if (key === 'deletedSaleCodes' || key === 'deletedSalesCodes') {
       payload['deletedSaleCodes'] = value;
       payload['deletedSalesCodes'] = value;
@@ -3368,6 +3369,32 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
         }
         let updatedAny = sessionRefreshed;
         const toPush = {};
+        // Reset de protocolos (entrega limpa): época nova no servidor
+        // limpa o estado local anterior ao reset neste aparelho —
+        // códigos excluídos, histórico e registros antigos — mantendo
+        // só o que foi criado depois do reset. Sem isso, o aparelho
+        // rebloquearia o 01 ou ressuscitaria lançamentos apagados.
+        try {
+          const srvEpoch = Number.parseInt(String(serverDB['protocolEpoch'] || '0'), 10) || 0;
+          const locEpoch = Number.parseInt(String(origGetItem('piremaxx_protocol_epoch') || '0'), 10) || 0;
+          if (srvEpoch > locEpoch) {
+            const resetAt = String(serverDB['protocolResetAt'] || '');
+            const keepAfterReset = function(list) {
+              return (Array.isArray(list) ? list : []).filter(function(it) {
+                const created = String((it && (it.createdAt || it.updatedAt)) || '');
+                return created && resetAt && created >= resetAt;
+              });
+            };
+            origSetItem('localSales', JSON.stringify(keepAfterReset(JSON.parse(origGetItem('localSales') || '[]'))));
+            origSetItem('piremaxx_compras', JSON.stringify(keepAfterReset(JSON.parse(origGetItem('piremaxx_compras') || '[]'))));
+            origSetItem('piremaxx_vendas_excluidas', '[]');
+            origSetItem('deletedSaleCodes', '[]');
+            origSetItem('deletedSalesCodes', '[]');
+            origSetItem('deletedPurchaseCodes', '[]');
+            origSetItem('piremaxx_protocol_epoch', String(srvEpoch));
+            updatedAny = true;
+          }
+        } catch (e) {}
 
         // 1. O servidor é a fonte de verdade para deletedSaleCodes (apenas exclusões reais com histórico).
         // Mantém localmente apenas srvDelSet + exclusões locais presentes em piremaxx_vendas_excluidas ainda não sincronizadas,
@@ -3921,6 +3948,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
         normalizePiremaxxDeletedSales();
         syncSupplierMirror();
         if (Object.keys(toPush).length) {
+          toPush['piremaxx_protocol_epoch'] = origGetItem('piremaxx_protocol_epoch') || '0';
           const pushBody = JSON.stringify(toPush);
           const pushOpts = {
             method: 'POST',

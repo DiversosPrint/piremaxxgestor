@@ -7,7 +7,7 @@ const stateStore = require('./db');
 
 const root = __dirname;
 const port = Number(process.env.PORT || 3000);
-const ASSET_VERSION = '84';
+const ASSET_VERSION = '85';
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -1128,6 +1128,41 @@ function sanitizeServerDeletedSales(db) {
   return { set: cleanSet, changed };
 }
 
+
+// ---- Reset de protocolos (entrega limpa, a pedido do Odiman) ----
+// Quando vendas E compras estão vazias e o reset ainda não foi feito,
+// zera contadores/históricos para recomeçar do 01. A época
+// (protocolEpoch) marca o corte: aparelho com estado anterior ao reset
+// não consegue ressuscitar registros nem rebloquear códigos, porque o
+// servidor ignora vendas/compras/históricos vindos sem a época atual.
+// Usuários, produtos, clientes, fornecedores e configurações intactos.
+function protocolEpochOf(db) {
+  return Number.parseInt(String((db && db.protocolEpoch) || '0'), 10) || 0;
+}
+function maybeResetProtocolCounters(db) {
+  if (!db || typeof db !== 'object' || protocolEpochOf(db) >= 1) return false;
+  if (parseArr(db.localSales).length || parseArr(db.piremaxx_compras).length) return false;
+  db.protocolEpoch = '1';
+  db.protocolResetAt = new Date().toISOString();
+  db.lastProtocolCode = '00';
+  db.deletedSaleCodes = '[]';
+  db.deletedSalesCodes = '[]';
+  db.piremaxx_vendas_excluidas = '[]';
+  db.purgedDeletedSaleHistoryIds = '[]';
+  db.deletedPurchaseCodes = '[]';
+  console.log('[ProtocolReset] Vendas e compras vazias: contadores zerados (epoch=1), protocolos recomeçam do 01.');
+  return true;
+}
+// Registro criado antes do reset (ou sem data) vindo de aparelho sem a
+// época atual é anterior à entrega limpa: não entra no servidor.
+function isPreResetSale(sale, db) {
+  if (protocolEpochOf(db) < 1) return false;
+  if (Number(sale && sale.protocolEpoch) >= protocolEpochOf(db)) return false;
+  const created = String((sale && (sale.createdAt || sale.updatedAt)) || '');
+  const resetAt = String(db.protocolResetAt || '');
+  return !(created && resetAt && created >= resetAt);
+}
+
 function returnBelongsToUser(ret, user, salesByCode) {
   if (isMasterUser(user)) return true;
   if (!ret || typeof ret !== 'object' || !user) return false;
@@ -1604,6 +1639,7 @@ function handleRequest(req, res) {
     if (requested === '/api/next-protocol') {
       try {
         const db = readServerDB({ strict: true });
+        maybeResetProtocolCounters(db);
         const { set: delSalesSet } = sanitizeServerDeletedSales(db);
         const sales = parseArr(db.localSales);
         const deletedHist = parseArr(db.piremaxx_vendas_excluidas);
@@ -1677,6 +1713,13 @@ function handleRequest(req, res) {
           const isNew = Boolean(payload.isNewRecord);
           const master = isMasterUser(authSess.user);
           const db = readServerDB({ strict: true });
+          maybeResetProtocolCounters(db);
+          // Venda anterior ao reset de protocolos (aparelho antigo
+          // tentando reenviar): não ressuscita na entrega limpa.
+          if (isPreResetSale(rawSale, db)) {
+            sendJson(res, 200, { ok: true, cancelled: true, sale: Object.assign({}, rawSale, { isPendingSync: false }), deletedSaleCodes: [] });
+            return;
+          }
           const { set: delSet } = sanitizeServerDeletedSales(db);
           const existingSales = parseArr(db.localSales);
           const deletedHist = parseArr(db.piremaxx_vendas_excluidas);
@@ -2592,9 +2635,10 @@ function handleRequest(req, res) {
       if (req.method === 'GET') {
         try {
           const db = readServerDB();
+          const protocolReset = maybeResetProtocolCounters(db);
           const identitiesFixed = backfillSaleVendorIdentities(db);
           const cleaned = sanitizeServerDeletedSales(db);
-          if (cleaned.changed || identitiesFixed) {
+          if (cleaned.changed || identitiesFixed || protocolReset) {
             try { writeServerDB(db); } catch (e) {}
           }
           const params = new URL(req.url, 'http://localhost').searchParams;
@@ -2653,6 +2697,18 @@ function handleRequest(req, res) {
           try {
             const payload = JSON.parse(buf.toString('utf8') || '{}');
             const db = readServerDB({ strict: true });
+            maybeResetProtocolCounters(db);
+            // Aparelho anterior ao reset de protocolos: ignora vendas,
+            // compras, histórico e códigos excluídos dele, para não
+            // ressuscitar lançamentos nem rebloquear o 01.
+            if (protocolEpochOf(db) >= 1 &&
+                !(Number(payload.piremaxx_protocol_epoch) >= protocolEpochOf(db))) {
+              ['localSales', 'piremaxx_compras', 'piremaxx_vendas_excluidas',
+               'deletedSaleCodes', 'deletedSalesCodes',
+               'purgedDeletedSaleHistoryIds', 'deletedPurchaseCodes']
+                .forEach(k => { delete payload[k]; });
+            }
+            delete payload.piremaxx_protocol_epoch;
             const master = isMasterUser(authSess.user);
             const canDelete = canUserDeleteRecords(authSess.user);
             const allFinDeletedKeys = new Set(Object.values(FINANCE_STORE_MAP).map(p => p[1]));
@@ -3229,6 +3285,10 @@ const server = http.createServer((req, res) => {
 });
 
 initStateStore().then(() => {
+  try {
+    const bootDb = readServerDB();
+    if (maybeResetProtocolCounters(bootDb)) writeServerDB(bootDb);
+  } catch (e) {}
   server.listen(port, '0.0.0.0', () => {
     console.log(`Piremaxx Gestor listening on port ${port}`);
   });
