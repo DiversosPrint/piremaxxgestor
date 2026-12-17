@@ -2931,6 +2931,20 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
 // SINCRONIZAÇÃO ONLINE DE DADOS (Fornecedores, Contatos, Vendas, Estoque, etc.)
 // =========================================================================
 (function(){
+  // As funções de sessão vivem em outro bloco fechado no topo deste
+  // arquivo e são expostas em window.*. Sem esta ponte, o merge de
+  // localSales/histórico lançava ReferenceError a cada sync (engolido
+  // pelo catch) e as vendas recebidas do servidor nunca entravam na
+  // lista local — cada aparelho só mostrava a própria venda.
+  const getPiremaxxSession = typeof window.piremaxxGetSession === 'function'
+    ? window.piremaxxGetSession
+    : function() { try { return JSON.parse(localStorage.getItem('piremaxx_sessao') || 'null'); } catch (e) { return null; } };
+  const isMasterSession = typeof window.piremaxxIsMaster === 'function'
+    ? window.piremaxxIsMaster
+    : function() { return false; };
+  const saleBelongsToSession = typeof window.piremaxxSaleBelongsToUser === 'function'
+    ? window.piremaxxSaleBelongsToUser
+    : function() { return false; };
   const SYNC_KEYS = [
     'piremaxx_contatos',
     'piremaxx_clientes_compras',
@@ -3677,7 +3691,7 @@ Piremaxx Gestor: <a href="${escHtml(openPdfUrl)}" target="_blank" rel="noopener"
                 });
                 toPush['localSales'] = JSON.stringify(pushSales);
               }
-            } catch (e) {}
+            } catch (e) { console.warn('[Sync] Falha ao mesclar vendas do servidor:', e && e.message || e); }
             return;
           }
           if (k === 'piremaxx_avatares') {
